@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Cahier des charges — Chatouf × Revit</title>
+<style>
+@page{size:A4;margin:16mm 15mm}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10.2pt;line-height:1.38;color:#222}
+h1{color:#1f4e79;font-size:22pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:10px}
+h2{color:#1f4e79;font-size:13pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:15px 0 6px;break-after:avoid}
+h3{color:#1f4e79;font-size:10.6pt;margin:9px 0 3px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:8px 12px;margin:8px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:8px 12px;margin:10px 0;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:6px 0;font-size:9.2pt}
+th,td{border:1px solid #cdd6e0;padding:4px 7px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.8pt}
+ul,ol{margin:4px 0 6px;padding-left:20px}
+li{margin:2px 0}
+p{margin:5px 0}
+.nw{white-space:nowrap}
+</style></head><body>
+<h1>Cahier des charges — Chatouf × Revit</h1>
+<div class="sub">Version 1, à valider · 2 novembre 2026 · Fondé sur D-007 à D-018 de <code>docs/decisions.md</code></div>
+<div class="brief"><b>En bref.</b> Le projet se découpe en <b>7 lots</b>, avec un seuil d'arrêt après chacun. Seul le <b>lot 1</b>, la lecture seule du DXF du RDC, est chiffré à ce stade, et il demande sa propre autorisation. Les exigences ci-dessous viennent de vos décisions, sauf les seuils et les formats, que je vous <b>propose</b> sans mesure à l'appui. Rien n'a été développé ni testé.</div>
+
+<h2>1. Objet et périmètre</h2>
+<p><b>Objet :</b> étendre une copie de Chatouf pour lire un plan DXF, préparer une fiche, modéliser dans Revit et contrôler le résultat, selon le gabarit, le nommage et les règles de votre charte.</p>
+<table>
+<thead><tr><th style="width:50%">Dans le périmètre</th><th>Hors du périmètre actuel</th></tr></thead>
+<tr><td>Bâtiment A, RDC, sur Revit 2026 ; voiles et sol du RDC (−0,95) ; DXF exportés à la main ; joints de dilatation confirmés sur la fiche ; types <code>AI_</code> ; contrôle, corrections, annulation et retrait de <code>AI_</code> ; coffre BIM limité aux voiles et aux sols</td><td>PDF, images, éléments liés dans Revit ; détection automatique des contradictions entre documents ; poteaux, poutres et autres lots ; dalle à +1,75 ; pli de dalle posé par Chatouf ; jonctions et <code>086EC_Clef ModeConstructif</code> ; pilotage de Solibri ; comparaison de maquette dans la boucle d'amélioration ; clone d'Obsidian ou interface propre à vos règles</td></tr>
+</table>
+
+<h2>2. Critères de réussite du premier essai complet</h2>
+<table>
+<thead><tr><th style="width:22%">Critère</th><th>Mesure</th><th style="width:30%">Seuil</th></tr></thead>
+<tr><td>Exactitude</td><td>Éléments présents, à ± 1 cm, avec les bonnes dimensions, par rapport aux plans. La définition exacte du calcul sera fixée au lot 7</td><td>Au moins 90 %</td></tr>
+<tr><td>Respect des règles</td><td>Catégorie, type, niveaux, dessus ou dessous de dalle</td><td>Aucun écart non signalé</td></tr>
+<tr><td>Honnêteté</td><td>Aucun élément inventé sans signalement</td><td>Zéro</td></tr>
+<tr><td>Temps gagné</td><td>Temps total, relecture et corrections comprises, par rapport au RDC chronométré à la main. La mise en place de l'outil n'est pas comptée</td><td>Au moins 2 fois moins</td></tr>
+</table>
+
+<h2>3. Exigences fonctionnelles</h2>
+<table>
+<thead><tr><th style="width:8%">N°</th><th>Exigence</th><th style="width:15%">Décision</th></tr></thead>
+<tr><td>EF-1</td><td>Lire le DXF par calcul. L'IA n'intervient que sur les cas ambigus et ne modifie aucune coordonnée.</td><td>D-010</td></tr>
+<tr><td>EF-2</td><td>Sur le mur extérieur 20 + 3 + 11 cm, retenir la couche de 20 cm comme voile. En cas de doute sur la logique, poser la question.</td><td>D-010, cadrage</td></tr>
+<tr><td>EF-3</td><td>Proposer le tracé des joints de dilatation, à confirmer sur la fiche. Modéliser deux objets de part et d'autre.</td><td>D-011</td></tr>
+<tr><td>EF-4</td><td>Doutes : arrêt immédiat si le doute est bloquant, les autres regroupés sur la fiche. Aucune valeur inventée.</td><td>D-014, D-008</td></tr>
+<tr><td>EF-5</td><td>Ne rien créer sans fiche validée et inchangée.</td><td>D-010, D-014</td></tr>
+<tr><td>EF-6</td><td>Aucun sol du RDC sans épaisseur confirmée. Aucun voile intérieur sans épaisseur confirmée de la dalle à +1,75. Aucune altitude pour les parties encore ouvertes.</td><td>D-010, D-011, D-017</td></tr>
+<tr><td>EF-7</td><td>Noms de types du gabarit : <code>EC_VOILE_BA_20</code> dupliqué en <code>AI_EC_VOILE_BA_20</code>, retour après votre revue. Refus si le type ou le niveau est introuvable.</td><td>D-011</td></tr>
+<tr><td>EF-8</td><td>Niveaux en NGF, confirmés par vous : RDC 48,80, R+1 51,50, R+2 54,20, dans la maquette et jamais dans <code>Gabarit.rte</code>.</td><td>D-011</td></tr>
+<tr><td>EF-9</td><td>Voiles et dalles structurels, à une seule couche, niveau par niveau. Voiles extérieurs : dessus de dalle à dessus de dalle ; voiles intérieurs : dessus de dalle à dessous de dalle, sans l'outil Attacher.</td><td>D-011, règles</td></tr>
+<tr><td>EF-10</td><td>Sols au nu intérieur, trémies dans l'esquisse, sols disjoints séparés. Pli de dalle : deux sols arrêtés à leur limite, largeur demandée sur la fiche, pli posé à la main.</td><td>D-011, D-012</td></tr>
+<tr><td>EF-11</td><td>Création par lots : petit essai de quelques voiles, puis reste des voiles, puis sol. Reste refusé tant que l'essai n'est pas contrôlé et accepté.</td><td>D-014</td></tr>
+<tr><td>EF-12</td><td>Contrôler chaque lot par calcul et classer : <code>erreur</code>, <code>à vérifier</code>, <code>à reprendre</code>, <code>conforme</code>. Liste dans Chatouf et vue en couleur dans Revit.</td><td>D-013</td></tr>
+<tr><td>EF-13</td><td>Proposer des corrections précises, appliquées seulement avec votre accord, puis relancer le contrôle.</td><td>D-013</td></tr>
+<tr><td>EF-14</td><td>Annuler un lot en supprimant ses éléments. Refuser et demander si des éléments ont changé.</td><td>D-017</td></tr>
+<tr><td>EF-15</td><td>Avant le retrait de <code>AI_</code>, relancer le contrôle. Refuser si une <code>erreur</code> reste ouverte, sauf écart accepté par vous avec un motif.</td><td>D-013, D-017</td></tr>
+<tr><td>EF-16</td><td>Charger les règles selon la tâche. En cas de conflit : votre décision, gabarit pour les noms, documents d'Eiffage, expertise. Texte en rouge seulement si confirmé.</td><td>D-012</td></tr>
+<tr><td>EF-17</td><td>Boucle d'amélioration : votre correction, proposition et cas de contrôle, test à coût annoncé, relecture, enregistrement dans Git. Le code des outils n'est jamais modifié.</td><td>D-012</td></tr>
+<tr><td>EF-18</td><td>Reprise après interruption : commencer par le rapport du lot, puis vous décidez.</td><td>D-014</td></tr>
+</table>
+
+<h2>4. Exigences techniques et de sécurité</h2>
+<table>
+<thead><tr><th style="width:8%">N°</th><th>Exigence</th><th style="width:15%">Décision</th></tr></thead>
+<tr><td>ET-1</td><td>Chaîne : client MCP de Chatouf en stdio, serveur local, add-in C# écrit par nos soins, <code>ExternalEvent</code>, Revit 2026. Revit 2027 à essayer ensuite.</td><td>D-009, D-016</td></tr>
+<tr><td>ET-2</td><td>Agent unique, avec un skill de procédure. Sous-agents non utilisés.</td><td>D-014</td></tr>
+<tr><td>ET-3</td><td>13 outils, selon le rapport final. Outils d'écriture toujours soumis à votre accord.</td><td>D-011, D-013, D-014</td></tr>
+<tr><td>ET-4</td><td>Coffre BIM en Markdown et Git, hors de <code>Feriak Cerveau</code>, liens relatifs. Chaque règle : identifiant, source, version, statut.</td><td>D-012</td></tr>
+<tr><td>ES-1</td><td>Écoute sur <code>127.0.0.1</code> seulement. Jeton aléatoire exigé. Aucune exécution de code libre, aucun chargement d'extension.</td><td>D-016</td></tr>
+<tr><td>ES-2</td><td>Fiche validée, empreinte et journal hors du dossier de travail de l'agent. Gardes dans l'add-in. Refus de toute commande qui toucherait à ces fichiers.</td><td>D-017</td></tr>
+<tr><td>ES-3</td><td>« Toujours autoriser » non proposé sur un outil en mode <code>prompt</code>.</td><td>D-014</td></tr>
+<tr><td>ES-4</td><td>Essais sur une copie de la maquette et du gabarit. Chatouf d'origine et coffre <code>Feriak Cerveau</code> jamais modifiés. Aucun secret commité. Aucun dépôt distant sans accord d'Eiffage.</td><td>D-007, D-012</td></tr>
+<tr><td>ET-5</td><td>Trace par lot : demande, empreinte de la fiche, version du coffre, règles appliquées, éléments, contrôles, erreurs.</td><td>D-012, D-014</td></tr>
+<tr><td>ET-6</td><td>Coût annoncé avant tout appel payant, avec des plafonds de budget dans Chatouf.</td><td>CLAUDE.md</td></tr>
+<tr><td>ET-7</td><td>Développement par <code>/codex-workflow</code>, avec tests et revue.</td><td>CLAUDE.md</td></tr>
+</table>
+
+<h2>5. Formats d'échange <span style="font-size:8pt">(proposition, à détailler au lot concerné)</span></h2>
+<table>
+<thead><tr><th style="width:18%">Format</th><th>Contenu minimal</th></tr></thead>
+<tr><td><b>Fiche</b></td><td>Source DXF et empreinte ; niveaux ; pour chaque voile : identifiant, axe, épaisseur, classement, type, niveaux, origine, confiance ; pour chaque sol : contours, trémies, épaisseur, type, niveau ; joints ; doutes avec gravité et réponse.</td></tr>
+<tr><td><b>Lot</b></td><td>Identifiant, catégorie, empreinte de la fiche, éléments demandés ; identifiants Revit créés et relevé de création ; version du coffre, règles appliquées.</td></tr>
+<tr><td><b>Résultat de contrôle</b></td><td>Pour chaque constat : élément, identifiant de règle, attendu, relevé, écart, classement, correction proposée, décision et motif.</td></tr>
+</table>
+
+<h2>6. Plan par lots</h2>
+<p>Chaque lot demande une autorisation distincte. Les seuils sont proposés, sans mesure à l'appui, et <b>tout lot non concluant revient vers vous</b>.</p>
+<table>
+<thead><tr><th style="width:5%">Lot</th><th style="width:34%">Contenu</th><th>Continuer si</th><th style="width:24%">Arrêt ou réexamen si</th></tr></thead>
+<tr><td>1</td><td><b>Lecture seule du DXF du RDC</b>, fiche et plan de vérification, sans Revit ni IA</td><td>Au moins 90 % des voiles retenus exacts à ± 1 cm, après votre vérification ; aucun voile inventé sans signalement</td><td>70 à 90 % : réexamen des causes. Moins de 70 % : arrêt ou changement de méthode</td></tr>
+<tr><td>2</td><td><b>Gabarit dans Revit 2026</b>, sur une copie, par vous avec une liste de vérification</td><td>Types, niveaux et paramètres confirmés ; doublon <code>AI_</code> sans effet bloquant</td><td>Mauvaise version du gabarit, ou types absents</td></tr>
+<tr><td>3</td><td><b>Connexion minimale :</b> copie de Chatouf, serveur, add-in, <code>lire_contexte</code>, jeton, écoute locale</td><td>Lecture depuis Chatouf ; refus sans jeton ; aucune écoute hors du poste</td><td>Refus de la DSI ou d'Eiffage, ou instabilité dans Revit</td></tr>
+<tr><td>4</td><td><b>Un voile, un sol avec trémie :</b> création, relecture et annulation, sur une copie</td><td>Contraintes correctes ; boucle interne traitée comme une trémie ; annulation sans résidu</td><td>Limite d'API sans contournement simple</td></tr>
+<tr><td>5</td><td><b>Coffre BIM et contrôles :</b> skills voiles et sols, <code>controler_lot</code>, vue en couleur, erreurs introduites volontairement</td><td>Erreurs introduites détectées, sauf cas expliqués ; skill déclenché au bon moment</td><td>Erreurs manquées sans parade</td></tr>
+<tr><td>6</td><td><b>Votre RDC à la main</b>, chronométré</td><td>Référence disponible, points ouverts levés auprès de l'architecte</td><td>Réponses de l'architecte manquantes</td></tr>
+<tr><td>7</td><td><b>Chaîne complète :</b> outils restants, petit essai, RDC complet, mesure des quatre critères</td><td>Les quatre critères atteints</td><td>Critère manqué : analyse, puis votre décision</td></tr>
+</table>
+
+<h3>Lot 1 en détail : le seul lot chiffré</h3>
+<ul>
+<li><b>Entrée :</b> DXF du RDC dans <code>Exemple plans\DXF</code>, en lecture seule, hors de ce dépôt.</li>
+<li><b>Résultats :</b> un brouillon de fiche et un DXF de vérification à ouvrir pour contrôler les voiles lus par rapport au plan, avec une liste à cocher.</li>
+<li><b>Méthode :</b> Python sans bibliothèque externe, comme les scripts de la brique 2 ; développé par <code>/codex-workflow</code>, avec tests et revue.</li>
+<li><b>Coût :</b> 0 $ d'appel à une API de modèle. Consommation du quota Codex, dont le montant n'est pas connu à l'avance. Pour vous, environ 1 à 2 h de vérification (mon estimation, sans mesure).</li>
+<li><b>Préalable :</b> <code>/codex-workflow</code> demande une zone de travail propre, donc votre décision sur le commit des documents de l'étude.</li>
+<li><b>Limite :</b> le seuil porte sur votre vérification du plan, pas sur une maquette de référence. Le résultat ne vaudra que pour ce RDC.</li>
+</ul>
+
+<h2>7. Points ouverts</h2>
+<table>
+<thead><tr><th style="width:18%">Qui</th><th>Point</th><th style="width:18%">Bloque</th></tr></thead>
+<tr><td>Vous</td><td>Commit des documents de l'étude ; origine de <code>AGENTS.md</code></td><td>Lot 1</td></tr>
+<tr><td>Vous</td><td>Offre Solibri ; limite de dépense de la clé OpenRouter</td><td>Aucun lot</td></tr>
+<tr><td>Architecte</td><td>Écart de 60 cm de <code>EST-PIGNION</code>, partie à −0,65, épaisseurs du sol du RDC et de la dalle à +1,75</td><td>Lots 6 et 7</td></tr>
+<tr><td>DSI</td><td>Modèle et voie d'accès ; envoi des règles au fournisseur d'IA ; installations (Git, Obsidian, runtime du serveur)</td><td>Lots 3, 5 et 7</td></tr>
+<tr><td>Lot 3</td><td><b>Langage du serveur :</b> Python n'est confirmé que sur ce PC. Je propose de trancher avec la DSI, en étudiant un serveur C# autonome, qui n'exigerait ni Python ni Node sur le poste</td><td>Lot 3</td></tr>
+<tr><td>Lots suivants</td><td>Coût de développement, chiffré lot par lot une fois le lot 1 connu</td><td>Lots 2 à 7</td></tr>
+</table>
+
+<div class="val"><b>À valider :</b> ce cahier des charges, ses exigences, ses formats, son plan par lots et ses seuils d'arrêt proposés. Cette validation ne lance rien : le lot 1 et chaque lot suivant demanderont leur propre autorisation, tout comme la copie de Chatouf et toute installation.</div>
+</body></html>

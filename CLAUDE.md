@@ -10,7 +10,7 @@
 
 ## État du projet
 
-Le projet n'est pas encore défini. **Aucun développement fonctionnel avant la validation du cahier des charges.**
+Cahier des charges validé (D-019) : `docs/spec/cahier-des-charges.pdf`. **Aucun développement fonctionnel sans l'autorisation explicite du lot concerné.** La copie de Chatouf et toute installation demandent aussi une autorisation distincte.
 
 ## Règles
 

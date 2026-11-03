@@ -1,0 +1,172 @@
+{
+  "id": "V4-agents-et-controle",
+  "objectif": "Vérifier D-013 et D-014 : agent unique, plusieurs agents, contrôle d'une maquette",
+  "question": "What published evidence compares single-agent and multi-agent LLM architectures for BIM modeling, especially in Revit? What do studies report on false positives, false negatives or accuracy when checking BIM models against rules? Include Text2BIM (arXiv 2408.08054) and give its exact evaluation method, plus any study on MCP-based Revit agents. Give figures and cite the papers; say so if no direct comparison exists.",
+  "date_utc": "2026-11-02T21:53:12+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656378-F3NK8IpzQ9rWuFpQO0Mt",
+  "fin": "stop",
+  "reponse": "Voici ce qui est **confirmé** dans la littérature récupérée, et ce qui reste **incertain**. Je n’ai pas trouvé d’étude publiée qui fasse une **comparaison directe, quantitative, entre une architecture LLM “single-agent” et une architecture “multi-agent” pour le BIM/Revit** dans les résultats disponibles.\n\n## Text2BIM (arXiv 2408.08054)\n\n- **Architecture** : l’article présente explicitement **Text2BIM comme un framework multi-agent** pour générer des modèles de bâtiment avec un LLM[1].\n- **Méthode d’évaluation exacte** : les auteurs indiquent que les métriques classiques ne sont pas adaptées à leur représentation des données et proposent comme métrique quantitative le **pass rate / issue amount de 30 règles métier spécifiques au domaine** pour évaluer les modèles BIM générés[1].\n- **Évaluation complémentaire** : ils ajoutent des **jugements d’experts humains** sur l’adhérence aux prompts et une évaluation de conception depuis une perspective de projet réel, ainsi qu’un **CodeBERTScore** pour comparer le code généré au code de référence[1].\n- **Résultat chiffré visible dans le texte récupéré** : à l’itération finale, **Claude-sonnet-4 et Gemini-2.5-pro ont résolu environ 70 % des issues détectées**, tandis que **o4-mini-high** conservait encore des écarts dans les cas les plus complexes[1].  \n  - **Date** : version HTML v2 consultée, mise à jour indiquée au **2026-04-09** sur la page[1].\n\n## Comparaison single-agent vs multi-agent\n\n- **Comparaison directe publiée trouvée : non confirmée**. Dans les résultats disponibles, je n’ai pas trouvé un papier qui mesure explicitement, sur le même protocole, les performances d’un **single-agent** contre un **multi-agent** pour la génération BIM/Revit.\n- En revanche, un article ultérieur sur une architecture MCP pour BIM indique qu’il **ré-implémente une variante simplifiée de Text2BIM en single-agent ReAct-style** et l’évalue sur **six cas de test**, répétés **cinq fois** pour étudier la stabilité et la reproductibilité[8].  \n  - **Date** : arXiv 2601.00809, page datée **2026-01-07**[8].\n- Cela fournit une **comparaison méthodologique indirecte** entre une version multi-agent initiale et une variante single-agent, mais **pas une comparaison tête-à-tête standardisée** avec figures de gains/pertes directement attribuables au type d’architecture[8].\n\n## MCP et agents Revit\n\n- **MCP-based Revit agent confirmé** : un article 2026 décrit un système BIM intégré via **Model Context Protocol (MCP)** avec **Autodesk Revit 2024**, un LLM Claude 4.3 Desktop, un serveur MCP et un module RAG; l’évaluation est par **simulation et scénarios**, avec démonstration d’automatisation du processus d’inspection[4].\n- **Autre étude MCP-Revit confirmée** : une thèse 2025/2026 décrit une intégration MCP avec Revit, fondée sur un projet open source MCP-Revit, étendu par des outils personnalisés pour la gestion paramétrique et validé sur un cas d’étude patrimonial dans **Revit 2026**[6].\n- **Public MCP server Revit** : Autodesk a annoncé un **Revit Public MCP Server** le **2026-06-17**, présenté comme une base pour relier les données BIM aux outils IA[14].\n- **Étude avec information requirement extraction via MCP** : un papier 2026 sur l’extraction d’informations BIM via MCP et PyRevit signale l’usage de LLM reliés à Revit via MCP pour extraire des informations à partir d’instructions en langage naturel[9].\n\n## Faux positifs / faux négatifs / accuracy pour le contrôle de règles BIM\n\n- **Text2BIM** : dans le texte récupéré, les auteurs parlent surtout de **“pass rate”** et de **“issue amount”** sur 30 règles, pas explicitement de **false positives**, **false negatives** ou d’**accuracy** au sens classification standard[1].\n- **Autre étude/benchmark** : le papier arXiv 2601.00809 mentionne des **tests de validité et qualité du modèle**, mais le résumé récupéré ne donne pas de chiffres explicites de faux positifs/faux négatifs pour un vérificateur de règles BIM[8].\n- **Conclusion confirmée** : dans les sources récupérées, je n’ai pas trouvé de résultats chiffrés publiés, comparables et explicites sur **false positives / false negatives / accuracy** pour la vérification de modèles BIM contre des règles. Les papiers visibles utilisent plutôt des métriques de **conformité**, **issues détectées**, **pass rate**, ou des évaluations scénarisées[1][8].\n\n## Synthèse courte\n\n- **Oui, Text2BIM est bien multi-agent** et son évaluation repose sur **30 règles métier**, avec **pass rate / issue amount**, expert review et **CodeBERTScore**[1].\n- **Non, aucune comparaison directe single-agent vs multi-agent clairement chiffrée n’a été trouvée** dans les sources récupérées.\n- **Oui, il existe des travaux MCP/Revit** publiés en 2025–2026, mais ils décrivent surtout des **architectures d’intégration et des validations scénarios**, pas une comparaison robuste d’architectures d’agents ni des métriques FP/FN standard[4][6][9][14].\n\nSi tu veux, je peux ensuite te faire un **tableau ultra-court “papier / architecture / protocole / métriques / chiffres”** à partir de ces sources.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://arxiv.org/html/2408.08054v2",
+        "title": "Text2BIM: Generating Building Models Using a Large Language ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://link.springer.com/chapter/10.1007/978-3-032-04645-1_60",
+        "title": "Toward Context-Aware AI Agent Integration in BIM for Ondol System ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://arxiv.org/html/2408.08054?_immersive_translate_auto_translate=1",
+        "title": "Text2BIM: Generating Building Models Using a Large Language ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.mdpi.com/2624-6511/9/8/126",
+        "title": "Development of an RAG-Integrated Agentic BIM System for ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/frank890417/taiwan-md/blob/main/reports/research/2026-05/%E5%8F%B0%E7%81%A3BIM%E8%88%87%E7%87%9F%E5%BB%BA%E7%A7%91%E6%8A%80.md",
+        "title": "taiwan-md/reports/research/2026-05/台灣BIM與營建科技 ... - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.politesi.polimi.it/handle/10589/247558",
+        "title": "Intelligenza Artificiale e HBIM: integrazione del Model Context ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/Fanchiang0418/REVIT_MCP_study",
+        "title": "GitHub - Fanchiang0418/REVIT_MCP_study: LEARN HOW TO BUILD UP YOUR REVIT MCP",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://web3.arxiv.org/pdf/2601.00809",
+        "title": "A Modular Reference Architecture for MCP-Servers Enabling Agentic BIM Interaction",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://docs.lib.purdue.edu/cib-conferences/vol2/iss1/71/",
+        "title": "\"AI Agent And MCP-Based Information Requirement ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/shuotao/REVIT_MCP_study/blob/main/docs/DOCS_STRUCTURE.md",
+        "title": "REVIT_MCP_study/docs/DOCS_STRUCTURE.md at main · shuotao/REVIT_MCP_study",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/autodesk-university/class/Multi-AI-Agent-BIM-Orchestration-Building-Autonomous-Query-Check-Fix-Loops-for-Revit-2026",
+        "title": "Multi-AI-Agent BIM Orchestration: Building Autonomous ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://ec-3.org/wp-content/uploads/2026/08/EC32026_271.pdf",
+        "title": "[PDF] BIBIMBAP: A Benchmark for Instructional BIM-Based Automated ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/shuotao/REVIT_MCP_study",
+        "title": "shuotao/REVIT_MCP_study: LEARN HOW TO BUILD UP ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/blogs/aec/2026/06/17/revit-public-mcp-server/",
+        "title": "Introducing the Revit Public MCP Server: A Trusted Foundation for ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/shuotao/REVIT_MCP_study/blob/main/README.md",
+        "title": "REVIT_MCP_study/README.md at main · shuotao/REVIT_MCP_study",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 177,
+    "completion_tokens": 1433,
+    "total_tokens": 1610,
+    "cost": 0.00661,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00661,
+      "upstream_inference_prompt_cost": 0.000177,
+      "upstream_inference_completions_cost": 0.006433
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

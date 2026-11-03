@@ -1,0 +1,172 @@
+{
+  "id": "V1-model-checker-2026",
+  "objectif": "Vérifier D-013 : Model Checker et son API sous Revit 2026",
+  "question": "As of November 2026, does Autodesk Model Checker for Revit (Interoperability Tools) work with Revit 2026 and Revit 2027? Is its API still supported, and can it be launched from an add-in or the command line? Is it free, and can it run on a local model without cloud services? What has replaced the API? Prioritize Autodesk pages and quote them.",
+  "date_utc": "2026-11-02T21:52:41+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656353-xvvurhmeBbelSYWAIy00",
+  "fin": "stop",
+  "reponse": "Oui pour Revit 2026, mais non confirmé pour Revit 2027 : Autodesk indique que la version 10.0 des Autodesk Interoperability Tools for Revit, « released with Revit 2026 », est la version où « the API for the Model Checker is no longer supported »[1]. La même page précise que l’on peut encore installer la version 9.2 pour accéder à l’API avec Revit 2025, 2024, 2023 et 2022, ce qui ne mentionne pas Revit 2026 ni 2027[1].\n\n- **Compatibilité Revit 2026** : confirmé pour l’outil lui-même, car la v10.0 est livrée avec Revit 2026[1].\n- **Compatibilité Revit 2027** : non confirmée par les sources Autodesk trouvées ; aucune page consultée ne dit explicitement que Model Checker fonctionne avec Revit 2027[1][2].\n- **API Model Checker** : non supportée à partir de la v10.0 (donc à partir de Revit 2026)[1].\n- **Lancement depuis un add-in / le code** : la documentation indique que le Model Checker se lance depuis l’onglet **BIM Interoperability Tools** dans Revit, avec **Setup** puis **Launch** via le Configurator[2]. En revanche, la page API précise que l’API Revit d’Autodesk est chargée **en DLL in-process** ; cela vaut pour l’API Revit en général, mais pas pour une prise en charge de l’API Model Checker après v10.0[5].\n- **Ligne de commande** : je n’ai trouvé aucune page Autodesk confirmant un lancement officiel de Model Checker en ligne de commande[1][2][3].\n- **Gratuit** : oui, Autodesk dit que les Autodesk Interoperability Tools for Revit sont « free for licensed Revit users »[1][7].\n- **Modèle local sans cloud** : rien dans les pages Autodesk consultées n’indique une dépendance obligatoire au cloud pour Model Checker ; au contraire, la documentation API décrit des opérations sur des modèles Revit et la page API interne parle de vérification sur « a Revit model »[1][4]. Donc le fonctionnement local est **plausible et cohérent**, mais je n’ai pas trouvé de phrase Autodesk disant explicitement « local model, no cloud »[1][4].\n- **Remplacement de l’API** : aucune source Autodesk consultée ne donne un remplacement officiel de l’API Model Checker. La seule information claire est qu’elle est « no longer supported » à partir de la v10.0[1].\n\n> « As of version 10.0 of the Autodesk Interoperability Tools for Revit (released with Revit 2026), the API for the Model Checker is no longer supported. »[1]\n\n> « The Autodesk Interoperability Tools for Revit are free for licensed Revit users to download and use »[1]\n\nEn bref : **Model Checker est bien disponible avec Revit 2026, mais son API n’est plus supportée ; je n’ai pas de confirmation Autodesk pour Revit 2027, ni pour un lancement en ligne de commande, ni pour un remplaçant officiel de l’API**[1][2].",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://interoperability.autodesk.com/modelchecker.php/modelcheckerconfigurator.php",
+        "title": "interoperability.autodesk.com › modelcheckerAutodesk Model Checker for Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/learn/ondemand/course/bim-standards-management-for-aec-projects-using-autodesk-construction-cloud/unit/1l5dHwxx6XAQeiltaSDnec",
+        "title": "Understand the use of Autodesk Model Checker for Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Model-Checker-Configurator-for-Revit-and-Revit-Model-Checker.html",
+        "title": "How to use model checker configurator for Revit - Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/akn-aknsite-article-attachments/b1d59219-48ac-40ac-a0f9-908b328fa7a4.pdf",
+        "title": "Working with the Model Checker API",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Introduction/Getting_Started/Using_the_Autodesk_Revit_API/Revit_API_Revit_API_Developers_Guide_Introduction_Getting_Started_Using_the_Autodesk_Revit_API_Deployment_Options_html.html",
+        "title": "Deployment Options",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/apis-and-services/revit-automation-api",
+        "title": "Revit Automation API - Autodesk Platform Services",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://interoperability.autodesk.com/modelcheckerconfigurator.php",
+        "title": "Autodesk Model Checker Configurator",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/developer/overview/revit-api",
+        "title": "Revit SDKs and Tools | Autodesk Platform Services",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Model-checker-add-in-for-Revit-2021-is-not-found.html",
+        "title": "Where to download the installer for Model Checker for Revit? - Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/apis-and-services/model-derivative-api",
+        "title": "Model Derivative API - Autodesk Platform Services",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=Revit_API_Revit_API_Developers_Guide_Introduction_Getting_Started_Using_the_Autodesk_Revit_API_html",
+        "title": "Help | Using the Autodesk Revit APIhelp.autodesk.com › view › RVT › ENU",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/AIT4RVT/ENU/?guid=InteroperabilityToolsForRevit_040mcxr_html",
+        "title": "Help | Model Checker for Revit | Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/After-installation-AIT-Model-Checker-doesn-t-appear-in-Revit.html",
+        "title": "After installation, Autodesk Interoperability Tools and Model Checker ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/products/revit/product-details",
+        "title": "Revit Software Features",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2027/RUS/?guid=GUID-C81929D7-02CB-4BF7-A637-9B98EC9EB38B",
+        "title": "Autodesk Revit 2027 Справка | What’s New in Revit 2027 | Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 171,
+    "completion_tokens": 755,
+    "total_tokens": 926,
+    "cost": 0.00593,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00593,
+      "upstream_inference_prompt_cost": 0.000171,
+      "upstream_inference_completions_cost": 0.005759
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

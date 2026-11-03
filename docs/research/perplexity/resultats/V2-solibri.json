@@ -1,0 +1,172 @@
+{
+  "id": "V2-solibri",
+  "objectif": "Vérifier D-013 : Solibri, IFC, règles personnalisées, Autorun",
+  "question": "What does official Solibri documentation say as of 2026 about: the model formats Solibri Office checks (IFC, direct Revit files or a Revit plugin), creating custom rulesets and which licence allows it, Autorun inputs and outputs, and BCF round trip with Revit? Which Revit wall and floor constraints or parameters are lost or changed in IFC export? Prioritize solibri.com and Autodesk documentation.",
+  "date_utc": "2026-11-02T21:52:50+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656359-xlKTblL7B7fkL778ClAS",
+  "fin": "stop",
+  "reponse": "Solibri Office accepte les modèles **IFC** et, selon sa documentation commerciale 2026, la fédération de modèles **Revit natifs** via Solibri[1]. Pour l’édition et la modification de règles personnalisées, Solibri indique que la **création/modification de rulesets** est incluse dans les offres avec **Custom rule creation and modification**; la page d’offres 2026 associe cette capacité à Solibri Office/Advanced/Premium selon le packaging affiché, mais la source récupérée ne montre pas clairement une matrice d’édition précise par licence au-delà de cette mention[1][11].  \n\nL’**Autorun** de Solibri est documenté comme un workflow XML automatisé capable d’ouvrir/mette à jour des modèles, appliquer des rulesets, exécuter des checks, générer des rapports, exporter des issues en **BCF** et sauvegarder le projet[10][11][13]. La documentation 2026 indique aussi qu’Autorun peut être lancé via ligne de commande, scripts ou ordonnanceur externe, et qu’il est disponible avec **Solibri Advanced, Premium, Security+** ainsi qu’avec le produit historique **Solibri Office**[11].  \n\nPour le **round trip BCF avec Revit**, Solibri confirme qu’il peut exporter les issues au format **BCF** pour la coordination avec d’autres outils[7][10][13]. En revanche, les résultats récupérés ne montrent pas de documentation officielle Autodesk ou Solibri décrivant un “round trip” BCF **natif et complet vers Revit**; ce point reste donc **non confirmé** par les sources consultées[7][10][11].  \n\nCôté **IFC export depuis Revit**, Autodesk rappelle en 2026 que Revit exporte notamment en **IFC4, IFC2x3 et IFC2x2** et que de nombreux éléments standards ont des correspondances IFC directes, par exemple les murs qui sortent comme **ifcWall**[6]. Autodesk documente aussi que les **property sets personnalisés** doivent être définis via un fichier texte de paramètres utilisateur, et que l’option **Export Revit property sets** contrôle l’inclusion des jeux de propriétés Revit[5][14].  \n\nSur les **contraintes/paramètres de murs et planchers perdus ou modifiés**, les sources récupérées confirment surtout des pertes de **certaines propriétés/attributs** ou d’éléments liés au modèle lors de l’export/import IFC, mais elles ne donnent pas une liste exhaustive et officielle des seules contraintes Revit “wall/floor” affectées[2][4][15]. Autodesk signale explicitement que certains paramètres partagés ne sont pas exportés sans configuration de property set, et qu’en cas de problème il faut vérifier le fichier de paramètres partagés, la version Revit/IFC exporter et l’option d’export des type properties[2][14]. Autodesk documente aussi un cas où des **murs** perdent des attributs et sont reconvertis en **project families** à l’import IFC dans Revit[4], ainsi qu’un contournement où un **mur peut manquer à l’export IFC4** et où l’attachement du mur au bas du plancher est proposé comme workaround[15].  \n\n## Ce qui est confirmé\n- Solibri travaille avec des modèles **IFC** et des modèles **Revit natifs** dans son offre 2026[1].  \n- Les **custom rulesets** et leur modification sont mentionnés comme fonctionnalités disponibles dans l’offre Solibri 2026[1][11].  \n- **Autorun** prend des entrées XML et peut produire des sorties comme **BCF** et des rapports, avec lancement automatisable[10][11][13].  \n- Revit exporte en **IFC4 / IFC2x3 / IFC2x2** et peut inclure des property sets Revit / personnalisés via configuration[5][6][14].  \n\n## Ce qui reste incertain ou non trouvé\n- Une matrice officielle, claire et unique des **licences exactes** autorisant la création/modification de rulesets n’a pas été retrouvée dans les sources consultées[1][11].  \n- Une documentation officielle confirmant un **round trip BCF complet avec Revit** n’a pas été trouvée[7][10][11].  \n- Une liste exhaustive et officielle des **contraintes de murs et planchers Revit** perdues ou modifiées à l’export IFC n’a pas été trouvée; les sources ne confirment que des cas ponctuels de pertes d’attributs/paramètres et quelques workarounds[2][4][15].  \n\nSi tu veux, je peux maintenant te faire un **tableau ultra-court “confirmé / non confirmé”** avec les points Solibri et Autodesk séparés.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.solibri.com/our-offerings",
+        "title": "Our Offerings",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2025/ENU/?caas=caas/sfdcarticles/sfdcarticles/Certain-shared-parameters-not-exportetd-to-IFC-from-Revit.html",
+        "title": "Certain parameters not exported to IFC from Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://up1.autodesk.com/2026/RVT/ADSKIFCExporterHelp_26_4_1.htm",
+        "title": "up1.autodesk.com › 2026 › RVTRevit Exchange - Revit IFC Help",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Some-ifc-walls-are-looses-their-attributes-after-export-from-import-to-Revit.html",
+        "title": "Some IFC walls lose their attributes after export from and ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-DocumentPresent/files/GUID-E029E3AD-1639-4446-A935-C9796BC34C95.htm",
+        "title": "IFC Export Setup Options - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-DocumentPresent/files/GUID-6708CFD6-0AD7-461F-ADE8-6527423EC895.htm",
+        "title": "About Revit and IFC - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.solibri.com/articles/modelical-quality-beyond-clash-detection",
+        "title": "Case Modelical: Quality beyond clash detection",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.graphisoft.com/en-us/plans-and-products/solibri/",
+        "title": "Solibri - Graphisoft | United States",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.aecplustech.com/tools/solibri",
+        "title": "Solibri Office | BIM Quality Assurance & Model Checking",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.solibri.com/articles/solibri-release-notes-september-2026",
+        "title": "Solibri Release Notes - September 2026",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.solibri.com/solutions/automated-workflows",
+        "title": "Automate BIM Quality Workflows with Solibri",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://up1.autodesk.com/2025/RVT/ADSKIFCExporterHelp_25_4_40.htm",
+        "title": "Revit Exchange - Revit IFC Help - up1.autodesk.com",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.solibri.com/articles/solibri-9-10-8-release-notes",
+        "title": "Solibri 9.10.8 Release Notes",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-DocumentPresent/files/GUID-6EB68CEC-6C17-4B16-A509-30537F666C1F.htm",
+        "title": "Exporting to Industry Foundation Classes (IFC)",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Wall-is-missing-in-export-while-using-IFC-version-4-in-Revit.html",
+        "title": "Wall is missing in export while using IFC version 4 in Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 174,
+    "completion_tokens": 1174,
+    "total_tokens": 1348,
+    "cost": 0.00635,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00635,
+      "upstream_inference_prompt_cost": 0.000174,
+      "upstream_inference_completions_cost": 0.006176
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

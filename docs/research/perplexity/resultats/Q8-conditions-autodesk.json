@@ -1,0 +1,172 @@
+{
+  "id": "Q8-conditions-autodesk",
+  "objectif": "Repérer les contraintes juridiques et de distribution",
+  "question": "What do Autodesk terms of use, API terms and App Store or Marketplace rules say in 2026 about connecting Revit data to third party AI services, using outputs for AI training, and publishing an AI add-in for Revit? Prioritize official Autodesk legal pages and quote the relevant clauses.",
+  "date_utc": "2026-11-01T13:08:09+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538482-yJnda07k8sV9itYMy65a",
+  "fin": "stop",
+  "reponse": "Voici ce que les pages officielles Autodesk consultées indiquent en 2026, avec distinction entre **confirmé** et **incertain**.\n\n## Confirmé\n\n- **L’usage des API Autodesk est en principe limité au produit sous abonnement et à un usage interne**, sauf si des termes spéciaux applicables autorisent autre chose. Autodesk écrit : « You may use the APIs only (…) to develop applications, services, modules, or components solely for Your internal business use » et précise que tout autre usage, « including Your development of commercial software products or services, requires a separate developer license » via Autodesk Platform Services.[6]\n- **Les termes Autodesk interdisent d’utiliser les offres pour répliquer leurs fonctionnalités, y compris via l’entraînement d’un modèle IA/ML.** La politique d’usage acceptable dit : « Use any Offerings to reverse engineer or replicate the functionality of any Offering, including through training of any machine learning or artificial intelligence algorithm or model ».[5]\n- **Si un add-in Revit est publié sur l’Autodesk App Store / Marketplace, l’éditeur doit suivre les règles de publication Revit.** Les guidelines Revit exigent notamment : « Your plug-in must include a ribbon button to access your main command ».[3]\n- **Autodesk indique que les éditeurs d’apps sont responsables de leurs propres politiques de confidentialité et de sécurité des données** sur l’App Store : « App publishers are responsible for their own data privacy and security policies ».[4]\n- **Autodesk a lancé en 2026 le Design and Make Marketplace comme destination pour des solutions IA**, mais cela reste « Subject to Autodesk Terms of Use ».[14]\n\n## Application aux trois questions\n\n- **Connecter des données Revit à un service IA tiers** : les textes trouvés ne donnent pas, à eux seuls, une interdiction générale explicite de toute connexion à un service IA tiers. En revanche, ils limitent l’usage des API et imposent de respecter les termes applicables, et l’acceptable use policy interdit l’usage des offres Autodesk pour entraîner un modèle afin de répliquer leurs fonctionnalités.[5][6]\n- **Utiliser des sorties pour l’entraînement IA** : ce point est **partiellement confirmé** seulement dans le sens où Autodesk interdit l’usage de ses offres pour entraîner un modèle à répliquer une fonctionnalité Autodesk.[5] Les textes consultés ne disent pas clairement que **toute** utilisation de sorties Revit/Autodesk pour l’entraînement est interdite dans tous les cas.\n- **Publier un AI add-in pour Revit** : cela semble **possible sous conditions**, car Autodesk publie des guidelines Revit et un Marketplace Publisher Center, mais les pages consultées montrent que l’add-in doit respecter les règles de publication, les termes API applicables et les politiques de sécurité/confidentialité du publisher.[3][4][6][12]\n\n## Incertain / non trouvé dans les pages consultées\n\n- **Aucune clause claire trouvée** disant explicitement : « il est permis d’envoyer des données Revit à un service IA tiers » ou « il est interdit de le faire » dans tous les cas.\n- **Aucune clause claire trouvée** sur le traitement précis des données d’un modèle Revit lorsqu’elles sont envoyées à un LLM tiers, ni sur la réutilisation des réponses d’IA comme données d’entraînement, hors la restriction générale sur la réplication des fonctionnalités Autodesk.[5][6]\n- **Aucune clause clairement citée** ici provenant d’un document spécifique « App Store Terms of Use » complet, car la recherche a surtout remonté des pages de guidelines, d’aide et de termes API/usage général.[3][4][6]\n\n## Conclusion pratique\n\n- **Conservateur** : si un add-in Revit envoie des données à une IA tierce ou réutilise des sorties pour l’entraînement, il faut le considérer comme **sous forte contrainte contractuelle** et vérifier les termes Autodesk applicables exacts au produit, au type d’API et au canal de distribution.[5][6][12]\n- **Pour publier** : prévoir une conformité stricte aux guidelines Revit, aux termes API, et à ses propres politiques de confidentialité/sécurité, surtout si l’add-in utilise des services IA externes.[3][4][6]\n\nSi tu veux, je peux ensuite te faire un **tableau “autorisé / interdit / à vérifier”** spécifique à un cas d’usage précis, par exemple : lecture d’éléments Revit, envoi de paramètres au LLM, stockage côté serveur, ou publication sur l’App Store.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/legal-notices-trademarks/autodesk-digital-distribution-web-services-api-terms-of-service",
+        "title": "Autodesk Partner Web Services API Terms of Service",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/legal-notices-trademarks/terms-of-service-autodesk360-web-services/forge-platform-web-services-api-terms-of-service",
+        "title": "Autodesk Platform Services Terms",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/marketplace/publisher-center/revit-publisher-guidelines",
+        "title": "Revit publisher guidelines",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RSTR/2026/ENU/?caas=caas/sfdcarticles/sfdcarticles/How-safe-is-it-to-use-addins-from-Autodesk-app-store.html",
+        "title": "Is it safe to use add-ons from Autodesk app store",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/terms-of-use/en/acceptable-use",
+        "title": "Terms of Use | Acceptable Use Policy",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/terms-of-use/en/general-terms",
+        "title": "Autodesk | 3D Design, Engineering & Construction Software",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://marketplace.autodesk.com/apps/d0bff47a-6adc-4d80-878a-ca18bb5b653f",
+        "title": "MA-REBARS 2026 - Autodesk App Store",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-Installation/files/GUID-B51E757E-CEC1-48D8-B188-BF20EE19FC99.htm",
+        "title": "About Add-Ins - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/legal-notices-trademarks/terms-of-service-autodesk360-web-services/autodesk-structural-analysis-for-revit-terms-of-service",
+        "title": "Autodesk - Legal Notices & Trademarks - Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://apps.autodesk.com/RVT/en/Detail/HelpDoc?appId=3508730715161015525&appLang=en&os=Win64",
+        "title": "DWD AI Assistant | Revit - Autodesk App Store",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://marketplace.autodesk.com/apps/08220b37-e108-4964-8721-8befa3dfe841",
+        "title": "CRXAI",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/marketplace/publisher-center",
+        "title": "Marketplace Publisher Center",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/terms-of-use/en/special-terms",
+        "title": "Terms of Use | Special Terms",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/blog/design-and-make-marketplace-where-your-solutions-meet-industry-agentic-ai-workflows",
+        "title": "Where Your Solutions Meet Industry Agentic AI Workflows",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/company/legal-notices-trademarks/terms-of-service-autodesk360-web-services/autodesk-fusion-360-promotional-entitlements",
+        "title": "Terms of Use",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 146,
+    "completion_tokens": 1124,
+    "total_tokens": 1270,
+    "cost": 0.00627,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00627,
+      "upstream_inference_prompt_cost": 0.000146,
+      "upstream_inference_completions_cost": 0.006124
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

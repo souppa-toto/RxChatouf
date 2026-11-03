@@ -1,0 +1,172 @@
+{
+  "id": "Q5-securite-ecriture",
+  "objectif": "Définir les garde-fous pour les actions d'un agent",
+  "question": "What are the recommended security practices for AI agents that can modify data through MCP tools: human approval, dry run, least privilege, prompt injection through tool results, arbitrary code execution tools? Include the MCP specification, OWASP guidance, and how this applies to Revit, such as transactions, transaction groups and undo.",
+  "date_utc": "2026-11-01T13:07:46+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538460-mqdQax7WBQGAUdGGdadF",
+  "fin": "stop",
+  "reponse": "Les pratiques recommandées sont: **approbation humaine pour les actions à risque**, **mode dry run / simulation avant écriture**, **moindre privilège**, **défense contre l’injection via les résultats d’outils**, et **interdiction ou confinement strict des outils d’exécution de code arbitraire**. Le point confirmé côté Revit est qu’aucune modification ne peut se faire hors transaction active, qu’une transaction doit être correctement fermée, et qu’un groupe de transactions peut être annulé pour annuler des changements déjà validés dans le groupe[8][2][9].\n\n## Ce qui est confirmé\n\n- **Approbation humaine.** La guidance Microsoft sur la sécurité des agents indique qu’un humain doit pouvoir refuser des appels d’outils et que les clients doivent demander confirmation pour les opérations sensibles, avec affichage des paramètres avant l’appel[13].\n- **Moindre privilège.** La même guidance recommande d’utiliser les jetons de l’agent avec les scopes les plus réduits possibles et de garder les fonctions sensibles côté code plutôt que de les exposer au modèle[13].\n- **Dry run / simulation.** Ce n’est pas formulé comme une exigence universelle du protocole MCP dans les résultats trouvés, mais c’est une pratique cohérente avec l’idée de confirmation préalable sur opérations sensibles et avec le fait de séparer calcul/simulation de l’écriture réelle[13].  \n- **Résultats d’outils comme vecteur d’injection.** La documentation trouvée insiste sur le fait qu’un agent peut être manipulé par le contenu retourné par un outil; la mitigation recommandée est de ne pas laisser ces résultats déclencher des écritures sans validation humaine ou règles explicites[13].\n- **Outils d’exécution de code arbitraire.** Les sources trouvées ne donnent pas une interdiction formelle du MCP, mais la recommandation pratique est de ne pas exposer au modèle des capacités de code arbitraire lorsqu’elles peuvent modifier l’environnement ou les données sans contrôle[13].\n\n## Application à MCP\n\n- Le **MCP** est ici à traiter comme une couche de capacité outillée: si un outil peut modifier des données, il doit être considéré comme **à haut risque** et soumis à confirmation humaine, journalisation et limites de portée[13].\n- Si un outil retourne du texte non fiable, ce texte doit être traité comme **non approuvé** et ne jamais être interprété comme une instruction opérationnelle sans validation explicite[13].\n- Pour les actions destructrices ou irréversibles, le bon modèle est: **prévisualiser**, **faire confirmer**, puis **exécuter** seulement après validation humaine[13].\n\n## Application à Revit\n\n- **Toute modification Revit exige une transaction active**; en dehors d’une transaction, une tentative d’écriture provoque une exception[8].\n- **Une transaction peut être annulée** explicitement ou implicitement, donc elle sert de barrière de sécurité pour les actions de l’agent[8].\n- **Les transactions doivent être correctement clôturées**; sinon Revit rejette ou discarde les changements à la fin de l’appel externe[3][7].\n- **TransactionGroup** permet de regrouper plusieurs transactions et de les **annuler toutes ensemble** si besoin[1][2][9].\n- **Assimilate** fusionne les transactions du groupe en une seule entrée logique, utile pour réduire le bruit dans l’Undo; **Commit** laisse les transactions telles quelles[10][2].\n- Les transactions ont un **nom visible dans l’Undo menu**, ce qui aide à rendre les actions de l’agent auditable et réversible[3][7].\n\n## Recommandation pratique pour un agent Revit via MCP\n\n- Utiliser un outil de **simulation/diff** qui calcule les changements sans écrire.\n- Ouvrir ensuite une **TransactionGroup** pour l’exécution réelle, afin de pouvoir annuler l’ensemble si une étape échoue[1][2][9].\n- Faire une **validation humaine** avant tout commit de changement structurel ou massif[13].\n- Restreindre les capacités de l’agent au strict nécessaire: lecture, calcul, puis écriture ciblée[13].\n- Refuser toute chaîne où un résultat d’outil demande lui-même une action non prévue ou non confirmée, pour réduire le risque d’injection via sortie d’outil[13].\n- Éviter de donner au modèle des outils de **code arbitraire** si la même tâche peut être accomplie par des opérations Revit bornées et transactionnelles[13].\n\n## Ce qui reste incertain\n\n- Les résultats trouvés ne donnent pas, ici, une citation directe du texte complet de la spécification MCP sur l’approbation humaine ou le dry run; la source disponible est surtout une guidance Microsoft qui s’y réfère[13].\n- Je n’ai pas trouvé de formulation primaire récente du MCP dans les résultats fournis qui définirait précisément un protocole standardisé de confirmation ou de simulation; il faut donc considérer ces points comme **recommandations de sécurité convergentes**, pas comme une exigence universelle confirmée par la spécification elle-même.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-API/files/Revit_API_Developers_Guide/Basic_Interaction_with_Revit_Elements/Transactions/Revit_API_Revit_API_Developers_Guide_Basic_Interaction_with_Revit_Elements_Transactions_Transaction_Classes_html.html",
+        "title": "Transaction Classes - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/f1113d30-4c36-7844-1537-aad7f095cea0.htm",
+        "title": "TransactionGroup Class - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://rvtdocs.com/2027/Autodesk.Revit.Attributes.TransactionMode",
+        "title": "TransactionMode Enumeration - Revit API 2027",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2023/KOR/Revit-API/files/Revit_API_Developers_Guide/Basic_Interaction_with_Revit_Elements/Transactions/Revit_API_Revit_API_Developers_Guide_Basic_Interaction_with_Revit_Elements_Transactions_Transaction_Classes_html.html",
+        "title": "Transaction Classes",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/11878443-43f2-63fb-a95d-baa1eeab776d.htm",
+        "title": "help.autodesk.com › cloudhelp › 2026TransactionGroup.Commit Method - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://rvtdocs.com/2027/Autodesk.Revit.DB.TransactionGroup",
+        "title": "TransactionGroup Class - Revit API 2027 - rvtdocs.com",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2025/DEU/Revit-API/files/Revit_API_Developers_Guide/Introduction/Add_In_Integration/Revit_API_Revit_API_Developers_Guide_Introduction_Add_In_Integration_Attributes_html.html",
+        "title": "Hilfe | Attributes - Autodesk product documentation",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Basic_Interaction_with_Revit_Elements/Revit_API_Revit_API_Developers_Guide_Basic_Interaction_with_Revit_Elements_Transactions_html.html",
+        "title": "Transactions - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/2efcf628-bb40-bf36-a2e4-eaeca4cca461.htm",
+        "title": "TransactionGroup.RollBack Method - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/158471e4-5554-16ed-f9bf-f7499b86309c.htm",
+        "title": "TransactionGroup.Assimilate Method - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2018/ENU/Revit-API/Revit_API_Developers_Guide/Basic_Interaction_with_Revit_Elements/Transactions/Transaction_Classes.html",
+        "title": "Transaction Classes - Autodesk product documentation",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-API/files/Revit_API_Developers_Guide/Basic_Interaction_with_Revit_Elements/Transactions/Revit_API_Revit_API_Developers_Guide_Basic_Interaction_with_Revit_Elements_Transactions_Transaction_Classes_html.html",
+        "title": "help.autodesk.com › cloudhelp › 2024Transaction Classes - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://learn.microsoft.com/en-us/microsoft-cloud/dev/dev-proxy/concepts/test-ai-agent-prompt-injection-tool-responses",
+        "title": "How to test whether your AI agent follows instructions ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://rvtdocs.com/2025/f1113d30-4c36-7844-1537-aad7f095cea0",
+        "title": "TransactionGroup",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2015/PTB/Revit-API/files/GUID-BECA30DB-23B4-4E71-BE24-DC4DD176E52D.htm",
+        "title": "Ajuda: Transaction Classes",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 150,
+    "completion_tokens": 1244,
+    "total_tokens": 1394,
+    "cost": 0.00639,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00639,
+      "upstream_inference_prompt_cost": 0.00015,
+      "upstream_inference_completions_cost": 0.00624
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

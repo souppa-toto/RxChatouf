@@ -1,0 +1,172 @@
+{
+  "id": "Q2-assistants-integres",
+  "objectif": "Évaluer Autodesk Assistant et la concurrence intégrée à Revit",
+  "question": "What can Autodesk Assistant in Revit do as of late 2026: features, write capabilities, availability, pricing, supported Revit versions, and how customer model data is handled? Which other commercial AI assistants run inside Revit (for example a chat panel add-in), what do they do and what do they cost?",
+  "date_utc": "2026-11-01T13:07:28+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538443-AGN9VLi8xnmxsVrsl9jy",
+  "fin": "stop",
+  "reponse": "Autodesk Assistant dans Revit est confirmé comme disponible en **Revit 2027 uniquement** à la date du **2026-10-14 / 2026-10-30** selon la documentation Autodesk, avec un accès via le bouton d’Assistant dans la barre de titre et un mode **Tech Preview** pour les fonctions avancées[4][10][13].  \n\n- **Ce qu’il peut faire, confirmé au 2026-10-19 / 2026-10-30** : répondre à l’aide contextuelle, interroger le modèle, et automatiser des tâches dans Revit, par exemple trouver des éléments, compter des objets, créer des vues ou des nomenclatures selon les exemples fournis[3][13].  \n- **Capacités d’écriture / modification, confirmé au 2026-09-12 / 2026-10-19** : il peut exécuter des prompts de **Model Modification** et de **Task Automation**; Autodesk donne comme exemple “Create a floor plan for Level 2” et “Create a door schedule”[3][13].  \n- **Données du modèle, confirmé au 2026-10-30** : Autodesk indique que l’assistant est **piloté par l’utilisateur**, qu’il traite les prompts et, dans certains produits, le contexte provenant d’un projet/modèle selon les instructions de l’utilisateur; Autodesk précise aussi que les prompts et l’historique sont stockés dans le cloud et liés au compte Autodesk[10][3].  \n- **Protection des données, confirmé au 2026-10-30** : les prompts et l’historique de conversation ne sont pas partagés avec des fournisseurs de modèles tiers pour entraîner leurs modèles; Autodesk indique aussi une isolation logique par compte et que, selon le déploiement, les modèles sont hébergés sur une infrastructure gérée par Autodesk ou encadrés pour éviter l’usage des données client à des fins d’entraînement[10].  \n- **Disponibilité, confirmé au 2026-10-14 / 2026-10-30** : l’expérience “moderne” d’Autodesk Assistant est disponible seulement dans la **dernière version du produit Autodesk**; si elle n’est pas disponible dans votre version, Autodesk renvoie vers l’assistant en ligne ou My Account[4][10].  \n- **Versions Revit prises en charge, confirmé au 2026-10-30** : l’Assistant intégré est listé pour **Revit 2027 et au-delà**; Autodesk rappelle aussi que Revit suit la règle générale des **quatre dernières versions supportées**[10][2].  \n- **Prix de l’Assistant Revit, incertain** : je n’ai pas trouvé de tarification spécifique et officielle pour Autodesk Assistant dans Revit; Autodesk présente l’Assistant comme une fonctionnalité de produit, mais la page trouvée ne donne pas de prix autonome[4][10][13].  \n\nPour les autres assistants commerciaux qui tournent **dans Revit**, un cas clairement identifié est **DWD AI Assistant**.  \n\n- **DWD AI Assistant**, confirmé au **2026-10-03** : add-in Revit avec panneau de chat intégré, compréhension du modèle via l’API Revit, commandes en langage naturel pour modifier/analyser/optimiser des modèles[1].  \n- **Prix de DWD AI Assistant**, confirmé au **2026-04-01 / 2026-10-03** : **9,95 $/mois**[1].  \n- **Ce qu’il fait exactement**, confirmé au **2026-10-03** : “smart model interaction”, donc interaction avec le modèle Revit, automatisation et assistance conversationnelle dans l’environnement Revit[1].  \n\nEn revanche, je n’ai pas trouvé dans les résultats fournis d’autres assistants commerciaux **clairement identifiables et documentés** comme fonctionnant directement **à l’intérieur de Revit** avec prix public, au-delà de DWD AI Assistant; cette partie reste donc **incertaine**.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://marketplace.autodesk.com/apps/5ab6f031-389d-4a28-93d0-93435af119ee",
+        "title": "DWD AI Assistant",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2025/ENU/?caas=caas/sfdcarticles/sfdcarticles/Which-are-the-officially-supported-product-versions-of-Revit.html",
+        "title": "Help | Officially supported product versions of Revit | Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2027/ENU/Revit-Assistant/files/GUID-620ECD98-53F7-47F1-B700-EEE84F15EBF7.html",
+        "title": "Autodesk Assistant in Revit (Tech Preview)",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/How-to-enable-Autodesk-Assistant-in-Revit.html",
+        "title": "How to enable Autodesk Assistant in Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/blog/data-model-apis-included-subscriptions-plus-flexible-ways-scale",
+        "title": "Data Model APIs included with subscriptions, plus flexible ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/solutions/revit-subscription-faq",
+        "title": "Revit Subscription and License FAQs",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2027/ENU/?guid=AA_Capabilities",
+        "title": "What can Autodesk Assistant do?",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/solutions/autodesk-ai/autodesk-assistant",
+        "title": "Autodesk Assistant | your agentic AI partner",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/products/revit/product-details",
+        "title": "Revit Software Features",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Autodesk-Assistant-Supported-Products-and-How-to-Use-It.html",
+        "title": "High Level Overview and Frequently Asked Questions (FAQ)",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/blogs/aec/2026/04/22/autodesk-assistant-in-revit-tech-preview/",
+        "title": "Autodesk Assistant in Revit – Tech Preview: Your AI ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/products/revit/overview",
+        "title": "Autodesk Revit 2027 | Download & Buy Official Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-68D8FE6D-C5B0-4503-AE27-02C715BAC25B.htm",
+        "title": "Autodesk Assistant",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://adsknews.autodesk.com/en/news/autodesk-design-and-make-intelligence/",
+        "title": "Autodesk brings design and make intelligence to the built environment with Forma Building Design and deeper cloud connections with Revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aps.autodesk.com/blog/building-agentic-ai-whats-new-autodesk-platform-services",
+        "title": "Building for Agentic AI: What’s New in Autodesk Platform ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 152,
+    "completion_tokens": 960,
+    "total_tokens": 1112,
+    "cost": 0.00611,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00611,
+      "upstream_inference_prompt_cost": 0.000152,
+      "upstream_inference_completions_cost": 0.005958
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

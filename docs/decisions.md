@@ -33,3 +33,124 @@
 - **Décision :** règles de refus dans `.claude/settings.json`, consigne de sécurité dans `CLAUDE.md` et dans chaque brief Codex.
 - **Raison :** `lancement.md` interdit d'exposer les secrets et de modifier le coffre-fort.
 - **Limite :** selon la documentation de Claude Code, ces règles ne bloquent pas un script qui ouvre lui-même un fichier. Elles ne s'appliquent pas non plus à Codex, qui peut techniquement lire `.env` dans le projet : seule la consigne du brief l'en dissuade. Seul un sandbox au niveau du système apporterait un blocage complet.
+
+## D-006 — Méthode de recherche de la phase 3 (2026-11-01)
+
+- **Décision :** l'utilisateur lance lui-même le script qui lit `.env` (`docs/research/perplexity/run_queries.py`). Les réponses de Perplexity ne valent pas preuve : les points importants sont contrôlés sur les sources primaires avec les outils web de Claude Code, et chaque constat porte son niveau de preuve.
+- **Raison :** le contrôle de permissions de Claude Code a refusé à Claude l'exécution de ce script et la modification de ses propres permissions. La vérification a ensuite révélé des erreurs de `perplexity/sonar`, notamment sur l'activité des dépôts GitHub et un score d'étude.
+- **Alternatives écartées :** contourner le refus par un autre shell (non conforme) ; remplacer Perplexity par la recherche web de Claude Code (écart avec `lancement.md`). Codex n'a pas été utilisé : `lancement.md` lui confie les recherches techniques, mais demande Perplexity pour cette phase, et l'utilisateur n'a pas répondu à la proposition de lui faire reprendre le script.
+- **Conséquence :** le script n'a eu ni revue Codex, ni autre test que ses contrôles hors ligne et son exécution réelle. Toute nouvelle requête payante devra être lancée par l'utilisateur.
+
+## D-007 — Cadre de l'étude Chatouf × Revit (2026-11-01)
+
+- **Décision :** `Revit_Etude_Besoin.md` encadre désormais le travail, à la place de la phase 4 de `lancement.md`. Le Chatouf de référence est `00 - WIP\clone\forge`. Après un cadrage sur un cas réel, les briques sont étudiées dans l'ordre 1, 2, 5, 3, 6, 4.
+- **Raison :** validé par l'utilisateur avec le diagnostic `docs/study/00-diagnostic-initial.pdf`. La recherche de la phase 3 était partie d'une hypothèse erronée (un panneau de chat dans Revit). Cet ordre traite tôt la lecture des plans, le risque qui peut remettre le reste en cause.
+- **Conséquence :** la conclusion et les options de la synthèse de phase 3 sont écartées, le reste est réutilisé selon le diagnostic. Le cahier des charges n'est rédigé qu'après validation du rapport final de l'étude. Chaque brique attend une validation explicite. Chatouf et le coffre restent en lecture seule.
+
+## D-008 — Cadrage de l'étude (2026-11-01)
+
+- **Décision :** adopter le cadrage de `docs/study/01-cadrage.pdf`, dont les quatre propositions de sa section 5. Premier essai : bâtiment A, RDC, gros œuvre, sur Revit 2026. Référence : le même RDC modélisé à la main et chronométré. Quatre critères de réussite : exactitude, respect des règles, honnêteté, temps gagné.
+- **Raison :** validé par l'utilisateur. Le cas réel rend les critères mesurables et les règles métier précises.
+- **Conséquence :** les seuils restent des propositions sans mesure à l'appui. Le contenu des DWG et du gabarit reste à vérifier. L'étude de la brique 1 est autorisée. Aucun développement ni installation n'est autorisé par cette décision.
+
+## D-009 — Brique 1, connexion Chatouf ↔ Revit (2026-11-01)
+
+- **Décision :** Chatouf passe par son client MCP (stdio) vers un petit serveur local, puis un add-in C# dans Revit, via `ExternalEvent`. Base : `mcp-servers-for-revit`, code relu avant toute installation, exécution de code libre retirée, copie figée, compilation par nos soins. Repli : add-in maison, même architecture. Chatouf et l'add-in sur le poste Eiffage, avec Revit 2026 ; en secours, version d'essai sur le PC actuel, installée par l'utilisateur.
+- **Raison :** validé par l'utilisateur (`docs/study/02-brique-1-synthese.pdf`). Le client MCP existe déjà dans Chatouf, et le dépôt couvre la chaîne complète. Écartés : serveur Autodesk (Revit 2027.2 uniquement), Design Automation (pas de modèle ouvert). Non retenus : serveur pyRevit, Dynamo.
+- **Conséquence :** direction d'étude, sans preuve technique : rien n'a été testé dans Revit, le code du dépôt n'a pas été relu. Aucune installation ni développement n'en découle. L'autorisation d'Eiffage repose sur la déclaration de l'utilisateur. Modèle et voie d'accès exacts à préciser avec la DSI. L'étude de la brique 2 est autorisée.
+
+## D-010 — Brique 2, lecture des plans (2026-11-02)
+
+- **Décision :** lire le DXF par calcul, reconnaître les motifs par calcul, réserver l'IA aux cas ambigus sans qu'elle modifie de coordonnée, et faire valider une fiche avant Revit. Pour l'essai, export DXF manuel par l'utilisateur. Essais limités aux voiles et aux sols. Sur le mur extérieur 20 + 3 + 11 cm, le voile est la couche de 20 cm. Les cotes de niveau désignent le dessus de la dalle brute.
+- **Raison :** validé par l'utilisateur (`docs/study/03-brique-2-synthese-v2.pdf`). Les 11 DXF du bâtiment A donnent des coordonnées exactes, mais ni poteau, ni poutre, ni matériau, et l'utilisateur n'a pas de plan de structure. Écartés : lecture d'une image par l'IA (perte de précision), DXF brut donné à l'IA (coût, erreurs difficiles à repérer). Non retenus pour l'essai : conversion automatique (non testée), DWG importé dans Revit (accès aux textes incertain).
+- **Conséquence :** direction d'étude : aucun voile reconstruit, aucun test dans Revit, aucune IA essayée sur ces fichiers. Deux points restent à vérifier auprès de l'architecte avant de modéliser le RDC : l'écart de 60 cm de `EST-PIGNION` et l'emplacement de la partie à −0,65. Aucune dalle à −0,65 et aucune altitude pour la partie concernée par `EST-PIGNION` sans confirmation. Les épaisseurs de dalle (20 et 23 cm) viennent d'une seule coupe. Aucun développement ni installation n'en découle. L'étude de la brique 5 est autorisée.
+
+## D-011 — Brique 5, moteur de modélisation Revit (2026-11-02)
+
+- **Décision :** option B de `docs/study/04-brique-5-synthese.pdf` : garder le serveur, l'add-in et le passage par `ExternalEvent` de `mcp-servers-for-revit`, et remplacer les outils de création par 8 outils métier stricts (`lire_contexte`, `ajuster_niveaux`, `preparer_types_ai`, `creer_voiles`, `creer_sols`, `annuler_lot`, `rapport_lot`, `promouvoir_types`). Arbitrages de l'utilisateur :
+  - `Gabarit.rte` est le gabarit de référence, et ses noms de types font foi (`EC_VOILE_BA_20`, doublon `AI_EC_VOILE_BA_20`).
+  - Essai limité au sol du RDC (−0,95), sans la dalle à +1,75.
+  - Altitudes saisies en NGF : RDC 48,80, R+1 51,50, R+2 54,20.
+  - Voiles et dalles marqués structurels.
+  - Chatouf laisse Revit joindre les murs ; l'utilisateur reprend les jonctions à la main en renseignant le mode constructif, et le rapport de lot le rappelle.
+  - Chatouf propose le tracé des joints de dilatation, l'utilisateur le confirme sur la fiche avant création.
+  - Pli de dalle hors essai : deux sols arrêtés à leur limite, pli posé à la main, largeur demandée sur la fiche.
+- **Raison :** validé par l'utilisateur. Les outils du dépôt peuvent poser le premier type venu ou un niveau voisin, et n'offrent ni contrainte supérieure, ni trémie, ni annulation par lot. Écartés : outils du dépôt tels quels (règles non respectées), code C# généré par l'IA (non reproductible, écarté par D-009).
+- **Conséquence :** direction d'étude : rien n'a été testé dans Revit, le gabarit n'y a pas été ouvert et son extraction par script peut être incomplète. La relecture complète du dépôt exigée par D-009 reste à faire, et le développement C# n'est pas chiffré. Aucun sol du RDC sans épaisseur confirmée par l'architecte ; les points ouverts de D-010 restent ouverts. La jonction entre modes constructifs différents, interdite par la charte, n'est pas traitée par Chatouf : elle dépend de la reprise manuelle. Aucun développement ni installation n'en découle. L'étude de la brique 3 est autorisée.
+
+## D-012 — Brique 3, connaissances BIM (2026-11-02)
+
+- **Décision :** option B de `docs/study/05-brique-3-synthese.pdf` : un coffre BIM dédié en Markdown et Git, hors de `Feriak Cerveau`, ouvrable dans Obsidian et lu par les skills de Chatouf, avec les règles vérifiables dans les outils (D-011). Arbitrages de l'utilisateur et propositions validées :
+  - L'utilisateur est seul à modifier les règles et à utiliser Chatouf, pour l'instant.
+  - Une nouvelle version d'un document qui contredit une décision de l'utilisateur laisse cette décision appliquée, signalée et à reconfirmer.
+  - La boucle d'auto-amélioration part d'abord de ses corrections explicites. La comparaison de la maquette avant et après ses reprises ne s'ajoutera que si la brique 6 et les essais la montrent fiable.
+  - `Feriak Cerveau` n'est pas connecté à Chatouf : ce qui y est utile est recopié avec sa source.
+  - Répartition sur papier de 15 règles : 8 dans les outils, 5 dans les fichiers, 2 chez l'humain.
+  - Priorités en cas de conflit : décision de l'utilisateur, gabarit pour les noms, documents d'Eiffage, expertise. Le texte en rouge n'entre que confirmé.
+  - Ajout à D-011 : chaque lot note, dans `rapport_lot`, la version Git du coffre et les identifiants des règles appliquées.
+- **Raison :** validé par l'utilisateur. Chatouf charge déjà les skills à la demande, et une petite base relue par une seule personne ne justifie pas un moteur de recherche. Écartés : `AGENTS.md` unique (tout est chargé à chaque tour), recherche vectorielle (jugement de proportion, aucune étude directe trouvée sur ce cas), graphe de connaissances (complexité élevée), serveur MCP de règles (serveur à construire sans besoin établi). `Feriak Cerveau` : pas de règles BIM, sujets personnels sur un poste Eiffage, contenus web pouvant cacher des consignes.
+- **Conséquence :** direction d'étude : aucun coffre ni skill créé, aucun essai dans Chatouf. La répartition des règles reste un jugement de Claude, et la plupart des règles d'outil dépendent d'un classement fait avant, sur la fiche. L'accès par dossier de skills supplémentaire est déduit du code, non testé ; l'effet des commandes shell de la session de modélisation sur le coffre reste à vérifier. Les tests de skills n'atteignent pas Revit. Les figures devront être décrites en texte et relues. L'envoi des règles d'Eiffage au fournisseur d'IA est à couvrir avec la DSI, et aucun dépôt distant n'est prévu sans accord. Git sur le poste Eiffage et l'emplacement du coffre restent à vérifier ou à fixer. Aucun développement ni installation n'en découle. L'étude de la brique 6 est autorisée.
+
+## D-013 — Brique 6, vérification et contrôle qualité (2026-11-02)
+
+- **Décision :** option A de `docs/study/06-brique-6-synthese.pdf` : des contrôles écrits dans l'add-in relisent Revit par calcul et comparent la maquette à la fiche, aux règles et au plan. L'IA explique les résultats, mais ne décide pas de la conformité. Solibri garde ses règles standard, en étape manuelle facultative sur un autre poste, à partir d'un export IFC. Arbitrages de l'utilisateur et propositions validées :
+  - Relecture : une liste dans Chatouf (élément, règle, écart) et une vue dédiée dans Revit, avec les éléments en couleur.
+  - Anomalie : Chatouf propose une correction précise et ne l'applique qu'après accord.
+  - Tolérance de position par rapport au plan : ± 1 cm pour commencer.
+  - Classement : `erreur`, `à vérifier`, `à reprendre` (écarts voulus : jonctions, pli de dalle, mode constructif), `conforme`.
+  - Complément à D-011, soit 11 outils : `controler_lot` (lecture libre), `creer_vue_controle` et `appliquer_correction` (validation).
+  - `promouvoir_types` refuse si une `erreur` reste ouverte ou si le contrôle est antérieur à la dernière modification du lot ; l'utilisateur peut accepter un écart, avec un motif noté. Le contrôle est relancé après chaque correction.
+  - Sur une copie, des erreurs introduites volontairement mesurent les erreurs manquées, et le RDC fait à la main mesure les fausses alarmes.
+  - Boucle d'auto-amélioration, phase B : au premier essai, seuls les relevés avant et après reprises sont conservés. Aucune règle n'en découle tant que les essais n'ont pas montré que l'on sépare les corrections de l'utilisateur des effets automatiques de Revit.
+- **Raison :** validé par l'utilisateur. Aucun contrôle formel ne couvre aujourd'hui la charte, Solibri n'est pas sur le poste d'essai, et seul un contrôle dans l'add-in accède directement aux contraintes Revit tout en comparant à la fiche et au plan. Écartés pour le premier essai : Model Checker (API plus prise en charge avec Revit 2026 d'après des sources recoupées, page officielle inaccessible), règles propres dans Solibri (autre poste, règles à écrire), IFC + IDS (pas de comparaison géométrique, chaîne d'export en plus), scripts générés par l'IA (non reproductibles, écartés par D-009).
+- **Conséquence :** direction d'étude : aucun contrôle, aucune vue en couleur, aucun export IFC et aucun Solibri testés. Le développement C# n'est pas chiffré, et la tolérance n'a aucune mesure à l'appui. La comparaison au DXF n'attrape pas une erreur du plan, et une erreur commune à la lecture et au contrôle reste invisible. Les contrôles prévus ne montrent pas l'effet des jonctions sur la géométrie. Le retrait de la vue de contrôle avant livraison reste à prévoir. *Contenu de la maquette numérique* et *Nomenclature* restent hors contrôle au premier essai. Aucun développement ni installation n'en découle. L'étude de la brique 4 est autorisée.
+
+## D-014 — Brique 4, orchestration des tâches (2026-11-02)
+
+- **Décision :** option B de `docs/study/07-brique-4-synthese.pdf` : un seul agent, celui du fil de Chatouf, guidé par un skill de procédure, avec l'ordre et les refus gardés par les outils. Arbitrages de l'utilisateur et propositions validées :
+  - Création : d'abord un petit essai de quelques voiles, puis le reste par catégorie si le résultat est bon.
+  - Doutes : arrêt immédiat si le doute bloque la suite, les autres regroupés sur la fiche.
+  - Déroulé en 10 étapes de la section 2 du rapport.
+  - Complément à D-010, D-011 et D-013, soit 13 outils : `analyser_plan` (lecture libre), `valider_fiche` (validation).
+  - `creer_voiles` et `creer_sols` refusent une fiche non validée ou modifiée depuis, ou un doute bloquant encore ouvert. Le reste des voiles et le sol sont refusés tant que le lot d'essai n'a pas été contrôlé et accepté. `appliquer_correction` refuse une correction absente du dernier contrôle.
+  - Outils de lecture sans demande, outils d'écriture en mode `prompt`.
+  - Petite adaptation de Chatouf, sur une copie : ne pas proposer « Toujours autoriser » sur un outil en `prompt`.
+  - Après une interruption, Chatouf commence par `rapport_lot`, et l'utilisateur choisit de poursuivre ou d'annuler le lot.
+- **Raison :** validé par l'utilisateur. Les sous-agents actuels de Chatouf n'ont ni MCP ni échange avec l'utilisateur, et un ordre écrit seulement dans un prompt dépend du modèle. Écartés : ordre dans un skill seul, plusieurs agents, parcours figé dans le moteur de Chatouf (modification plus lourde). Aucune comparaison entre agent unique et plusieurs agents n'a été trouvée sur Revit : ce choix est un jugement de proportion.
+- **Conséquence :** direction d'étude : ni déroulé, ni gardes, ni réglages d'approbation testés, et l'interface de Chatouf reste à lire pour l'adaptation. Le coût de développement n'est pas chiffré. Une dizaine d'arrêts au moins peut pousser à valider sans lire et réduire le gain de temps. L'empreinte prouve que la fiche n'a pas changé, pas qu'elle a été bien relue. Le comportement de l'add-in en cas de coupure et les plafonds de budget restent à traiter. Aucun développement, aucune installation et aucune modification de Chatouf n'en découlent. La revue globale de cohérence est autorisée.
+
+## D-015 — Second candidat pour la base de connexion (2026-11-02)
+
+- **Décision :** ajouter `KenLP/RevitMCPServer` comme second candidat à côté de `mcp-servers-for-revit`. Le code des deux dépôts est relu avant tout choix, et le résultat figure au rapport final. D-009 reste en vigueur d'ici là.
+- **Raison :** validé par l'utilisateur après la vérification du 2026-11-02 (`docs/research/2026-11-02-verification-briques.md`). Le dépôt retenu ne couvre pas Revit 2027 dans son README et n'a reçu aucun envoi depuis le 2026-04-05. Le second annonce Revit 2025 à 2027, sans exécution de code libre, mais il est récent et peu utilisé, et ses atouts viennent de son README.
+- **Conséquence :** aucune installation. Aucun changement de base sans nouvelle validation de l'utilisateur.
+
+## D-016 — Connexion écrite par nos soins, en reprenant le meilleur des deux dépôts (2026-11-02)
+
+- **Décision :** l'utilisateur demande de « reproduire le meilleur des deux ». Aucun des deux dépôts n'est installé : la connexion est écrite par nos soins, avec la même architecture que D-009 (client MCP de Chatouf en stdio, petit serveur local, add-in C#, `ExternalEvent`). **À reprendre, après lecture :** de `KenLP/RevitMCPServer`, écoute locale, jeton, simulation, journal, relecture après écriture, lots atomiques ; de `mcp-servers-for-revit`, coloration des éléments et tests dans Revit, non lus à ce jour. **Exclus :** exécution de code libre, chargement d'extensions, écoute sur toutes les interfaces, outils de création génériques.
+- **Raison :** `mcp-servers-for-revit` écoute sur toutes les interfaces, sans authentification trouvée, et `KenLP/RevitMCPServer` est récent et peu utilisé. Cette voie correspond au repli prévu par D-009. Elle remplace la base retenue par D-009 et, dans D-011, la reprise du serveur, de l'add-in et du passage par `ExternalEvent` du dépôt. Les 13 outils métier restent inchangés.
+- **Conséquence :** plus de développement que prévu, non chiffré. La relecture complète des dépôts n'est plus une condition d'installation : les passages repris sont relus, et notre code passe par `/codex-workflow` le moment venu. Toute reprise conserve les mentions de la licence MIT. Rien n'est testé, et Revit 2027 reste à essayer. Aucun développement ni installation n'en découle.
+
+## D-017 — Revue globale de cohérence (2026-11-02)
+
+- **Décision :** adopter `docs/study/08-revue-globale-synthese.pdf` : les 5 ajustements, la couverture du besoin et l'ordre des essais.
+  - A1 : fiche validée, empreinte et journal hors du dossier de travail de l'agent ; gardes dans l'add-in ; refus de toute commande qui toucherait à ces fichiers.
+  - A2 : `promouvoir_types` relance lui-même le contrôle et se fonde sur ce résultat. Remplace, dans D-013, la condition sur la date du contrôle.
+  - A3 : `annuler_lot` supprime les éléments notés au lot, après comparaison au relevé de création, et refuse puis demande si des éléments ont changé. Niveaux et types traités à part.
+  - A4 : relevé des deux maquettes dans un fichier et comparaison hors Revit, à ± 1 cm, avec un outil de mesure de l'essai, hors des 13 outils.
+  - A5 : pas de voile intérieur sans épaisseur confirmée de la dalle à +1,75.
+  - Essais, dans l'ordre : lecture seule du DXF ; gabarit dans Revit 2026 sur une copie ; connexion minimale ; un voile et un sol avec trémie ; RDC à la main ; petit essai, puis RDC complet.
+- **Raison :** validé par l'utilisateur. Revue sur papier, sans contradiction restante une fois D-009 et D-011 corrigées par D-016.
+- **Conséquence :** le projet reste plausible pour les voiles et les sols, sans être démontré. PDF, images, éléments liés dans Revit, poteaux, poutres et autres lots restent à étudier. A2 repose sur une connaissance non vérifiée de Revit, et A3 sur une information non confirmée à la source. Aucun développement, aucune installation et aucune modification de Chatouf n'en découlent. Le rapport final peut être rédigé.
+
+## D-018 — Rapport final de l'étude (2026-11-02)
+
+- **Décision :** valider `docs/study/09-rapport-final.pdf` et sa recommandation de continuer par étapes, en commençant par la lecture seule du DXF du RDC.
+- **Raison :** validé par l'utilisateur. Le projet est plausible pour les voiles et les sols, mais il n'est pas démontré, et l'essai de lecture peut l'arrêter avant la grosse dépense.
+- **Conséquence :** la rédaction du cahier des charges est autorisée (`docs/spec/`). La copie de Chatouf, le code et les installations demandent chacun une autorisation distincte.
+
+## D-019 — Cahier des charges, version 1 (2026-11-03)
+
+- **Décision :** adopter `docs/spec/cahier-des-charges.pdf` : périmètre, exigences, formats d'échange proposés, plan en 7 lots et seuils d'arrêt proposés.
+- **Raison :** validé par l'utilisateur.
+- **Conséquence :** les seuils et les formats restent sans mesure à l'appui, et peuvent être revus après le lot concerné. Rien n'est lancé : chaque lot, la copie de Chatouf et toute installation demandent une autorisation distincte. Seul le lot 1 a une estimation ; les autres seront chiffrés une fois son résultat connu.

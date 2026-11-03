@@ -1,0 +1,172 @@
+{
+  "id": "V5-depot-mcp-revit",
+  "objectif": "Vérifier D-009 et D-011 : état du dépôt mcp-servers-for-revit",
+  "question": "As of November 2026, what is the state of the GitHub repository mcp-servers-for-revit/mcp-servers-for-revit: latest release, Revit 2026 support, licence, maintenance activity, open security issues, and its tools for code execution? Are there better maintained alternatives for Revit 2026? Prioritize the GitHub repository itself.",
+  "date_utc": "2026-11-02T21:53:19+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656390-EuiWm0eDEIRCsiBtcaUV",
+  "fin": "stop",
+  "reponse": "Le dépôt **mcp-servers-for-revit/mcp-servers-for-revit** est **actif en novembre 2026** et il est présenté comme la version monorepo remplaçant l’ancien projet `revit-mcp` archivé le **25 février 2026**.[2][3]\n\n- **Dernière release** : je n’ai pas trouvé de page de release explicite dans les résultats fournis, donc **la dernière release n’est pas confirmée** ici.[2][15]\n- **Support Revit 2026** : le README du dépôt indique explicitement **Autodesk Revit 2020–2026** comme versions supportées, et un passage de test dédié à **Revit 2026** est mentionné dans le README.[2][14]\n- **Licence** : **non confirmée** avec les éléments disponibles dans les résultats fournis ; aucune licence n’apparaît clairement dans les extraits récupérés.[2][14]\n- **Activité de maintenance** : le dépôt a eu des mises à jour visibles très récemment, avec un contenu indexé/référencé au **2 novembre 2026** et une page de dépôt encore active ; cela suggère une maintenance en cours, mais le niveau exact de maintenance ne peut pas être chiffré ici.[2][4][15]\n- **Issues de sécurité ouvertes** : la page des issues existe, mais **aucune issue de sécurité ouverte précise n’est confirmée** dans les résultats fournis.[15]\n- **Outils d’exécution de code** : le dépôt expose des outils MCP pour **lire, créer, modifier et supprimer** des éléments Revit, et un fichier `send_code_to_revit.ts` existe, ce qui confirme un mécanisme d’envoi de code/commandes vers Revit.[2][8][14]\n\n## Alternatives mieux maintenues pour Revit 2026\n- **Autodesk Revit Public MCP Server** : documentation Autodesk mise à jour le **22 octobre 2026**, mais la préversion technique est **supportée seulement sur Revit 2027.2** à ce stade, donc **pas une alternative directe pour Revit 2026**.[12]\n- **KenLP/RevitMCPServer** : dépôt GitHub actif avec support annoncé **Revit 2025–2027** et configuration explicite pour **Revit 2026** ; c’est une alternative crédible si l’on cherche un projet plus récent.[13]\n- **schauh11/revit-mcp-server** : projet actif, orienté assistant natif dans Revit, avec **53+ outils** et activité récente ; le support exact de Revit 2026 n’est pas confirmé dans les extraits fournis, donc à vérifier avant adoption.[10]\n- **antonhofstader/Revit-2026-MCP-Server** : dépôt explicitement centré sur **Revit 2026**, donc pertinent pour cette version ; la maturité exacte reste à vérifier.[9]\n\n## Conclusion\n- **Confirmé** : le dépôt principal `mcp-servers-for-revit/mcp-servers-for-revit` supporte **Revit 2026**, est maintenu, et contient des outils permettant l’exécution de commandes/code dans Revit.[2][8][14]\n- **Non confirmé** : la **dernière release**, la **licence**, et l’existence d’**issues de sécurité ouvertes** précises ne sont pas établies par les résultats disponibles.[2][15]\n- **Alternative la plus prometteuse pour 2026** : **KenLP/RevitMCPServer** semble être l’option la plus clairement alignée avec Revit 2026 parmi les résultats obtenus.[13]\n\nSi tu veux, je peux aussi te faire un **tableau comparatif ultra-court** entre ces dépôts.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-python",
+        "title": "mcp-server-for-revit-python - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-servers-for-revit",
+        "title": "mcp-servers-for-revit - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp",
+        "title": "mcp-servers-for-revit/revit-mcp: AI-Powered Revit Modeling",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit",
+        "title": "MCP servers for Revit - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-dotnet",
+        "title": "GitHub - mcp-servers-for-revit/mcp-server-for-revit-dotnet: This is a mcp project by using c# full stack, also is a tutorial about how to use mcp in revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/LuDattilo/revit-mcp-server",
+        "title": "LuDattilo/revit-mcp-server",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp/releases",
+        "title": "Releases · mcp-servers-for ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-servers-for-revit/blob/main/server/src/tools/send_code_to_revit.ts",
+        "title": "mcp-servers-for-revit/server/src/tools/send_code_to_revit.ts ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/antonhofstader/Revit-2026-MCP-Server",
+        "title": "GitHub - antonhofstader/Revit-2026-MCP-Server: A Model ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/schauh11/revit-mcp-server",
+        "title": "schauh11/revit-mcp-server: Natural language AI assistant ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp-plugin/wiki",
+        "title": "Home",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/ADSKMCP/ENU/?guid=ADSKMCP_RevitMcp_revit_mcp_server_html",
+        "title": "Autodesk MCP Server Help | Revit Public MCP Server | Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/KenLP/RevitMCPServer",
+        "title": "GitHub - KenLP/RevitMCPServer: A custom Model Context ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-servers-for-revit/blob/main/README.md",
+        "title": "README.md - mcp-servers-for-revit - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-servers-for-revit/issues",
+        "title": "Issues · mcp-servers-for-revit/mcp-servers-for-revit - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 162,
+    "completion_tokens": 908,
+    "total_tokens": 1070,
+    "cost": 0.00607,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00607,
+      "upstream_inference_prompt_cost": 0.000162,
+      "upstream_inference_completions_cost": 0.005908
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "id": "Q7-fiabilite-llm-bim",
+  "objectif": "Mesurer ce que les LLM savent réellement faire sur le BIM",
+  "question": "What do published studies and benchmarks show about the accuracy of LLMs querying or modifying BIM models in Revit or IFC, such as text-to-query, Text2BIM and agent evaluations? What are the common failure modes, and how do systems handle very large models within context limits? Give figures and cite papers.",
+  "date_utc": "2026-11-01T13:08:02+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538475-yEhYaZa2Lz0ypkatDCW4",
+  "fin": "length",
+  "reponse": "Les études récentes montrent un écart net entre **requêtes simples sur IFC** et **modification/édition BIM**, avec des scores souvent loin d’une fiabilité de production. Les meilleurs résultats publiés vont d’environ **80% d’exactitude** sur 99 requêtes IFC avec un agent ReAct outillé[10] à **90% d’exactitude** dans un cadre d’assistant BIM plus contrôlé pour des tâches de requête/visualisation/modification/suppression[7], mais des benchmarks d’édition plus stricts restent bien plus bas, par exemple **49,5%** de score moyen sur BIM-Edit et **3,4%** seulement de tâches entièrement résolues par le meilleur modèle[8].  \n\n## Résultats chiffrés confirmés\n\n- **BIM-Edit (IFC, édition naturelle)**, publié en **2026-06** : benchmark de **324 tâches** d’édition en langage naturel sur fichiers IFC; le meilleur modèle atteint **49,5%** en moyenne sur géométrie/sémantique/topologie, et aucun modèle ne résout totalement plus de **3,4%** des tâches[8].  \n- **Benchmarking Large Language Models on Production BIM** publié le **2026-10-22** : sur **BIM-Edit**, le meilleur modèle obtient **49,5%**; sur une évaluation Revit de **31 tâches** de modélisation, les auteurs ont observé **238 erreurs** classées en dix catégories[1].  \n- **Agentic search for BIM information extraction** (mentionné dans une note OGC du **2026-10-28**) : l’approche agentique dépasse un baseline “single-pass” de **29,5 à 48,5 points de pourcentage**; le benchmark associé contient **plus de 1 000 questions** sur **37 modèles IFC** issus de **21 projets**[5].  \n- **BIM Information Extraction Through LLM-based ...** publié en **2026-05** : un agent ReAct avec **29 outils** atteint **80% d’exactitude** sur **99 requêtes** en travaillant directement sur des fichiers IFC sans prétraitement[10].  \n- **BIM Design Assistant Driven by LLM Agents** présenté en **2026-09** : sur un benchmark agentique couvrant requêtes, visualisation, modification et suppression, les auteurs rapportent jusqu’à **90% d’exactitude**[7].  \n- **IFC-Agent** (manuscrit en **2026-06**) : le résumé indique de “fortes performances” sur requêtes, raisonnement multi-saut, transformation de coordonnées et construction de graphe, mais le snippet disponible ne donne pas de chiffre précis[13].  \n\n## Modes d’échec récurrents\n\n- Sur les tâches Revit évaluées dans l’étude de **2026-10-22**, la catégorie d’erreur dominante est la **mauvaise utilisation de l’API**, qui représente **48,3%** des échecs observés[1].  \n- Le même travail signale aussi des erreurs de type **validité sémantique**, **cohérence topologique** et **précision géométrique** comme dimensions de défaillance dans les tâches d’édition IFC[1][8].  \n- Le benchmark BIM-Edit montre que les modèles échouent fréquemment à satisfaire simultanément les contraintes **géométriques**, **sémantiques** et **topologiques**; c’est un bon indicateur que “répondre à la demande” ne suffit pas pour une édition BIM correcte[8].  \n- Dans les systèmes agentiques, les évaluations de mémoire à long terme en BIM montrent aussi une fragilité importante : le meilleur système atteint seulement **32,4%** d’exactitude dans une configuration d’ingestion réaliste, et reste sous **60%** même avec filtrage oracle ou agent plus fort[6].  \n\n## Gestion des très grands modèles et des limites de contexte\n\n- La tendance confirmée est d’éviter de mettre tout le modèle dans le contexte: les systèmes utilisent plutôt des **outils**, des **graphiques IFC**, de la **recherche itérative** et des **agents multi-étapes** pour interroger seulement les sous-parties nécessaires[5][10][13].  \n- Dans l’approche agentique décrite par OGC, l’agent **découvre la structure du modèle à l’exécution**, puis adapte ses requêtes à ce qu’il trouve, au lieu de dépendre d’un seul passage limité par le contexte[5].  \n- Le benchmark **ifc-bench v2** annoncé dans le papier de **2026-05** couvre **1 027 paires Q/R** sur **37 modèles IFC**, ce qui suggère une évaluation distribuée sur plusieurs projets plutôt qu’une injection brute de grands modèles dans le prompt[10].  \n- En pratique, les systèmes pour modèles volumineux utilisent surtout la **sélection de vues**, l’**extraction ciblée**, l’**outillage schema-guided** et parfois une **mémoire externe**; les données disponibles ne confirment pas qu’un LLM seul puisse traiter de grands IFC/Revit complets dans sa fenêtre de contexte[5][6][13].  \n\n## Ce qui est confirmé vs incertain\n\n- **Confirmé** : les benchmarks récents montrent que les LLM/agents peuvent réussir des requêtes IFC simples avec des scores autour de **80–90%** dans certains cadres, mais les tâches d’édition BIM strictes restent nettement plus difficiles, avec des scores autour de **49,5%** et des taux de résolution complète très bas[7][8][10].  \n- **Confirmé** : les échecs dominants concernent l’**usage d’API**, la **validité géométrique**, la **cohérence sémantique** et la **cohérence topologique**[1][8].  \n- **Incertain** : les résultats ne sont pas directement comparables entre études, car les benchmarks, les métriques, les modèles, et les niveaux d",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.mdpi.com/2075-5309/16/21/4183",
+        "title": "Benchmarking Large Language Models on Production BIM ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.aecfoundry.com/blog/what-the-aec-ai-benchmarks-measure-and-what-they-miss",
+        "title": "What the AEC AI benchmarks measure, and what they miss",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://data.mendeley.com/datasets/nprmwtb7mk/1",
+        "title": "IFC Building Models Used for LLM-Based Interpretation and Error ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/louistrue/llm-lca-material-match",
+        "title": "Match IFC building materials to LCA databases (KBOB, ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.ogc.org/blog-article/ai-powered-bim-information-retrieval/",
+        "title": "AI-Powered BIM Information Retrieval | OGC",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://arxiv.org/html/2607.26072v1",
+        "title": "Evaluating Long-Term Memory of LLM-Based Agents in BIM ... - arXiv",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.iaarc.org/publications/fulltext/ISARC2026_1096.pdf",
+        "title": "BIM Design Assistant Driven by LLM Agents",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.alphaxiv.org/abs/2606.20146",
+        "title": "BIM-Edit: Benchmarking Large Language Models for IFC- ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://arxiv.org/html/2511.05533",
+        "title": "MCP4IFC: IFC-Based Building Design using Large Language Models",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://ar5iv.labs.arxiv.org/html/2605.01698",
+        "title": "[2605.01698] BIM Information Extraction Through LLM-based ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.mdpi.com/2075-5309/16/20/4058/pdf",
+        "title": "A Multimodal AI and Visual-Programming Framework for Sketch-Based BIM: Formalization and Empirical Validation",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/ara3d/bim-open-flow",
+        "title": "ara3d/bim-open-flow: Graphs for human and agentic ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://orca.cardiff.ac.uk/id/eprint/186047/",
+        "title": "Multi-agent framework for schema-guided reasoning and tool-augmented interaction with IFC models",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://link.springer.com/content/pdf/10.1007/s43621-025-02203-8.pdf",
+        "title": "Development of a BIM-based AI-driven matching tool for LCA ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://huggingface.co/datasets/sylvainHellin/ifc-bench",
+        "title": "sylvainHellin/ifc-bench · Datasets at Hugging Face",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 153,
+    "completion_tokens": 1500,
+    "total_tokens": 1653,
+    "cost": 0.00665,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00665,
+      "upstream_inference_prompt_cost": 0.000153,
+      "upstream_inference_completions_cost": 0.006497
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "id": "V6-lecture-dwg",
+  "objectif": "Vérifier D-010 : reconnaissance des murs par calcul depuis DXF ou DWG",
+  "question": "What accuracy do published methods report for automatically detecting walls from DWG or DXF architectural drawings to build a BIM model, using rule-based geometry and pairs of parallel lines versus machine learning? What are the common failure causes, such as poor layers, gaps, or blocks? Give figures and cite the papers; separate vector CAD input from raster images.",
+  "date_utc": "2026-11-02T21:53:29+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656397-PijCFmN9iiQDXiDj4o42",
+  "fin": "stop",
+  "reponse": "Pour les plans **vectoriels CAD (DWG/DXF)**, les méthodes publiées reposant sur la géométrie/règles rapportent surtout des performances très élevées sur les murs, souvent **>95 %** et parfois **≈99–100 %** sur des jeux de données étroits ou anciens plans, mais les métriques et protocoles varient beaucoup d’un papier à l’autre[8][14][15]. Pour les approches **machine learning** sur plans vectoriels ou raster, les résultats sont en général plus hétérogènes: on voit par exemple **IoU 0,785** et **Dice 0,878** avec peu de données annotées, ou des scores de murs autour de **84,9 % F1** dans un pipeline multimodal, tandis que certains réseaux sur des datasets de référence atteignent des précisions plus fortes sur les murs/jonctions[13][8][6].\n\n## Ce qui est confirmé\n\n- **Cadre règle-based / géométrique sur CAD vectoriel**\n- Une thèse sur des plans 2D au format vectoriel détecte les murs comme **paires de lignes parallèles** et signale que les murs sont représentés par des **polygones/paires de lignes parallèles**; la méthode de détection topologique à partir de segments CAD est décrite comme très rapide, avec une extraction de murs en **moins d’une seconde** sur des plans réels[11][15].\n- Un papier sur l’extraction à partir de dessins architecturaux vectoriels rapporte **98,1 % F1** pour les lignes de mur et **84,9 % F1** pour les murs, en utilisant une analyse sémantique des couches et une réparation des cassures par clustering/buffers; le même papier indique que les **portes/fenêtres** sont plus difficiles (**74,3 %** et **76,2 % F1**)[8].\n- Une autre méthode vectorielle récente rapporte qu’elle connecte automatiquement les extrémités séparées par de **petits écarts < 1 mm** pour corriger les discontinuités de murs[8].\n- Des implémentations récentes de parsing DWG/DXF mentionnent explicitement la détection de murs par **couplage de faces parallèles**, avec des tolérances de parallélisme et d’écart, mais ce sont des retours techniques plutôt que des validations académiques comparables[1][5].\n\n## Résultats rapportés pour le machine learning\n\n- Sur des plans au format raster, une méthode semi-supervisée de segmentation de murs rapporte **IoU 0,785** et **Dice 0,878** avec **40 plans annotés + 40 non annotés**[13].\n- Sur d’autres jeux de données de reconnaissance de plans, une revue récente synthétise des résultats allant jusqu’à **92 % d’accuracy** et **84 % de mean IoU** pour une méthode sur R2V, et **96,65 % accuracy / 89,53 % mIoU** pour un U-Net+ResNet50+CBAM; ces chiffres concernent la segmentation/reconnaissance de murs dans des pipelines appris, pas spécifiquement le DWG/DXF natif[6].\n- Une autre étude sur images raster rapporte **>87 % precision** et **>88 % recall** pour la reconnaissance de composantes, avec des erreurs positionnelles limitées, mais cela reste une chaîne image-based et non une extraction CAD native[4].\n\n## Causes d’échec fréquentes\n\n- **Couches mal nommées ou incomplètes**: la qualité de l’extraction dépend fortement du filtrage des layers; certains systèmes gardent une blacklist/whitelist de couches et des alias de noms de couches, ce qui montre que les dessins réels sont souvent hétérogènes[1][5][8].\n- **Écarts et cassures de segments**: des méthodes récentes réparent explicitement les **discontinuités** et les endpoints mal alignés; un papier indique que les dessins peuvent contenir des **wall discontinuities** et des offsets d’extrémité[8].\n- **Blocs/INSERT imbriqués ou géométrie explodée**: des outils DWG/DXF doivent “exploser” les blocs imbriqués avant détection, et les blocs complexes sont une source de fragilité pratique[5].\n- **Murs à simple ligne ou représentations ambiguës**: les méthodes à base de paires de parallèles peuvent échouer sur les **single-line walls** ou sur des exports 3D aplatis sans faces propres à apparier[5][11].\n- **Fenêtres/portes et relations imbriquées**: ces éléments sont systématiquement plus difficiles à détecter correctement que les murs; les chiffres plus faibles pour portes/fenêtres le confirment[8].\n\n## Lecture synthétique\n\n- **Vectoriel CAD + règles géométriques**: généralement les meilleurs chiffres publiés pour les murs, souvent **très élevés** quand le dessin respecte des conventions propres; les échecs viennent surtout des **layers**, des **gaps**, des **blocs**, et des cas de **murs non doublés**[8][11][15].\n- **Raster + machine learning**: performances bonnes mais plus variables, dépendantes des données annotées et de la résolution; les chiffres publiés sont souvent exprimés en **IoU/Dice/F1** et restent sensibles au bruit de scan et aux styles de dessin[13][6][4].\n\nSi tu veux, je peux te faire ensuite un **tableau comparatif court** avec, pour chaque papier, la **date, le type d’entrée (DWG/DXF vs raster), la méthode, la métrique et le principal mode d’échec**.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.iaarc.org/publications/fulltext/ISARC2026_1432.pdf",
+        "title": "From 2D Drawings to BIM Models: An LLM-Assisted",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://arxiv.org/html/1908.11025",
+        "title": "Deep Floor Plan Recognition Using a Multi-Task Network with Room-Boundary-Guided Attention",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.scribd.com/document/804199348/Review-3DPlanNet-Generating-3D-Models-from-2D-Floor-Plan-Images-Using-Ensemble-Methods",
+        "title": "Review_3DPlanNet__Generating_3D_Models_from_2D_Floor_Plan_Images_Using_Ensemble_Methods",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.mdpi.com/2075-5309/15/7/1178",
+        "title": "Raster Image-Based House-Type Recognition and Three- ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/kedazo/go-dxf-to-pdf/blob/main/README.md",
+        "title": "go-dxf-to-pdf/README.md at main · kedazo/go-dxf-to-pdf",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://dl.acm.org/doi/full/10.1145/3747227.3747250",
+        "title": "A Comprehensive Survey of Floor Plan Recognition",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://huggingface.co/spaces/ecbilge/RoomGraph2/blob/main/references/Xu%20et%20al.%20-%202025%20-%20Automatic%20floor%20plan%20analysis%20datasets,%20methods,%20and%20applications%20(2000%E2%80%932025).md",
+        "title": "references/Xu et al. - 2025 - Automatic floor plan analysis datasets, methods, and applications (2000–2025).md · ecbilge/RoomGraph2 at main",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.mdpi.com/2075-5309/15/22/4048",
+        "title": "A Study on Methods for Parsing Architectural Multi-Modal ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://openaccess.thecvf.com/content/CVPR2021/papers/Lv_Residential_Floor_Plan_Recognition_and_Reconstruction_CVPR_2021_paper.pdf",
+        "title": "[PDF] Residential Floor Plan Recognition and Reconstruction",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://aecmag.com/bim/from-2d-to-3d-and-back/",
+        "title": "From 2D to 3D and back - AEC Magazine",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://repository.tudelft.nl/file/File_febdfaf5-34ca-45f0-8712-a46190ad327b",
+        "title": "[PDF] Semiautomatic extraction of loops and openings from 2D floor plans ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://plotstuff.com/knowledge-base/parsing-cad-bim-pdf",
+        "title": "Parsing CAD, BIM, and PDF Floorplans: How Platforms Extract ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://onlinelibrary.wiley.com/doi/full/10.1111/mice.13397",
+        "title": "A semi‐supervised approach for building wall layout ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://ar5iv.labs.arxiv.org/html/2103.08064",
+        "title": "Versailles-FP dataset: Wall Detection in Ancient Floor Plans",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://ruja.ujaen.es/server/api/core/bitstreams/d87a74a3-9ac9-4d15-af4b-22e849c398d0/content",
+        "title": "[PDF] Semiautomatic detection of floor topology from CAD architectural ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 157,
+    "completion_tokens": 1396,
+    "total_tokens": 1553,
+    "cost": 0.00655,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00655,
+      "upstream_inference_prompt_cost": 0.000157,
+      "upstream_inference_completions_cost": 0.006393
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

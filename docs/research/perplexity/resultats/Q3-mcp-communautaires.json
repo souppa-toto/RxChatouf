@@ -1,0 +1,172 @@
+{
+  "id": "Q3-mcp-communautaires",
+  "objectif": "Vérifier la vitalité et la sécurité des serveurs communautaires",
+  "question": "Compare the current state of the open source Revit MCP servers mcp-servers-for-revit/mcp-server-for-revit-python and mcp-servers-for-revit/mcp-servers-for-revit: latest releases, Revit 2024 to 2027 support, known issues, security problems, Autodesk Marketplace status. Are there other actively maintained alternatives? Prioritize the GitHub repositories.",
+  "date_utc": "2026-11-01T13:07:34+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538448-4vY723lzpCdOpfbDij5H",
+  "fin": "length",
+  "reponse": "Voici l’état **confirmé** des deux dépôts GitHub demandés, avec distinction entre ce qui est certain et ce qui reste incertain.\n\n## Comparaison rapide\n\n- **`mcp-servers-for-revit/mcp-servers-for-revit`** est le dépôt principal actuel du projet, présenté comme un fork/mono-repo de la lignée précédente, avec l’objectif de centraliser le serveur MCP, l’add-in Revit et les commandes.[1]\n- **`mcp-servers-for-revit/mcp-server-for-revit-python`** est une implémentation Python plus légère, orientée pyRevit, décrite comme un prototype/minimal implementation pour démarrer rapidement.[2]\n- Les deux dépôts restent publics et actifs au moins jusqu’à fin octobre 2026, mais le dépôt principal semble être celui sur lequel l’équipe concentre désormais l’essentiel du développement.[1][2]\n\n## Dernières versions / releases\n\n- **`mcp-servers-for-revit/mcp-servers-for-revit`** : aucune release GitHub n’est indiquée dans les résultats fournis ; le dépôt est actif, mais je n’ai pas de preuve d’une release publiée depuis les informations disponibles ici.[1]\n- **`mcp-servers-for-revit/mcp-server-for-revit-python`** : le dépôt est actif et mis à jour au **2026-10-30**, mais aucun tag/release officiel n’apparaît dans les résultats fournis.[2]\n- **Incertain** : l’absence de release visible dans ces résultats ne prouve pas qu’aucune release n’existe sur GitHub ; elle indique seulement que je n’ai pas trouvé de release confirmée dans les sources consultées.[1][2]\n\n## Support Revit 2024 à 2027\n\n- **Autodesk Revit 2027** : Autodesk a publié un **MCP server officiel** pour Revit 2027, annoncé le **2026-06-17**.[7]\n- Autodesk précise ensuite que ce serveur officiel est **supporté uniquement sur Revit 2027.2** dans l’aide du **2026-10-22**.[9]\n- Les dépôts communautaires GitHub ne fournissent pas, dans les résultats consultés, une matrice de compatibilité aussi stricte et officielle pour **2024, 2025, 2026, 2027**.[1][2]\n- **`mcp-server-for-revit-python`** est explicitement présenté comme une implémentation pyRevit, mais les résultats fournis ne confirment pas un support formel pour toutes les versions **2024–2027**.[2]\n- **`mcp-servers-for-revit/mcp-servers-for-revit`** est présenté comme un serveur Revit MCP complet, mais les résultats fournis ne confirment pas non plus une compatibilité version par version pour **2024–2027**.[1]\n- **Incertain** : sans lire les fichiers d’installation/documentation détaillés des dépôts, je ne peux pas confirmer précisément quelles versions Revit 2024, 2025, 2026 ou 2027 sont supportées par chacun.[1][2]\n\n## Problèmes connus et sécurité\n\n- Le dépôt **`revit-mcp`** antérieur a été **archivé le 2026-02-25** et est en lecture seule ; cela réduit son intérêt comme base maintenue.[4]\n- Les résultats ne mentionnent pas de CVE, faille critique, ou incident de sécurité confirmé pour **`mcp-servers-for-revit/mcp-servers-for-revit`** ou **`mcp-server-for-revit-python`**.[1][2]\n- **Sécurité/risque confirmé côté architecture** : ces projets exposent des opérations de création/modification/suppression dans Revit via MCP, donc le risque principal est l’exécution d’actions automatiques potentiellement destructrices si le client MCP ou les outils sont mal configurés.[1][2]\n- **Incertain** : je n’ai pas trouvé, dans les sources consultées, d’audit de sécurité, de revue de code, ou de politique de sécurité formelle pour ces dépôts.[1][2]\n\n## Autodesk Marketplace / statut officiel Autodesk\n\n- Autodesk a lancé un **Revit Public MCP Server** officiel le **2026-06-17**.[7]\n- Autodesk indique dans son aide du **2026-10-22** que ce serveur public est fourni comme **add-on séparé** et qu’il est **supporté uniquement sur Revit 2027.2**.[9]\n- Autodesk propose aussi des instructions de téléchargement via Autodesk Account pour le **Revit 2027 MCP Server** au **2026-09-07**.[15]\n- Les résultats fournis ne confirment pas une présence directe des dépôts communautaires GitHub dans Autodesk Marketplace ; ils indiquent plutôt qu’Autodesk dispose désormais de sa propre offre officielle.[7][9][15]\n- **Conclusion confirmée** : pour Revit 2027.2, l’option officielle Autodesk existe et semble désormais être la voie supportée par l’éditeur.[7][9]\n\n## Alternatives maintenues activement\n\n- **Oui, il existe au moins une alternative officielle et activement maintenue** : le **Revit Public MCP Server** d’Autodesk, annoncé en **2026-06-17** et documenté en **2026-10-22**.[7][9]\n- Côté GitHub, un autre dépôt apparaît actif : **`mcp-server-for-revit-dotnet`** avec une mise à jour visible au **2026-10-13**.[5]\n- Un autre fork actif apparaît aussi : **`LuDattilo/revit-mcp-server`**, présenté avec prise en charge **Revit 2023–2026** et une activité visible au **2026-10-31**.[13]\n- **Incertain** : je ne peux pas confirmer, avec les sources consultées, lequel de ces forks est le plus activement maintenu en pratique sans comparer commits, issues et releases sur plusieurs semaines.[5][13]\n\n## Verdict synthétique\n\n- **Le dépôt principal actuel à privilégier semble être `mcp-servers-for-revit/m",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-servers-for-revit",
+        "title": "Sparx fork of the mcp-servers-for-revit/revit-mcp project",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit",
+        "title": "MCP servers for Revit - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-python",
+        "title": "mcp-server-for-revit-python",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp",
+        "title": "mcp-servers-for-revit/revit-mcp: AI-Powered Revit Modeling",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-dotnet",
+        "title": "GitHub - mcp-servers-for-revit/mcp-server-for-revit-dotnet: This is a mcp project by using c# full stack, also is a tutorial about how to use mcp in revit",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mathieucostudio-ui/MCP-REVIT",
+        "title": "GitHub - mathieucostudio-ui/MCP-REVIT",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/blogs/aec/2026/06/17/revit-public-mcp-server/",
+        "title": "Introducing the Revit Public MCP Server: A Trusted ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Usage-of-Revit-2027-MCP-Server.html",
+        "title": "Usage of Revit 2027 MCP Server",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/ADSKMCP/ENU/?guid=ADSKMCP_RevitMcp_setting_up_revit_mcp_server_html",
+        "title": "Autodesk MCP Server Help | Setting Up Revit Public MCP Server ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp/releases",
+        "title": "Releases · mcp-servers-for ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-python/blob/master/main.py",
+        "title": "mcp-server-for-revit-python/main.py at master · mcp-servers-for-revit/mcp-server-for-revit-python",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/mcp-server-for-revit-python/blob/master/LLM.txt",
+        "title": "mcp-server-for-revit-python/LLM.txt at master · mcp-servers-for-revit/mcp-server-for-revit-python",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/LuDattilo/revit-mcp-server",
+        "title": "GitHub - LuDattilo/revit-mcp-server: mcp-servers-for-revit ...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/mcp-servers-for-revit/revit-mcp-plugin/wiki",
+        "title": "Home",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/How-to-download-the-Revit-MCP-server.html",
+        "title": "How to download the Revit MCP server?",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 166,
+    "completion_tokens": 1500,
+    "total_tokens": 1666,
+    "cost": 0.00667,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00667,
+      "upstream_inference_prompt_cost": 0.000166,
+      "upstream_inference_completions_cost": 0.006504
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "Q1-autodesk-mcp",
+    "objectif": "Actualiser l'état du serveur officiel Autodesk",
+    "question": "What is the current status (as of November 2026) of the Autodesk Revit Public MCP Server: Technical Preview or General Availability, supported Revit versions, the complete list of tools in the Read, Write and Experimental servers, and how write operations are reviewed or approved? Prioritize help.autodesk.com and autodesk.com."
+  },
+  {
+    "id": "Q2-assistants-integres",
+    "objectif": "Évaluer Autodesk Assistant et la concurrence intégrée à Revit",
+    "question": "What can Autodesk Assistant in Revit do as of late 2026: features, write capabilities, availability, pricing, supported Revit versions, and how customer model data is handled? Which other commercial AI assistants run inside Revit (for example a chat panel add-in), what do they do and what do they cost?"
+  },
+  {
+    "id": "Q3-mcp-communautaires",
+    "objectif": "Vérifier la vitalité et la sécurité des serveurs communautaires",
+    "question": "Compare the current state of the open source Revit MCP servers mcp-servers-for-revit/mcp-server-for-revit-python and mcp-servers-for-revit/mcp-servers-for-revit: latest releases, Revit 2024 to 2027 support, known issues, security problems, Autodesk Marketplace status. Are there other actively maintained alternatives? Prioritize the GitHub repositories."
+  },
+  {
+    "id": "Q4-panneau-chat",
+    "objectif": "Identifier la méthode technique d'un chat intégré à Revit",
+    "question": "What are current best practices for building an AI chat panel inside a Revit add-in with C#: dockable pane with WPF or WebView2, using ExternalEvent to call the Revit API from background threads, streaming LLM responses, multi-targeting .NET Framework 4.8, .NET 8 and .NET 10 for Revit 2024 to 2027, and avoiding dependency conflicts between add-ins? Prioritize Autodesk documentation and experienced Revit API developers."
+  },
+  {
+    "id": "Q5-securite-ecriture",
+    "objectif": "Définir les garde-fous pour les actions d'un agent",
+    "question": "What are the recommended security practices for AI agents that can modify data through MCP tools: human approval, dry run, least privilege, prompt injection through tool results, arbitrary code execution tools? Include the MCP specification, OWASP guidance, and how this applies to Revit, such as transactions, transaction groups and undo."
+  },
+  {
+    "id": "Q6-confidentialite",
+    "objectif": "Éclairer la décision sur les données clients (OL-203)",
+    "question": "For confidential client building models sent to an LLM, compare as of late 2026 the data retention and training policies of the Anthropic API, Claude Desktop plans, OpenAI API and Azure or AWS hosted models, including zero data retention. How viable are local models with tool calling through Ollama or LM Studio for this use, on a typical workstation? Include GDPR considerations. Prioritize official policy pages."
+  },
+  {
+    "id": "Q7-fiabilite-llm-bim",
+    "objectif": "Mesurer ce que les LLM savent réellement faire sur le BIM",
+    "question": "What do published studies and benchmarks show about the accuracy of LLMs querying or modifying BIM models in Revit or IFC, such as text-to-query, Text2BIM and agent evaluations? What are the common failure modes, and how do systems handle very large models within context limits? Give figures and cite papers."
+  },
+  {
+    "id": "Q8-conditions-autodesk",
+    "objectif": "Repérer les contraintes juridiques et de distribution",
+    "question": "What do Autodesk terms of use, API terms and App Store or Marketplace rules say in 2026 about connecting Revit data to third party AI services, using outputs for AI training, and publishing an AI add-in for Revit? Prioritize official Autodesk legal pages and quote the relevant clauses."
+  },
+  {
+    "id": "V1-model-checker-2026",
+    "objectif": "Vérifier D-013 : Model Checker et son API sous Revit 2026",
+    "question": "As of November 2026, does Autodesk Model Checker for Revit (Interoperability Tools) work with Revit 2026 and Revit 2027? Is its API still supported, and can it be launched from an add-in or the command line? Is it free, and can it run on a local model without cloud services? What has replaced the API? Prioritize Autodesk pages and quote them."
+  },
+  {
+    "id": "V2-solibri",
+    "objectif": "Vérifier D-013 : Solibri, IFC, règles personnalisées, Autorun",
+    "question": "What does official Solibri documentation say as of 2026 about: the model formats Solibri Office checks (IFC, direct Revit files or a Revit plugin), creating custom rulesets and which licence allows it, Autorun inputs and outputs, and BCF round trip with Revit? Which Revit wall and floor constraints or parameters are lost or changed in IFC export? Prioritize solibri.com and Autodesk documentation."
+  },
+  {
+    "id": "V3-revit-api-controle",
+    "objectif": "Vérifier D-011 et D-013 : lectures et écritures par l'API Revit 2026",
+    "question": "In the Revit 2026 API, how do you reliably read a wall's base and top constraints, offsets, location line, structural flag and compound layers, and a floor's sketch boundary and openings? How does Floor.Create treat inner CurveLoops: as openings or not? Can a TransactionGroup be used to undo a whole batch later, after it was committed? Do wall joins change LocationCurve? Prioritize Autodesk API documentation, The Building Coder and Autodesk forums."
+  },
+  {
+    "id": "V4-agents-et-controle",
+    "objectif": "Vérifier D-013 et D-014 : agent unique, plusieurs agents, contrôle d'une maquette",
+    "question": "What published evidence compares single-agent and multi-agent LLM architectures for BIM modeling, especially in Revit? What do studies report on false positives, false negatives or accuracy when checking BIM models against rules? Include Text2BIM (arXiv 2408.08054) and give its exact evaluation method, plus any study on MCP-based Revit agents. Give figures and cite the papers; say so if no direct comparison exists."
+  },
+  {
+    "id": "V5-depot-mcp-revit",
+    "objectif": "Vérifier D-009 et D-011 : état du dépôt mcp-servers-for-revit",
+    "question": "As of November 2026, what is the state of the GitHub repository mcp-servers-for-revit/mcp-servers-for-revit: latest release, Revit 2026 support, licence, maintenance activity, open security issues, and its tools for code execution? Are there better maintained alternatives for Revit 2026? Prioritize the GitHub repository itself."
+  },
+  {
+    "id": "V6-lecture-dwg",
+    "objectif": "Vérifier D-010 : reconnaissance des murs par calcul depuis DXF ou DWG",
+    "question": "What accuracy do published methods report for automatically detecting walls from DWG or DXF architectural drawings to build a BIM model, using rule-based geometry and pairs of parallel lines versus machine learning? What are the common failure causes, such as poor layers, gaps, or blocks? Give figures and cite the papers; separate vector CAD input from raster images."
+  }
+]

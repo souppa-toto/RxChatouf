@@ -1,0 +1,172 @@
+{
+  "id": "Q4-panneau-chat",
+  "objectif": "Identifier la méthode technique d'un chat intégré à Revit",
+  "question": "What are current best practices for building an AI chat panel inside a Revit add-in with C#: dockable pane with WPF or WebView2, using ExternalEvent to call the Revit API from background threads, streaming LLM responses, multi-targeting .NET Framework 4.8, .NET 8 and .NET 10 for Revit 2024 to 2027, and avoiding dependency conflicts between add-ins? Prioritize Autodesk documentation and experienced Revit API developers.",
+  "date_utc": "2026-11-01T13:07:40+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538454-VovIBCAfKFst75mBpdP5",
+  "fin": "stop",
+  "reponse": "Voici les pratiques actuelles les plus solides pour ce cas, en distinguant ce qui est confirmé de ce qui reste à vérifier.\n\n- **Pane d’interface** : pour un panneau de chat intégré à Revit, le choix standard reste un **dockable pane WPF** ; Autodesk le documente comme une fenêtre WPF dockable, flottante ou tabulée, enregistrée via `RegisterDockablePane` et fournie par `IDockablePaneProvider`[4]. La recommandation Autodesk explicite est que le panneau implémente `IDockablePaneProvider` et soit dérivé de `Page`[4].  \n- **WebView2 vs WPF pur** : Autodesk documente officiellement **WPF** pour les dockable panes[4]. L’usage de **WebView2** pour l’UI du chat est une pratique d’architecture courante, mais je n’ai pas de source primaire Autodesk récente confirmant WebView2 comme recommandation officielle dans Revit ; donc c’est **possible**, mais **non confirmé par les sources consultées**.  \n- **Accès à l’API Revit depuis un thread de fond** : il ne faut pas appeler l’API Revit directement depuis le thread du LLM ou un thread UI secondaire. Autodesk confirme que les actions modeless doivent passer par **External Events** : implémenter `IExternalEventHandler`, créer un `ExternalEvent`, appeler `Raise()` depuis l’UI modeless, puis exécuter le code Revit dans `Execute()` au prochain cycle d’Idling[6].  \n- **Streaming des réponses LLM** : la bonne pratique est de laisser le streaming LLM vivre entièrement hors de l’API Revit, puis de pousser les fragments de texte vers l’UI seulement, tandis que toute action Revit est mise en file d’attente et déclenchée via `ExternalEvent`[6]. Cela évite de bloquer Revit et respecte le contexte API requis[6]. Cette séparation est **cohérente avec la documentation**, mais le détail “streaming LLM” n’est pas documenté par Autodesk.  \n- **Architecture recommandée** : séparer clairement 3 couches :\n  - UI chat dans le dockable pane[4]\n  - service réseau/LLM asynchrone hors API Revit\n  - passerelle Revit via `ExternalEvent` pour toute opération sur le modèle[6]  \n- **Multi-targeting Revit 2024 à 2027** : le point confirmé est que **Revit 2027 utilise .NET 10** pour exécuter Revit et construire les add-ins[1][2]. Autodesk indique aussi qu’il faut le **SDK .NET 10** pour compiler les add-ins alignés sur Revit 2027[1][3]. Pour Revit 2027, Autodesk précise en outre que les produits concernés n’ont pas besoin de mise à jour .NET supplémentaire côté machine[14].  \n- **Compatibilité 2024–2026** : les sources récupérées ne donnent pas ici le tableau complet des frameworks exacts pour Revit 2024, 2025 et 2026. Donc la stratégie de multi-targeting vers `net48`, `net8.0-windows` et `net10.0-windows` est **plausible** pour couvrir plusieurs générations, mais je ne peux pas la confirmer entièrement à partir des sources primaires consultées.  \n- **Conflicts de dépendances entre add-ins** : Autodesk ne fournit pas, dans les sources consultées, une solution officielle unique pour l’isolation des dépendances entre add-ins. En pratique, les meilleures mesures restent :\n  - éviter d’embarquer des DLL communes en version divergente dans le même dossier si possible\n  - utiliser des assemblies par add-in avec versions strictement contrôlées\n  - isoler au maximum les dépendances non partagées\n  - limiter les dépendances transitives lourdes dans l’add-in principal  \n  Ces conseils sont **pratiques de compatibilité**, mais **pas confirmés ici par une page Autodesk spécifique**.  \n- **Point important confirmé sur le modèle d’exécution** : Revit appelle le handler external event quand un cycle d’Idling est disponible[6]. Cela implique qu’une interaction chat → Revit doit être pensée comme **asynchrone et différée**, jamais comme un appel synchrone bloquant depuis le thread du LLM[6].\n\n### Recommandation concrète\n- Utiliser un **dockable pane WPF** comme base UI[4].\n- Ajouter WebView2 seulement si vous avez besoin d’un rendu web riche ; ce choix n’est pas confirmé comme standard Autodesk par les sources consultées.\n- Faire tourner le LLM dans un service asynchrone séparé.\n- Utiliser `ExternalEvent` pour toute lecture/écriture du modèle Revit[6].\n- Cibler séparément les versions Revit via multi-targeting, avec **.NET 10 obligatoire pour Revit 2027**[1][2][3].\n- Tester chaque version de Revit dans un environnement propre pour détecter les conflits de DLL entre add-ins.\n\nSi vous voulez, je peux aussi vous proposer une **architecture de solution C# multi-targetée** prête à l’emploi pour Revit 2024–2027, avec structure de projets et schéma `ExternalEvent`/streaming.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-8D7A4715-EAF8-4BD1-BE78-061F900D0BCE.htm",
+        "title": "help.autodesk.com › cloudhelp › 2027Autodesk Revit 2027 Help | Migrating Revit to .NET 10 | Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/view/RVT/2027/ENU/?guid=GUID-C81929D7-02CB-4BF7-A637-9B98EC9EB38B",
+        "title": "What's New in Revit 2027",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/",
+        "title": "Revit 2027 SDK: .NET 10, API Changes and Additions",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-API/files/Revit_API_Developers_Guide/Advanced_Topics/Revit_API_Revit_API_Developers_Guide_Advanced_Topics_Dockable_Dialog_Panes_html.html",
+        "title": "Dockable Dialog Panes - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/products/revit/product-details?msockid=1310f75241dd6d132cc1e12340b66c1d",
+        "title": "Revit 2027 Features | What’s New in Revit 2027",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2025/DEU/Revit-API/files/Revit_API_Developers_Guide/Advanced_Topics/Revit_API_Revit_API_Developers_Guide_Advanced_Topics_External_Events_html.html",
+        "title": "Hilfe | External Events",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://revapidocs.com/2027/WhatsNew.htm",
+        "title": "revapidocs.com › 2027 › WhatsNewRevit API 2027 Documentation - revapidocs.com",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-C81929D7-02CB-4BF7-A637-9B98EC9EB38B.htm",
+        "title": "What’s New in Revit 2027",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2014/PTB/Revit/files/GUID-4C190F29-187F-48A3-9D1E-7081D5F6428C.htm",
+        "title": "Dockable Dialog Panes",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2018/ENU/Revit-API/Revit_API_Developers_Guide/Advanced_Topics/Dockable_Dialog_Panes.html",
+        "title": "Dockable Dialog Panes",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/daniel-locatelli/skills/blob/main/skills/revit/creating-revit-plugin/SKILL.md",
+        "title": "skills/skills/revit/creating-revit-plugin/SKILL.md at main · daniel-locatelli/skills",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.revitapidocs.com/2025.3/e86fd90a-8957-02a6-da7f-ced248966e3e.htm",
+        "title": "Autodesk. Revit. UI Namespace",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://blog.autodesk.io/category/revit/",
+        "title": "Revit - Autodesk Developer Blog",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Revit--Requirements-for-products-affected-by-the-Microsoft--NET-10-transition.html",
+        "title": "Revit: Requirements for products affected by the ... - Autodesk",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://rvtdocs.com/2025/05089477-4612-35b2-81a2-89c4f44370ea/",
+        "title": "ExternalEvent",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 185,
+    "completion_tokens": 1244,
+    "total_tokens": 1429,
+    "cost": 0.00643,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00643,
+      "upstream_inference_prompt_cost": 0.000185,
+      "upstream_inference_completions_cost": 0.006245
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

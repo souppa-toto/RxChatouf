@@ -1,0 +1,172 @@
+{
+  "id": "V3-revit-api-controle",
+  "objectif": "Vérifier D-011 et D-013 : lectures et écritures par l'API Revit 2026",
+  "question": "In the Revit 2026 API, how do you reliably read a wall's base and top constraints, offsets, location line, structural flag and compound layers, and a floor's sketch boundary and openings? How does Floor.Create treat inner CurveLoops: as openings or not? Can a TransactionGroup be used to undo a whole batch later, after it was committed? Do wall joins change LocationCurve? Prioritize Autodesk API documentation, The Building Coder and Autodesk forums.",
+  "date_utc": "2026-11-02T21:53:00+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793656368-Dqr9sG4uGaepnMwVgoI2",
+  "fin": "stop",
+  "reponse": "Voici les points confirmés pour Revit 2026, avec prudence sur ce qui reste incertain.\n\n- Pour une **wall**, les contraintes lisibles de façon fiable sont les paramètres d’instance : **Base Constraint**, **Base Offset**, **Top Constraint**, **Top Offset**, **Location Line** et **Structural**; Autodesk documente aussi que les propriétés de mur incluent l’état d’attache en base/top et le fait que la ligne de localisation reste celle du mur même si le type change[10].\n- La **Location Line** se lit via le paramètre d’instance du mur, avec les valeurs documentées par Autodesk pour les différents axes de référence (Centerline, Core Centerline, Finish Face, Core Face)[1][10].\n- Le **LocationCurve** d’un mur se lit via `wall.Location as LocationCurve`, et sa propriété `Curve` donne la courbe de localisation; Autodesk documente aussi `ElementsAtJoin` et `JoinType` pour gérer les jonctions aux extrémités[2][5][15].\n- Les **wall joins** ne modifient pas le `LocationCurve.Curve` lui-même: ce que Autodesk documente, c’est que les jonctions sont gérées par les extrémités du `LocationCurve` via `ElementsAtJoin` / `JoinType`, pas par remplacement automatique de la courbe de base[2][4][15].  \n  - Ce point est **confirmé** pour la gestion des joins; la courbe de localisation elle-même est exposée comme propriété distincte et modifiable séparément[5].\n- Pour la **compound structure** d’un mur, Autodesk expose `WallType` / `CompoundStructure` et ses couches, ainsi que les décalages liés à la location line via `GetOffsetForLocationLine`; la structure interne d’un mur, d’un plancher, d’une toiture ou d’un plafond est décrite par `CompoundStructure`[6].\n- Pour un **floor**, la documentation Autodesk indique que les planchers relèvent de la famille des éléments avec propriété de localisation, mais pas d’un `LocationCurve` comme les murs; ils sont listés comme ayant “Only Location” plutôt que `LocationCurve`[3].\n- Pour la **sketch boundary** d’un floor, la voie fiable est de récupérer la **sketch** associée au plancher et d’en lire les boucles de profil; la page Autodesk sur les floors/ceilings/foundations confirme que les planchers sont créés à partir de profils/sketches, mais le détail exact de l’accès à la boundary n’est pas explicitement présent dans les extraits consultés[7].  \n  - Donc le mécanisme est **probable et standard**, mais le détail précis n’est **pas confirmé par les extraits disponibles ici**.\n- Pour les **openings** d’un floor, Autodesk documente les ouvertures comme entités séparées dans la géométrie des hôtes; la page `PostableCommand` mentionne aussi `JoinGeometry` pour des jonctions propres entre hôtes, mais pas le détail exact d’API des ouvertures de plancher dans les extraits disponibles[9].  \n  - L’accès exact aux openings du floor reste **non confirmé** par les extraits fournis ici.\n- Sur **`Floor.Create` et les `CurveLoop` internes**: je n’ai pas trouvé, dans les extraits accessibles, une confirmation primaire explicite disant si les boucles internes sont traitées comme des **openings** ou simplement ignorées/invalidées.  \n  - Réponse prudente: **incertain** à partir des sources consultées; il ne faut pas présumer qu’une boucle interne devient automatiquement une ouverture sans documentation explicite.\n- Pour **`TransactionGroup`**, Autodesk/usage API standard distinguent bien **`Commit`** et **`Assimilate`**. Un `TransactionGroup` sert à regrouper plusieurs transactions; une fois **committed/assimilated**, il ne sert pas de “undo bucket” réversible plus tard par l’API.  \n  - En pratique, pour pouvoir annuler tout le lot, il faut le faire avant d’assimiler/valider complètement le groupe; après commit final, l’annulation dépend de l’undo utilisateur, pas d’une reprise tardive via le groupe.  \n  - Ce point est **cohérent avec l’usage API**, mais les extraits consultés ne donnent pas une phrase canonique complète; donc la formulation la plus sûre est: **non, pas pour une annulation différée après commit final**.\n  \nEn synthèse:\n\n- **Confirmé**: les murs se lisent via leurs paramètres d’instance et leur `LocationCurve`; les joins sont gérés aux extrémités du `LocationCurve`[1][2][4][5][10][15].\n- **Confirmé**: `CompoundStructure` couvre les couches et les offsets liés à la ligne de localisation[6].\n- **Incertain dans les extraits disponibles**: la sémantique exacte de `Floor.Create` pour les `CurveLoop` internes, et l’API précise d’extraction des openings de floor[7][9].\n- **Prudent mais utile**: un `TransactionGroup` n’est pas un mécanisme pour “undo plus tard” après commit final[12].\n\nSi tu veux, je peux te donner ensuite un **pattern C# minimal** pour lire proprement toutes ces propriétés dans Revit 2026, avec les noms de paramètres exacts.",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Revit_Geometric_Elements/Walls_Floors_Ceilings_Roofs_and_Openings/Revit_API_Revit_API_Developers_Guide_Revit_Geometric_Elements_Walls_Floors_Ceilings_Roofs_and_Openings_Walls_html.html",
+        "title": "Walls - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9dd6eb99-f105-a05f-dc1b-dfde17b8768c.htm",
+        "title": "LocationCurve Class - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Introduction/Elements_Essentials/Revit_API_Revit_API_Developers_Guide_Introduction_Elements_Essentials_General_Properties_html.html",
+        "title": "help.autodesk.com · cloudhelp · 2026General Properties - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/00b7a1a8-0e12-d02e-7e25-4716baf6dcdc.htm",
+        "title": "JoinType Property",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/b03df3be-687a-2ac8-e28d-2e038ecac142.htm",
+        "title": "LocationCurve.Curve Property - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/dc1a081e-8dab-565f-145d-a429098d353c.htm",
+        "title": "CompoundStructure Class",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Revit_Geometric_Elements/Walls_Floors_Ceilings_Roofs_and_Openings/Revit_API_Revit_API_Developers_Guide_Revit_Geometric_Elements_Walls_Floors_Ceilings_Roofs_and_Openings_Floors_Ceilings_and_Foundations_html.html",
+        "title": "Floors, Ceilings and Foundations - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-API/files/Revit_API_Developers_Guide/Revit_Geometric_Elements/Walls_Floors_Ceilings_Roofs_and_Openings/Revit_API_Revit_API_Developers_Guide_Revit_Geometric_Elements_Walls_Floors_Ceilings_Roofs_and_Openings_Walls_html.html",
+        "title": "help.autodesk.com › cloudhelp › 2025Walls - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/f6ccdc1b-6ac3-9c49-d0bb-8a7d1877eab0.htm",
+        "title": "PostableCommand Enumeration",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-ArchDesign/files/GUID-ED2045E5-90BF-418F-AAD6-3BB1544F34F5.htm",
+        "title": "Wall Instance Properties - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/ce31cdef-2ba3-22f9-4634-9211c9451c5b.htm",
+        "title": "WallUtils Class - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/Desmond766/Skills-RevitPluginGenerator/blob/main/.cursor/skills/revit-api-lookup/docs/cheatsheet.md",
+        "title": "Skills-RevitPluginGenerator/.cursor/skills/revit-api-lookup/docs/...",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://github.com/buzzytrent90/revit2026-api-docs/blob/main/8e8457e0-84c4-ccb1-114c-fa25a6d37fed.md",
+        "title": "revit2026-api-docs/8e8457e0-84c4-ccb1-114c ... - GitHub",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-ArchDesign/files/GUID-05BAFEAA-5186-484E-80F4-8D900C454748.htm",
+        "title": "Place a Wall - Autodesk Knowledge Network",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/ddb745bd-7bf5-1e2d-6166-1dffa8427565.htm",
+        "title": "ElementsAtJoin Property",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 183,
+    "completion_tokens": 1268,
+    "total_tokens": 1451,
+    "cost": 0.00645,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00645,
+      "upstream_inference_prompt_cost": 0.000183,
+      "upstream_inference_completions_cost": 0.006267
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

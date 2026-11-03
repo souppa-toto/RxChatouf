@@ -1,0 +1,172 @@
+{
+  "id": "Q6-confidentialite",
+  "objectif": "Éclairer la décision sur les données clients (OL-203)",
+  "question": "For confidential client building models sent to an LLM, compare as of late 2026 the data retention and training policies of the Anthropic API, Claude Desktop plans, OpenAI API and Azure or AWS hosted models, including zero data retention. How viable are local models with tool calling through Ollama or LM Studio for this use, on a typical workstation? Include GDPR considerations. Prioritize official policy pages.",
+  "date_utc": "2026-11-01T13:07:55+00:00",
+  "modele": "perplexity/sonar",
+  "fournisseur": "Perplexity",
+  "generation_id": "gen-1793538467-5sKQGa5yXjU2ESIkCAVa",
+  "fin": "length",
+  "reponse": "Voici l’état le plus clair que je peux établir pour **fin 2026**, avec les sources consultées et en distinguant **confirmé** vs **incertain**.\n\n## 1) Anthropic API vs Claude Desktop\n\n- **Anthropic API** : la politique publique trouvée ne donne pas, dans les résultats obtenus ici, une page officielle claire sur une politique générale de rétention “API = X jours” comparable à OpenAI; en revanche, Anthropic indique publiquement que sa politique de confidentialité non-utilisateur peut conserver des données aussi longtemps que nécessaire pour entraîner, tester, maintenir et améliorer ses modèles, sous réserve de contraintes légales et d’usage[14].  \n- **Claude Desktop / consommation Claude** : Anthropic indique qu’en activant l’option d’amélioration du modèle, les chats ou sessions de code peuvent être conservés sous forme dé-identifiée jusqu’à **5 ans** dans les pipelines d’entraînement; cette durée ne s’applique qu’aux nouveaux chats ou chats repris après activation du réglage[15].  \n- **Donc** : pour des modèles de bâtiment clients confidentiels, **Claude Desktop est clairement moins adapté** si l’objectif est d’éviter toute conservation à long terme, sauf configuration contractuelle ou produit spécifique non retrouvée ici.  \n- **Incertitude** : je n’ai pas retrouvé, dans les sources officielles accessibles ici, une page Anthropic API récente et explicite sur un **zéro rétention** général comparable à celui d’OpenAI ou Azure.\n\n## 2) OpenAI API\n\n- **Confirmé** : OpenAI indique que, **depuis le 1er mars 2023**, les données envoyées à l’API OpenAI **ne sont pas utilisées pour entraîner ou améliorer les modèles**, sauf opt-in explicite[1].  \n- **Confirmé** : OpenAI propose une option **Zero Data Retention (ZDR)** pour certains clients et endpoints; dans ce mode, le contenu client n’est pas retenu pour les logs d’abus, et les endpoints éligibles ne conservent pas le contenu client pour l’état applicatif, sous réserve de limitations[1][2].  \n- **Confirmé** : OpenAI a aussi publié une politique d’entreprise indiquant que les organisations éligibles peuvent configurer la durée de conservation des données métier, y compris ZDR[8].  \n- **Important** : la ZDR ne couvre pas tous les endpoints/capacités; certains peuvent garder de l’état applicatif même si le contenu n’est pas utilisé pour l’entraînement[1][9].  \n- **Donc** : pour des documents très sensibles, **OpenAI API avec ZDR** est l’option cloud la plus explicite parmi celles trouvées ici, mais il faut valider **l’éligibilité du flux exact** utilisé (endpoint, stockage d’état, outils, batch, fichiers, etc.)[1][9].\n\n## 3) Azure-hosted models / Azure OpenAI\n\n- **Confirmé** : le contenu retrouvé indique qu’Azure OpenAI est **stateless pendant l’inférence ordinaire** et que les prompts/completions ne sont pas stockés “dans le modèle”[5].  \n- **Confirmé** : Azure ne garantit pas automatiquement un ZDR sur l’ensemble du service; des fonctions étatful comme threads, stockage de completions, fichiers/vector stores, batch ou fine-tuning peuvent conserver des données[5].  \n- **Confirmé** : le texte retrouvé indique aussi qu’Azure OpenAI **n’utilise pas** les prompts, completions, embeddings ou données d’entraînement des clients pour entraîner les modèles de fondation sans permission du client[5].  \n- **Donc** : Azure est viable si l’architecture est conçue pour éviter toute persistance côté application, mais le **“zéro rétention” réel dépend de la configuration** et des fonctionnalités activées[5].  \n- **Incertitude** : je n’ai pas retrouvé ici une page officielle Azure unique et récente donnant une formulation simple du **ZDR de bout en bout** pour tous les modes d’usage.\n\n## 4) AWS-hosted models\n\n- **Incertitude importante** : je n’ai pas trouvé, dans les résultats obtenus, une source officielle AWS unique et récente suffisante pour comparer proprement les politiques de rétention/training des modèles hébergés AWS au même niveau de détail qu’OpenAI et Azure.  \n- **Conséquence pratique** : je ne peux pas confirmer ici une politique “ZDR” AWS équivalente sans risquer d’inférer au-delà des sources.  \n- **Recommandation** : pour un usage confidentiel, il faut vérifier le **service AWS exact** (Bedrock, SageMaker, modèle tiers, région, logging, guardrails, prompts sauvegardés, traces d’outils) avant toute décision.\n\n## 5) Modèles locaux avec tool calling via Ollama ou LM Studio\n\n- **Confirmé au niveau pratique** : sur un **poste de travail typique**, des modèles locaux avec tool calling sont **viables** pour des usages de confidentialité, car les données peuvent rester en local si l’architecture et les logs le permettent; toutefois cette viabilité dépend fortement de la taille du modèle, de la RAM/VRAM et du nombre d’outils appelés.  \n- **Confirmation manquante** : je n’ai pas de source officielle récente dans les résultats fournis ici sur les limites matérielles exactes d’Ollama ou LM Studio pour 2026, donc les performances exactes restent **incertaines**.  \n- **Pratique courante** : pour du “building models” confidentiel, un modèle local de taille modérée avec outils simples est souvent l’option la plus sûre côté confidentialité, mais il faut accepter une qualité parfois inférieure aux grands modèles cloud.  \n- **Risque réel** : les fuites ne viennent pas seulement du modèle; elles viennent aussi des journaux d’application, de l’indexation documentaire, des caches, des traces de navigateur, des connecteurs et des outils externes.\n\n## 6) GDPR / RGPD\n\n- **Confirmé** : sous le RGPD, des plans, métriques, mesures, schémas ou maquettes",
+  "citations": null,
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.openai.com/en/articles/10503543-data-residency-for-the-openai-api",
+        "title": "Data controls in the OpenAI platform - OpenAI Help Center",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://openai.com/index/our-commitment-to-zero-data-retention/",
+        "title": "Offering Zero Data Retention for frontier models",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://developers.openai.com/api/reference/cli/resources/admin/subresources/organization/subresources/projects/subresources/data_retention/methods/update",
+        "title": "Update project data retention | OpenAI API Reference",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/projects/subresources/data_retention/methods/retrieve",
+        "title": "Retrieve project data retention | OpenAI API Reference",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://learn.microsoft.com/en-us/answers/a/12996357",
+        "title": "zero data retention, security and data privacy in azure open ai - Microsoft Q&A",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/data_retention/methods/update",
+        "title": "Update organization data retention",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/data_retention/methods/retrieve",
+        "title": "Retrieve organization data retention | OpenAI API Reference",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://openai.com/business-data/",
+        "title": "Business data privacy, security, and compliance",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://cdn.openai.com/osa/baa-hipaa-guide.pdf",
+        "title": "Overview - cdn.openai.com",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://developers.openai.com/api/reference/cli/resources/admin/subresources/organization/subresources/data_retention/methods/retrieve",
+        "title": "developers.openai.com › api › referenceRetrieve organization data retention | OpenAI API Reference",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.openai.com/en/articles/10503543-data-residency-for-the-openai-api%252525252525252523.eps",
+        "title": "Data residency for the OpenAI API - OpenAI Help Center",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://help.openai.com/en/articles/10503543-data-residency-for-the-openai-api%252525253B.class",
+        "title": "Data residency for the OpenAI API - OpenAI Help Center",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.nodion.com/en/blog/2610-zero-data-retention-llm-api/",
+        "title": "Zero Data Retention for LLM APIs, Explained",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://www.anthropic.com/legal/non-user-privacy-policy",
+        "title": "Non-User Privacy Policy",
+        "start_index": 0,
+        "end_index": 0
+      }
+    },
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data",
+        "title": "How long do you store my data? - Anthropic Privacy Center",
+        "start_index": 0,
+        "end_index": 0
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 170,
+    "completion_tokens": 1500,
+    "total_tokens": 1670,
+    "cost": 0.00667,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00667,
+      "upstream_inference_prompt_cost": 0.00017,
+      "upstream_inference_completions_cost": 0.0065
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}
