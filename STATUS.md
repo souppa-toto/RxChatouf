@@ -55,7 +55,7 @@ Le sujet est validé : faire évoluer Chatouf (`00 - WIP\clone\forge`, en lectur
 
 ## Prochaine action
 
-**Reprise :** les six briques sont validées (D-009 à D-014). Vérification faite le 2026-11-02 avec Claude sur Chrome et Perplexity (6 requêtes lancées par l'utilisateur, coût réel 0,03796 $) : `docs/research/2026-11-02-verification-briques.md`. **Connexion écrite par nos soins, en reprenant le meilleur des deux dépôts (D-016) : aucun dépôt installé.** `mcp-servers-for-revit` écoute sur toutes les interfaces, port 8080, sans authentification trouvée. Revue globale validée (D-017), rapport final validé (D-018), cahier des charges validé (D-019). **Prochaine étape : décision sur le commit, puis autorisation du lot 1.** Copie de Chatouf, code et installations : autorisation distincte.
+**Reprise :** les six briques sont validées (D-009 à D-014). Vérification faite le 2026-11-02 avec Claude sur Chrome et Perplexity (6 requêtes lancées par l'utilisateur, coût réel 0,03796 $) : `docs/research/2026-11-02-verification-briques.md`. **Connexion écrite par nos soins, en reprenant le meilleur des deux dépôts (D-016) : aucun dépôt installé.** `mcp-servers-for-revit` écoute sur toutes les interfaces, port 8080, sans authentification trouvée. Revue globale validée (D-017), rapport final validé (D-018), cahier des charges validé (D-019). Dépôt envoyé sur GitHub (D-020), branche `etude/chatouf-revit`. **Prochaine étape : autorisation du lot 1.** Copie de Chatouf, code et installations : autorisation distincte. `AGENTS.md` reste ignoré par `.git/info/exclude`, origine à confirmer.
 
 **Notes de l'utilisateur pour le rapport final (2026-11-02), après sa question sur un système semblable à Obsidian construit avec Replica :**
 

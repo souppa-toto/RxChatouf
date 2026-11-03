@@ -154,3 +154,9 @@
 - **Décision :** adopter `docs/spec/cahier-des-charges.pdf` : périmètre, exigences, formats d'échange proposés, plan en 7 lots et seuils d'arrêt proposés.
 - **Raison :** validé par l'utilisateur.
 - **Conséquence :** les seuils et les formats restent sans mesure à l'appui, et peuvent être revus après le lot concerné. Rien n'est lancé : chaque lot, la copie de Chatouf et toute installation demandent une autorisation distincte. Seul le lot 1 a une estimation ; les autres seront chiffrés une fois son résultat connu.
+
+## D-020 — Dépôt distant GitHub (2026-11-03)
+
+- **Décision :** envoyer le dépôt du projet sur `https://github.com/souppa-toto/RxChatouf.git`.
+- **Raison :** demandé par l'utilisateur, qui déclare avoir tous les accords et que le dépôt est privé. Cela répond à la condition de D-012 et de l'exigence ES-4.
+- **Conséquence :** l'accord et le caractère privé reposent sur la déclaration de l'utilisateur : Claude n'a pu vérifier ni l'un ni l'autre. Le dépôt contient des extraits des règles d'Eiffage et des données du projet. Les DXF, les DWG et `Gabarit.rte` restent hors du dépôt. Le coffre BIM, une fois créé, reste un dépôt distinct, dont l'envoi demandera une décision à part.
