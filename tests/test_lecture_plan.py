@@ -1,0 +1,809 @@
+"""Tests synthétiques sans donnée réelle."""
+import contextlib
+import csv
+import io
+import itertools
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+from lecture_plan.outil import analyser, bilan, lire_dxf, main
+
+
+def entity(kind,handle,values,layer='BDA-Structure'):
+    return [(0,kind),(5,handle),(8,layer)]+values
+
+
+def line(handle,a,b,layer='BDA-Structure'):
+    return entity('LINE',handle,[(10,a[0]),(20,a[1]),(11,b[0]),(21,b[1])],layer)
+
+
+def dxf(entities,unit=6,blocks=()):
+    pairs=[(0,'SECTION'),(2,'HEADER')]
+    if unit is not None: pairs += [(9,'$INSUNITS'),(70,unit)]
+    pairs += [(0,'ENDSEC')]
+    if blocks: pairs += [(0,'SECTION'),(2,'BLOCKS')]+list(blocks)+[(0,'ENDSEC')]
+    pairs += [(0,'SECTION'),(2,'ENTITIES')]+entities+[(0,'ENDSEC'),(0,'EOF')]
+    return ('\n'.join(str(v) for p in pairs for v in p)+'\n').encode('ascii')
+
+
+class LecturePlanTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name); self.source=self.root/'entree'/'plan.dxf'
+        self.source.parent.mkdir(); self.output=self.root/'sortie'
+
+    def wall(self,length=4):
+        return line('A',(0,0),(length,0))+line('B',(0,.2),(length,.2))
+
+    def analyze(self,entities,unit=6,blocks=(),config=None):
+        self.source.write_bytes(dxf(entities,unit,blocks))
+        result=analyser(self.source,self.output,config)
+        minimum=result['configuration']['recouvrement_minimal']
+        for wall in result['voiles']:
+            self.assertGreaterEqual(wall['longueur']+1e-8,minimum)
+            self.assertGreaterEqual(math.dist(*wall['axe'])+1e-8,minimum)
+        return result
+
+    def test_sorties_determinisme_relecture_source(self):
+        result=self.analyze(self.wall()); before=self.source.read_bytes()
+        files={p.name:p.read_bytes() for p in self.output.iterdir()}
+        self.assertEqual(set(files),{'fiche_brouillon.json','verification.dxf','liste_verification.csv','resume.txt'})
+        analyser(self.source,self.root/'autre')
+        self.assertEqual(files,{p.name:p.read_bytes() for p in (self.root/'autre').iterdir()})
+        self.assertEqual(before,self.source.read_bytes())
+        self.assertEqual(result['voiles'][0]['handles_sources'],['A','B'])
+        checked=lire_dxf(files['verification.dxf'])
+        self.assertEqual(sum(s['calque']=='LOT1_VOILE_AXE' for s in checked['segments']),1)
+        self.assertEqual(sum(s['calque']=='LOT1_VOILE_RETENU' for s in checked['segments']),4)
+        self.assertTrue(files['liste_verification.csv'].startswith(b'\xef\xbb\xbf'))
+        self.assertEqual(result['sols'],[]); self.assertEqual(result['niveaux'],[])
+
+    def test_mur_20_3_11(self):
+        entities=[]
+        for i,y in enumerate((0,.20,.23,.34)): entities+=line(str(i),(0,y),(5,y))
+        result=self.analyze(entities)
+        self.assertEqual(len(result['voiles']),1)
+        self.assertAlmostEqual(result['voiles'][0]['epaisseur'],.2)
+        self.assertEqual(result['voiles'][0]['classement'],'extérieur')
+
+    def test_bloc_imbrique(self):
+        blocks=[(0,'BLOCK'),(2,'interieur'),(10,1),(20,2)]
+        blocks+=line('F',(1,2),(3,2),'0')+[(0,'ENDBLK')]
+        blocks += [(0,'BLOCK'),(2,'exterieur'),(10,2),(20,1)]
+        blocks+=entity('INSERT','I',[(2,'interieur'),(10,4),(20,5),(41,2),(42,3),(50,90)],'0')+[(0,'ENDBLK')]
+        entities=entity('INSERT','E',[(2,'exterieur'),(10,10),(20,20),(41,2),(42,2),(50,90)])
+        s=lire_dxf(dxf(entities,blocks=blocks))['segments'][0]
+        self.assertLess(math.dist(s['a'],(-6,24)),.001)
+        self.assertLess(math.dist(s['b'],(2,24)),.001)
+        self.assertEqual(s['calque'],'BDA-Structure'); self.assertEqual(s['handle'],'F')
+        self.assertEqual(s['insertions'],['E','I'])
+
+    def test_15cm_isole_handles(self):
+        r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,.15),(4,.15))+line('C',(7,0),(7,3)))
+        self.assertEqual(r['voiles'],[])
+        self.assertTrue(any('Écart non admis' in d['motif'] for d in r['doutes']))
+        self.assertTrue(any('sans vis-à-vis' in d['motif'] for d in r['doutes']))
+        r=self.analyze([(c,v) for c,v in self.wall() if c!=5])
+        self.assertEqual(r['voiles'],[])
+        self.assertTrue(any('handle source absent' in d['motif'] for d in r['doutes']))
+
+    def test_unites_calque(self):
+        r=self.analyze(self.wall(),unit=4)
+        self.assertEqual(r['voiles'],[])
+        self.assertTrue(any(d['gravite']=='bloquant' and 'Unité' in d['motif'] for d in r['doutes']))
+        self.assertEqual(lire_dxf(self.output/'verification.dxf')['unite'],4)
+        self.assertEqual(len(self.analyze(self.wall(),unit=None)['voiles']),1)
+        r=self.analyze(line('X',(0,0),(1,0),'autre'))
+        self.assertTrue(any('Calque de structure absent' in d['motif'] for d in r['doutes']))
+        r=self.analyze(line('X',(0,0),(1,0)),unit=None)
+        self.assertTrue(any('Unité' in d['motif'] for d in r['doutes']))
+
+    def test_erreurs_claires(self):
+        for data in (b'',b'0\nSECTION\n2\nENTITIES\n',b'n\nEOF\n',b'0\nEOF\n'):
+            self.source.write_bytes(data); stream=io.StringIO()
+            with contextlib.redirect_stderr(stream):
+                code=main(['analyser',str(self.source),'--sortie',str(self.output)])
+            self.assertEqual(code,2); self.assertIn('Erreur',stream.getvalue()); self.assertNotIn('Traceback',stream.getvalue())
+
+    def test_protection_source_et_liens(self):
+        self.source.write_bytes(dxf(self.wall())); before=self.source.read_bytes()
+        for out in (self.source,self.source.parent,self.source.parent/'enfant'):
+            with self.assertRaises(ValueError): analyser(self.source,out)
+        self.output.mkdir(); os.link(self.source,self.output/'verification.dxf')
+        with self.assertRaises(ValueError): analyser(self.source,self.output)
+        self.assertEqual(before,self.source.read_bytes()); self.assertEqual(len(list(self.output.iterdir())),1)
+
+    def test_polylignes_types_papier(self):
+        poly=entity('LWPOLYLINE','P',[(90,4),(70,1),(10,0),(20,0),(10,4),(20,0),(10,4),(20,.2),(10,0),(20,.2)])
+        self.assertEqual(len(lire_dxf(dxf(poly))['segments']),4)
+        curved=entity('LWPOLYLINE','C',[(90,2),(10,10),(20,10),(42,.5),(10,11),(20,10)])
+        others=entity('CIRCLE','R',[(10,0),(20,0),(40,1)])+entity('ARC','S',[(10,0),(20,0),(40,1)])+entity('SPLINE','T',[])
+        paper=entity('LINE','U',[(67,1),(10,30),(20,30),(11,40),(21,30)])
+        r=self.analyze(poly+curved+others+paper)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertTrue(any('Renflement' in d['motif'] for d in r['doutes']))
+        self.assertEqual(r['resume']['types_ignores'],{'ARC':1,'CIRCLE':1,'SPLINE':1})
+        self.assertEqual(r['resume']['segments_structure'],4)
+
+    def test_joints_prudence(self):
+        entities=self.wall()+entity('TEXT','J',[(10,2),(20,.1),(1,'JD')])+entity('MTEXT','K',[(10,1),(20,1),(3,'note '),(1,'JD ici')])
+        entities+=entity('TEXT','L',[(10,20),(20,20),(1,'ADJDX')])
+        r=self.analyze(entities)
+        self.assertEqual(len(r['joints']),2); self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
+        self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
+
+    def test_configuration_zone(self):
+        cfg=self.root/'config.json'; cfg.write_text(json.dumps({'zone_utile':[-1,2,-1,2]}),encoding='utf-8')
+        r=self.analyze(self.wall(),config=cfg)
+        self.assertEqual(r['voiles'],[])
+        self.assertEqual(r['resume']['evenements_comptes']['Segment hors zone utile écarté.'],2)
+        cfg.write_text('{"epaisseurs":[NaN]}',encoding='utf-8')
+        with self.assertRaises(ValueError): analyser(self.source,self.output,cfg)
+
+    def test_recouvrement_fusion_ouverture(self):
+        r=self.analyze(line('A',(0,0),(6,0))+line('B',(1,.2),(5,.2)))
+        self.assertEqual(r['voiles'][0]['longueur'],4)
+        entities=[]
+        for i,(start,end) in enumerate(((0,2),(2,4),(5,7))):
+            entities+=line(str(i*2),(start,0),(end,0))+line(str(i*2+1),(start,.2),(end,.2))
+        r=self.analyze(entities)
+        self.assertEqual([w['longueur'] for w in r['voiles']],[4,2])
+
+    def test_orientation_court(self):
+        p=.2/math.sqrt(2)
+        r=self.analyze(line('A',(0,0),(3,3))+line('B',(-p,p),(3-p,3+p)))
+        self.assertEqual(len(r['voiles']),1); self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertFalse(any('Orientation isolée' in d['motif'] for d in r['doutes']))
+        r=self.analyze(self.wall(length=.2))
+        self.assertTrue(any('très court' in d['motif'] for d in r['doutes']))
+
+    def test_isolant_distant_et_portion_non_appariee(self):
+        r=self.analyze(line('A',(0,0),(10,0))+line('B',(0,.2),(1,.2))+line('C',(9,.23),(10,.23),'BDA-Isolant'))
+        self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
+        self.assertTrue(any('sans vis-à-vis' in d['motif'] and 'A' in d['handles_sources'] for d in r['doutes']))
+
+    def test_bilan_seuils(self):
+        path=self.root/'liste.csv'
+        def run(verdicts):
+            with path.open('w',encoding='utf-8-sig',newline='') as stream:
+                writer=csv.writer(stream,delimiter=';'); writer.writerow(['type','id','verdict'])
+                for i,v in enumerate(verdicts): writer.writerow(['voile',f'V{i}',v])
+            return bilan(path)
+        for vs,expected in ((['exact']*9+['faux'],'continuer'),(['exact']*7+['faux']*3,'reexamen'),(['exact']*6+['faux']*4,'arret_ou_changement_de_methode'),(['exact']*9+['invente'],'reexamen')):
+            self.assertEqual(run(vs)['conclusion'],expected)
+        r=run(['exact','']); self.assertEqual(r['statut'],'incomplet'); self.assertIsNone(r['conclusion'])
+        r=run(['exact','manquant']); self.assertEqual(r['part_exact'],1); self.assertEqual(r['manquant'],1)
+        self.assertEqual(run([])['statut'],'incomplet')
+        with self.assertRaises(ValueError): run(['autre'])
+
+    def test_commandes(self):
+        self.source.write_bytes(dxf(self.wall()))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output)]),0)
+            self.assertEqual(main(['bilan',str(self.output/'liste_verification.csv')]),0)
+
+    def test_normales_proches_de_z(self):
+        entities=line('A',(0,0),(4,0))+[(210,.0002),(220,.0003),(230,.9999)]
+        entities+=line('B',(0,.2),(4,.2))+[(210,.0002),(220,.0003),(230,.9999)]
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertFalse(any('extrusion' in d['motif'] for d in r['doutes']))
+        self.assertEqual(r['resume']['evenements_comptes']['Normale proche de Z normalisée.'],2)
+
+    def test_ocs_moins_z_polyligne_texte_bloc_et_line_wcs(self):
+        normal=[(210,0),(220,0),(230,-1)]
+        poly=entity('LWPOLYLINE','P',[(90,2),(10,1),(20,2),(10,3),(20,2)]+normal)
+        text=entity('TEXT','T',[(10,2),(20,3),(1,'JD')]+normal,'annotations')
+        wcs=line('L',(1,5),(3,5))+normal
+        blocks=[(0,'BLOCK'),(2,'bloc'),(10,1),(20,2)]
+        blocks+=line('F',(1,2),(3,2),'0')+[(0,'ENDBLK')]
+        insert=entity('INSERT','I',[(2,'bloc'),(10,10),(20,20),(41,2),(42,2),(50,90)]+normal)
+        plan=lire_dxf(dxf(poly+text+wcs+insert,blocks=blocks))
+        segments={s['handle']:s for s in plan['segments']}
+        self.assertEqual(segments['P']['a'],(-3,2)); self.assertEqual(segments['P']['b'],(-1,2))
+        self.assertEqual(segments['L']['a'],(1,5)); self.assertEqual(segments['L']['b'],(3,5))
+        ends=[segments['F']['a'],segments['F']['b']]
+        self.assertLess(min(math.dist(p,(-10,20)) for p in ends),.001)
+        self.assertLess(min(math.dist(p,(-10,24)) for p in ends),.001)
+        self.assertEqual(plan['textes'][0]['position'],(-2,3))
+
+    def test_jd_normale_non_plane_conserve(self):
+        entities=self.wall()+entity('MTEXT','J',[(10,2),(20,1),(1,'repere JD'),(210,0),(220,1),(230,.00001)],'annotations')
+        r=self.analyze(entities)
+        self.assertEqual(len(r['joints']),1)
+        self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
+        self.assertEqual(r['resume']['types_ignores']['MTEXT'],1)
+        self.assertEqual(sum('Repère JD' in d['motif'] for d in r['doutes']),1)
+        self.assertFalse(any('extrusion' in d['motif'] for d in r['doutes']))
+
+    def test_autres_calques_uniquement_compteurs(self):
+        entities=self.wall()+line('N',(0,0),(0,0),'annotations')
+        entities+=line('H',(300,300),(301,300),'annotations')
+        entities+=line('X',(2,2),(3,3),'annotations')+[(210,1),(220,0),(230,0)]
+        r=self.analyze(entities)
+        self.assertEqual(r['doutes'],[])
+        counts=r['resume']['evenements_comptes']
+        self.assertEqual(counts['Segment de longueur nulle écarté.'],1)
+        self.assertEqual(counts['Segment hors zone utile écarté.'],1)
+        self.assertEqual(counts["Plan d'extrusion non pris en charge : entité écartée."],1)
+
+    def test_segment_nul_structure_compte_sans_doute(self):
+        r=self.analyze(self.wall()+line('N',(1,1),(1,1)))
+        self.assertEqual(r['doutes'],[])
+        self.assertEqual(r['resume']['evenements_comptes']['Segment de longueur nulle écarté.'],1)
+
+    def test_entite_partiellement_hors_zone_sans_doute_z_ou_renflement(self):
+        entities=self.wall()+line('H',(0,5),(300,5))+[(30,.25),(31,.25)]
+        entities+=entity('LWPOLYLINE','P',[(90,2),(10,0),(20,8),(42,.5),(10,300),(20,8)])
+        r=self.analyze(entities)
+        self.assertEqual(r['doutes'],[])
+        counts=r['resume']['evenements_comptes']
+        self.assertEqual(counts['Segment hors zone utile écarté.'],1)
+        self.assertEqual(counts['Entité avec écart Z d\'au moins 1 mm.'],1)
+        self.assertEqual(counts['Renflement de polyligne : segment courbe écarté.'],1)
+
+    def test_z_regroupe_par_valeur_sans_modifier_xy(self):
+        entities=line('A',(0,0),(4,0))+[(30,.25),(31,.25)]
+        entities+=line('B',(0,.2),(4,.2))+[(30,.25),(31,.25)]
+        entities+=line('C',(10,0),(14,0))+[(30,.5),(31,.5)]
+        entities+=line('D',(10,.2),(14,.2))+[(30,.0004),(31,.0004)]
+        r=self.analyze(entities)
+        zs=[d for d in r['doutes'] if 'z' in d]
+        self.assertEqual([(d['z'],d['nombre_entites']) for d in zs],[(.25,2),(.5,1)])
+        self.assertEqual(r['voiles'][0]['axe'],[[0.0,.1],[4.0,.1]])
+        self.assertEqual(r['resume']['evenements_comptes']['Entité avec écart Z inférieur à 1 mm.'],1)
+        self.assertEqual(r['resume']['longueur_structure_zone_utile'],16)
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],16)
+        self.assertEqual(r['resume']['longueur_axes_voiles'],8)
+
+    def test_epaisseur_17cm_refusee_avec_doute(self):
+        r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,.17),(4,.17)))
+        self.assertEqual(r['voiles'],[])
+        self.assertTrue(any('Écart non admis' in d['motif'] for d in r['doutes']))
+
+    def test_parallelisme_et_epaisseur_aux_deux_extremites(self):
+        for angle,expected in ((.1,1),(1,0)):
+            with self.subTest(angle=angle):
+                slope=math.tan(math.radians(angle))
+                # A, plus longue, impose le repère de mesure horizontal.
+                r=self.analyze(line('A',(-1,0),(5,0))+line('B',(0,.2),(4,.2+4*slope)))
+                self.assertEqual(len(r['voiles']),expected)
+                if expected:
+                    self.assertAlmostEqual(r['voiles'][0]['epaisseur'],.2+2*slope,places=8)
+                else:
+                    self.assertTrue(any('sans vis-à-vis' in d['motif'] for d in r['doutes']))
+        # Une moyenne admissible ne suffit pas si une extrémité dépasse 208 mm.
+        r=self.analyze(line('A',(-1,0),(5,0))+line('B',(0,.202),(4,.209)))
+        self.assertEqual(r['voiles'],[])
+        self.assertTrue(any('Écart non admis' in d['motif'] for d in r['doutes']))
+
+    def test_face_longue_deux_vis_a_vis_ouverture(self):
+        r=self.analyze(line('A',(0,0),(8,0))+line('B',(0,.2),(3,.2))+line('C',(4,.2),(8,.2)))
+        self.assertEqual([w['longueur'] for w in r['voiles']],[3,4])
+        self.assertFalse(any('Plusieurs vis-à-vis' in d['motif'] for d in r['doutes']))
+        missing=[d for d in r['doutes'] if 'sans vis-à-vis' in d['motif']]
+        self.assertEqual(len(missing),1)
+        self.assertEqual(missing[0]['portion'],[[3,0],[4,0]])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],14)
+
+    def test_face_deja_utilisee_partie_libre_retenue(self):
+        r=self.analyze(line('A',(0,0),(6,0))+line('B',(0,.2),(4,.2))+line('C',(2,.2),(6,.2)))
+        self.assertEqual(sum(w['longueur'] for w in r['voiles']),6)
+        self.assertFalse(any('Plusieurs vis-à-vis' in d['motif'] for d in r['doutes']))
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],12)
+        self.assertFalse(any('sans vis-à-vis' in d['motif'] for d in r['doutes']))
+
+    def test_face_intermediaire_rejet_local(self):
+        r=self.analyze(line('A',(0,0),(6,0))+line('B',(0,.2),(6,.2))+line('C',(2,.1),(4,.1)))
+        self.assertEqual([w['longueur'] for w in r['voiles']],[2,2])
+        rejected=[d for d in r['doutes'] if 'face intermédiaire' in d['motif']]
+        self.assertTrue(rejected)
+        for d in rejected:
+            self.assertEqual([p[0] for p in d['portion']],[2,4])
+
+    def test_doutes_uniques_par_source_et_portion(self):
+        r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,.15),(4,.15))+line('C',(0,.17),(4,.17)))
+        for reason in ('sans vis-à-vis','Écart non admis'):
+            ds=[d for d in r['doutes'] if reason in d['motif']]
+            self.assertEqual(len(ds),3)
+            self.assertEqual({tuple(d['handles_sources']) for d in ds},{('A',),('B',),('C',)})
+        r=self.analyze(self.wall())
+        self.assertFalse(any('sans vis-à-vis' in d['motif'] for d in r['doutes']))
+
+    def test_15cm_admissible_par_configuration_sans_exception(self):
+        cfg=self.root/'config.json'
+        cfg.write_text(json.dumps({'tolerance_epaisseur':.012}),encoding='utf-8')
+        r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,.15),(4,.15)),config=cfg)
+        self.assertEqual(len(r['voiles']),1)
+
+    def test_parallelisme_configurable(self):
+        cfg=self.root/'config.json'
+        cfg.write_text(json.dumps({'tolerance_parallelisme_deg':.05}),encoding='utf-8')
+        r=self.analyze(line('A',(-1,0),(5,0))+line('B',(0,.2),(4,.2+4*math.tan(math.radians(.1)))),config=cfg)
+        self.assertEqual(r['voiles'],[])
+        for invalid in (0,-1,90,float('inf')):
+            cfg.write_text(json.dumps({'tolerance_parallelisme_deg':invalid}),encoding='utf-8')
+            with self.assertRaises(ValueError): analyser(self.source,self.output,cfg)
+
+    def test_vraie_concurrence_epaisseurs_differentes(self):
+        r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,-.16),(4,-.16))+line('C',(0,.2),(4,.2)))
+        self.assertEqual(len(r['voiles']),1)
+        self.assertAlmostEqual(r['voiles'][0]['epaisseur'],.16)
+        ds=[d for d in r['doutes'] if 'Plusieurs vis-à-vis' in d['motif']]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['handles_sources'],['A'])
+        self.assertEqual(ds[0]['portion'],[[0,0],[4,0]])
+        r=self.analyze(line('A',(0,0),(6,0))+line('B',(0,-.16),(3,-.16))+line('C',(3,.2),(6,.2)))
+        self.assertEqual(len(r['voiles']),2)
+        self.assertFalse(any('Plusieurs vis-à-vis' in d['motif'] for d in r['doutes']))
+
+    def test_texte_brut_espaces_et_fragments(self):
+        entities=entity('TEXT','T',[(10,0),(20,0),(1,'  JD  ')])
+        entities+=entity('MTEXT','M',[(10,0),(20,1),(3,' note '),(1,'JD ici  ')])
+        for data in (dxf(entities),dxf(entities).replace(b'\n',b'\r\n')):
+            self.assertEqual([t['texte'] for t in lire_dxf(data)['textes']],['  JD  ',' note JD ici  '])
+
+    def test_faces_expliquees_uniquement_sur_portion_commune(self):
+        entities=line('A',(0,0),(6,0))+line('B',(0,.2),(6,.2))
+        entities+=line('C',(0,.23),(6,.23))+line('D',(0,.34),(3,.34))
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertAlmostEqual(r['resume']['longueur_structure_expliquee_faces_3_11'],6)
+        ds=[d for d in r['doutes'] if 'sans vis-à-vis' in d['motif']]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['handles_sources'],['C'])
+        self.assertEqual(ds[0]['portion'],[[3,.23],[6,.23]])
+
+    def test_mur_20_3_11_oblique_couverture(self):
+        angle=math.radians(27)
+        def p(x,y):
+            return (x*math.cos(angle)-y*math.sin(angle),x*math.sin(angle)+y*math.cos(angle))
+        entities=[]
+        for i,y in enumerate((0,.20,.23,.34)):
+            entities+=line(str(i),p(0,y),p(5,y))
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertAlmostEqual(r['voiles'][0]['epaisseur'],.2)
+        self.assertEqual(r['voiles'][0]['classement'],'extérieur')
+        self.assertFalse(any('sans vis-à-vis' in d['motif'] for d in r['doutes']))
+        self.assertAlmostEqual(r['resume']['longueur_structure_couverte_par_voiles'],10)
+        self.assertAlmostEqual(r['resume']['longueur_structure_expliquee_faces_3_11'],10)
+        self.assertEqual(r['resume']['segments_structure_expliques_faces_3_11'],2)
+        self.assertAlmostEqual(r['resume']['part_structure_couverte_par_voiles'],.5)
+        self.assertAlmostEqual(r['resume']['part_structure_expliquee_faces_3_11'],.5)
+
+    def test_fusion_tolerance_angulaire_et_ouverture_centimetre(self):
+        angle=math.radians(.1); u=(math.cos(angle),math.sin(angle)); n=(-u[1],u[0])
+        for gap,expected in ((0,1),(.02,2)):
+            with self.subTest(gap=gap):
+                start=(2+gap,.1); end=(start[0]+10*u[0],start[1]+10*u[1])
+                entities=self.wall(2)
+                for handle,sign in (('C',-1),('D',1)):
+                    entities+=line(handle,tuple(start[k]+sign*.1*n[k] for k in (0,1)),
+                                   tuple(end[k]+sign*.1*n[k] for k in (0,1)))
+                self.assertEqual(len(self.analyze(entities)['voiles']),expected)
+
+    def test_bilan_rappel_avertissement_sans_changer_seuil(self):
+        path=self.root/'liste.csv'
+        for exact,missing,warning in ((1,1,True),(9,1,False),(0,1,True),(0,0,False)):
+            with self.subTest(exact=exact,missing=missing):
+                with path.open('w',encoding='utf-8-sig',newline='') as stream:
+                    writer=csv.writer(stream,delimiter=';'); writer.writerow(['type','id','verdict'])
+                    for i,v in enumerate(['exact']*exact+['manquant']*missing):
+                        writer.writerow(['voile',f'V{i}',v])
+                r=bilan(path)
+                self.assertEqual(r['rappel'],exact/(exact+missing) if exact+missing else None)
+                self.assertEqual(bool(r['avertissement_rappel']),warning)
+                self.assertEqual(r['conclusion'],'continuer' if exact else None)
+                stream=io.StringIO()
+                with contextlib.redirect_stdout(stream): main(['bilan',str(path)])
+                self.assertEqual('ATTENTION' in stream.getvalue(),warning)
+
+    def test_copies_partagent_occupation_sources_et_longueurs(self):
+        base=line('A',(0,-.16),(4,-.16))+line('B',(0,0),(4,0))+line('C',(0,.2),(4,.2))
+        before=self.analyze(base)
+        after=self.analyze(base+line('D',(0,0),(4,0)))
+        self.assertEqual([(w['axe'],w['epaisseur']) for w in before['voiles']],
+                         [(w['axe'],w['epaisseur']) for w in after['voiles']])
+        self.assertEqual(len(after['voiles']),1)
+        self.assertEqual(after['voiles'][0]['handles_sources'],['A','B','D'])
+        self.assertEqual({s['handle'] for s in after['voiles'][0]['sources']},{'A','B','D'})
+        for key in ('longueur_structure_zone_utile','longueur_structure_couverte_par_voiles',
+                    'longueur_structure_expliquee_faces_3_11','part_structure_couverte_par_voiles'):
+            self.assertEqual(before['resume'][key],after['resume'][key])
+
+    def test_copie_oblique_et_face_distincte(self):
+        length=.01/math.tan(math.radians(.06))
+        base=self.wall(length)
+        before=self.analyze(base)
+        r=self.analyze(base+line('C',(0,.2),(length,.19)))
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
+        self.assertEqual(r['voiles'][0]['axe'],before['voiles'][0]['axe'])
+        self.assertEqual(r['resume']['longueur_structure_zone_utile'],before['resume']['longueur_structure_zone_utile'])
+        self.assertFalse(any('face intermédiaire' in d['motif'] for d in r['doutes']))
+        # Même si la copie peut elle-même former un voile, garder la paire exacte.
+        r=self.analyze(base+line('C',(0,.2),(length,.195)))
+        self.assertEqual(r['voiles'][0]['axe'],before['voiles'][0]['axe'])
+        self.assertEqual(r['resume']['longueur_structure_zone_utile'],before['resume']['longueur_structure_zone_utile'])
+        r=self.analyze(base+line('C',(0,.18),(length,.17)))
+        self.assertFalse(any({'A','B'}.issubset(w['handles_sources']) for w in r['voiles']))
+        self.assertTrue(any('face intermédiaire' in d['motif'] for d in r['doutes']))
+
+    def test_copie_partielle_ne_raccourcit_pas_la_paire_physique(self):
+        for length,copy_length in ((1,.8),(10,9.8)):
+            before=self.analyze(self.wall(length))
+            for at_end in (False,True):
+                start=length-copy_length if at_end else 0
+                entities=[line('A',(0,0),(length,0)),line('B',(0,.2),(length,.2)),
+                          line('C',(start,.2),(start+copy_length,.2))]
+                for reverse in (False,True):
+                    with self.subTest(length=length,at_end=at_end,reverse=reverse):
+                        ordered=list(reversed(entities)) if reverse else entities
+                        r=self.analyze([pair for ent in ordered for pair in ent])
+                        self.assertEqual(len(r['voiles']),1)
+                        wall=r['voiles'][0]
+                        self.assertEqual(wall['axe'],[[0,.1],[length,.1]])
+                        self.assertEqual(wall['longueur'],length)
+                        self.assertEqual(wall['confiance'],before['voiles'][0]['confiance'])
+                        self.assertEqual(wall['confiance'],'forte')
+                        self.assertEqual(wall['handles_sources'],['A','B','C'])
+                        self.assertEqual({s['handle'] for s in wall['sources']},{'A','B','C'})
+                        for key in ('longueur_structure_zone_utile','longueur_structure_couverte_par_voiles',
+                                    'longueur_structure_expliquee_faces_3_11','longueur_axes_voiles',
+                                    'part_structure_couverte_par_voiles','part_structure_expliquee_faces_3_11'):
+                            self.assertEqual(r['resume'][key],before['resume'][key])
+                        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],2*length)
+                        self.assertEqual(r['doutes'],[])
+
+    def test_copies_chevauchantes_consolidees_avant_seuil(self):
+        # Aucun vis-à-vis ne couvre seul 1 m ; leur union n'a aucune ouverture.
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.8,.2))+line('C',(.6,.2),(1,.2))
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['axe'],[[0,.1],[1,.1]])
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],2)
+        self.assertEqual(r['doutes'],[])
+
+    def test_seuil_applique_a_union_des_copies_et_non_aux_candidats(self):
+        cfg=self.root/'config.json'
+        cfg.write_text(json.dumps({'recouvrement_minimal':.9}),encoding='utf-8')
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.8,.2))+line('C',(.6,.2),(1,.2))
+        r=self.analyze(entities,config=cfg)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['axe'],[[0,.1],[1,.1]])
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],2)
+        self.assertEqual(r['doutes'],[])
+
+    def test_copies_successives_sans_perte_au_bout_de_la_chaine(self):
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.4,.2))
+        entities+=line('C',(.2,.2),(.6,.2))+line('D',(.5,.2),(1,.2))
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['axe'],[[0,.1],[1,.1]])
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C','D'])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],2)
+        self.assertEqual(r['doutes'],[])
+
+    def test_reliquat_court_apres_ouverture_signale_sans_la_franchir(self):
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.8,.2))+line('C',(.9,.2),(1,.2))
+        r=self.analyze(entities)
+        motif='Reliquat de voile inférieur au recouvrement minimal : portion non retenue.'
+        self.assertEqual(len(r['voiles']),1)
+        wall=r['voiles'][0]
+        self.assertEqual(wall['axe'],[[0,.1],[.8,.1]])
+        self.assertEqual(wall['longueur'],.8)
+        self.assertEqual(wall['confiance'],'faible')
+        self.assertIn(motif,wall['motif'])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],1.6)
+        ds=[d for d in r['doutes'] if d['motif']==motif]
+        self.assertTrue(ds)
+        for d in ds:
+            self.assertEqual(d['gravite'],'à vérifier')
+            self.assertEqual([p[0] for p in d['portion']],[.9,1])
+            self.assertTrue({'A','C'}.issubset(d['handles_sources']))
+            self.assertTrue({'A','C'}.issubset({s['handle'] for s in d['sources']}))
+        self.assertFalse(any(motif in key for key in r['resume']['evenements_comptes']))
+
+    def test_reliquat_court_apres_rejet_local_signale(self):
+        entities=self.wall(1)+line('C',(.8,.1),(.9,.1))
+        r=self.analyze(entities)
+        motif='Reliquat de voile inférieur au recouvrement minimal : portion non retenue.'
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['axe'],[[0,.1],[.8,.1]])
+        self.assertEqual(r['voiles'][0]['confiance'],'faible')
+        self.assertIn(motif,r['voiles'][0]['motif'])
+        ds=[d for d in r['doutes'] if d['motif']==motif]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['portion'],[[.9,.1],[1,.1]])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],1.6)
+
+    def test_sans_reliquat_aucun_signal_de_perte(self):
+        r=self.analyze(self.wall(1))
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertEqual(r['doutes'],[])
+        self.assertNotIn('Reliquat de voile',r['voiles'][0]['motif'])
+
+    def test_micro_recouvrement_faces_successives_sans_fragment(self):
+        entities=[line('A',(0,0),(10,0)),line('B1',(0,.2),(5.00001,.2)),
+                  line('B2',(5,.2),(10,.2))]
+        for ordered in itertools.permutations(entities):
+            r=self.analyze([pair for ent in ordered for pair in ent])
+            self.assertEqual(len(r['voiles']),1)
+            wall=r['voiles'][0]
+            self.assertEqual(wall['axe'],[[0,.1],[10,.1]])
+            self.assertEqual(wall['longueur'],10)
+            self.assertEqual(wall['confiance'],'forte')
+            self.assertEqual(wall['handles_sources'],['A','B1','B2'])
+            self.assertEqual({s['handle'] for s in wall['sources']},{'A','B1','B2'})
+            self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+
+    def test_micro_vis_a_vis_ne_cree_ni_voile_ni_reliquat(self):
+        cfg=self.root/'config.json'
+        for minimum in (.3,.001):
+            cfg.write_text(json.dumps({'recouvrement_minimal':minimum}),encoding='utf-8')
+            for overlap in (0,.00001,.005,.00999):
+                with self.subTest(minimum=minimum,overlap=overlap):
+                    entities=line('A',(0,0),(5,0))+line('B',(5-overlap,.2),(10,.2))
+                    r=self.analyze(entities,config=cfg)
+                    self.assertEqual(r['voiles'],[])
+                    self.assertFalse(any('Reliquat de voile' in d['motif'] or 'très court' in d['motif']
+                                         for d in r['doutes']))
+
+    def test_paires_en_bout_et_ouverture_sur_deux_faces(self):
+        for gap,axes in ((0,[[[0,.1],[10,.1]]]),
+                         (.1,[[[0,.1],[5,.1]],[[5.1,.1],[10,.1]]])):
+            entities=[line('A',(0,0),(5,0)),line('B',(0,.2),(5,.2)),
+                      line('C',(5+gap,0),(10,0)),line('D',(5+gap,.2),(10,.2))]
+            for ordered in itertools.permutations(entities):
+                with self.subTest(gap=gap,handles=[ent[1][1] for ent in ordered]):
+                    r=self.analyze([pair for ent in ordered for pair in ent])
+                    self.assertEqual([w['axe'] for w in r['voiles']],axes)
+                    self.assertTrue(all(w['confiance']=='forte' for w in r['voiles']))
+                    self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+                    if gap==0:
+                        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C','D'])
+
+    def test_micro_recouvrement_ne_relie_pas_les_groupes(self):
+        cfg=self.root/'config.json'
+        cfg.write_text(json.dumps({'recouvrement_minimal':.9}),encoding='utf-8')
+        for overlap in (0,.00001,.005,.00999):
+            with self.subTest(overlap=overlap):
+                entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.5+overlap,.2))
+                entities+=line('C',(.5,.2),(1,.2))
+                r=self.analyze(entities,config=cfg)
+                self.assertEqual(r['voiles'],[])
+                self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+
+    def test_fragment_consolide_epaisseur_proche_et_invariant_final(self):
+        cfg=self.root/'config.json'
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.8,.2))
+        entities+=line('C',(.6,.201),(1,.201))
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['axe'],[[0,.1],[1,.1005]])
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+        # En interdisant ce raccord, le morceau de 20 cm ne doit pas sortir
+        # comme voile, ni gonfler la couverture. Ses sources sont conservées.
+        cfg.write_text(json.dumps({'tolerance_fusion':.00001}),encoding='utf-8')
+        r=self.analyze(entities,config=cfg)
+        self.assertEqual([w['axe'] for w in r['voiles']],[[[0,.1],[.8,.1]]])
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
+        self.assertEqual({s['handle'] for s in r['voiles'][0]['sources']},{'A','B','C'})
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],1.6)
+        self.assertEqual(r['voiles'][0]['confiance'],'faible')
+        ds=[d for d in r['doutes'] if 'Reliquat de voile' in d['motif']]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['portion'],[[.8,.1005],[1,.1005]])
+        cfg.write_text(json.dumps({'tolerance_fusion':.00001,'recouvrement_minimal':.9}),encoding='utf-8')
+        r=self.analyze(entities,config=cfg)
+        self.assertEqual(r['voiles'],[])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],0)
+        self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+
+    def test_fragment_final_de_cinq_mm_provenance_sans_declassement(self):
+        cfg=self.root/'config.json'
+        cfg.write_text(json.dumps({'tolerance_fusion':.00001}),encoding='utf-8')
+        entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.995,.2))
+        entities+=line('C',(.6,.201),(1,.201))
+        r=self.analyze(entities,config=cfg)
+        self.assertEqual([w['axe'] for w in r['voiles']],[[[0,.1],[.995,.1]]])
+        self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
+        self.assertEqual({s['handle'] for s in r['voiles'][0]['sources']},{'A','B','C'})
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertNotIn('Reliquat de voile',r['voiles'][0]['motif'])
+        self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],1.99)
+        self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+
+    def test_seuil_reliquat_reel_et_confiance_locale(self):
+        motif='Reliquat de voile inférieur au recouvrement minimal : portion non retenue.'
+        for length,loss in ((.1,True),(.01,True),(.005,False)):
+            with self.subTest(length=length):
+                # La face A est commune à deux voiles séparés. La perte prolonge
+                # seulement celui de gauche ; le voile de droite reste fort.
+                entities=line('A',(0,0),(5,0))+line('B',(0,.2),(.8,.2))
+                entities+=line('C',(.9,.2),(.9+length,.2))+line('D',(3,.2),(5,.2))
+                r=self.analyze(entities)
+                self.assertEqual([w['axe'] for w in r['voiles']],[[[0,.1],[.8,.1]],[[3,.1],[5,.1]]])
+                self.assertEqual([w['confiance'] for w in r['voiles']],
+                                 ['faible' if loss else 'forte','forte'])
+                self.assertNotIn(motif,r['voiles'][1]['motif'])
+                ds=[d for d in r['doutes'] if d['motif']==motif]
+                self.assertEqual(len(ds),int(loss))
+                if loss:
+                    self.assertIn(motif,r['voiles'][0]['motif'])
+                    self.assertEqual(ds[0]['gravite'],'à vérifier')
+                    self.assertAlmostEqual(math.dist(*ds[0]['portion']),length)
+                    self.assertTrue({'A','C'}.issubset(ds[0]['handles_sources']))
+                else:
+                    self.assertNotIn(motif,r['voiles'][0]['motif'])
+
+    def test_reliquat_millimetrique_apres_rejet_local_sans_declassement(self):
+        r=self.analyze(self.wall(1)+line('C',(.8,.1),(.995,.1)))
+        self.assertEqual([w['axe'] for w in r['voiles']],[[[0,.1],[.8,.1]]])
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
+
+    def test_trois_faces_signalent_mur_double(self):
+        r=self.analyze(self.wall()+line('C',(0,.4),(4,.4)))
+        motif='Face libre dont le vis-à-vis est déjà utilisé : mur double ou mur plus épais possible, à confirmer.'
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['confiance'],'faible')
+        self.assertIn(motif,r['voiles'][0]['motif'])
+        ds=[d for d in r['doutes'] if d['motif']==motif]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['gravite'],'à vérifier')
+        self.assertEqual(ds[0]['portion'],[[0,.4],[4,.4]])
+        self.assertTrue({'B','C'}.issubset(ds[0]['handles_sources']))
+        self.assertFalse(any('sans vis-à-vis' in d['motif'] or 'Écart non admis' in d['motif'] for d in r['doutes']))
+
+    def bent_walls(self,points):
+        entities=[]
+        for i,(a,b) in enumerate(zip(points,points[1:])):
+            length=math.dist(a,b); n=(-(b[1]-a[1])/length,(b[0]-a[0])/length)
+            for side,sign in enumerate((-1,1)):
+                entities+=line(f'F{i}_{side}',tuple(a[k]+sign*.1*n[k] for k in (0,1)),
+                               tuple(b[k]+sign*.1*n[k] for k in (0,1)))
+        return entities
+
+    def test_fusion_controle_toutes_les_origines(self):
+        angle=math.radians(.1)
+        points=[(0,0),(50,0),(50+50*math.cos(angle),50*math.sin(angle))]
+        r=self.analyze(self.bent_walls(points))
+        self.assertEqual(len(r['voiles']),2)
+        # Chaque raccord passe isolément ; la chaîne entière dépasse 5 mm.
+        points=[(0,0),(10,0),(20,.008),(30,.024),(40,.048)]
+        for i in range(len(points)-2):
+            self.assertEqual(len(self.analyze(self.bent_walls(points[i:i+3]))['voiles']),1)
+        r=self.analyze(self.bent_walls(points))
+        self.assertGreater(len(r['voiles']),1)
+        self.assertFalse(any(key.startswith('_') for w in r['voiles'] for key in w))
+
+    def test_publication_echec_troisieme_fichier_restaure_generation(self):
+        self.analyze(self.wall())
+        before={p.name:p.read_bytes() for p in self.output.iterdir()}
+        self.source.write_bytes(dxf(self.wall(6)))
+        replace=os.replace; calls=[]
+        def fail_third(source,target):
+            calls.append((source,target))
+            if len(calls)==3: raise OSError('échec simulé du troisième remplacement')
+            return replace(source,target)
+        stream=io.StringIO()
+        with mock.patch('lecture_plan.outil.os.replace',side_effect=fail_third), contextlib.redirect_stderr(stream):
+            code=main(['analyser',str(self.source),'--sortie',str(self.output)])
+        self.assertEqual(code,2)
+        self.assertIn('Erreur',stream.getvalue()); self.assertNotIn('Traceback',stream.getvalue())
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
+
+    def test_publication_initiale_echec_ne_laisse_aucun_fichier(self):
+        self.source.write_bytes(dxf(self.wall()))
+        replace=os.replace; count=0
+        def fail_third(source,target):
+            nonlocal count
+            count+=1
+            if count==3: raise OSError('échec simulé')
+            return replace(source,target)
+        with mock.patch('lecture_plan.outil.os.replace',side_effect=fail_third), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output)]),2)
+        self.assertEqual(list(self.output.iterdir()),[])
+
+    def test_relecture_temporaire_avant_publication(self):
+        self.analyze(self.wall())
+        before={p.name:p.read_bytes() for p in self.output.iterdir()}
+        def fail_on_temporary(data,config=None):
+            if isinstance(data,Path) and data.name.startswith('.lot1-'):
+                raise ValueError('DXF temporaire invalide simulé')
+            return lire_dxf(data,config)
+        with mock.patch('lecture_plan.outil.lire_dxf',side_effect=fail_on_temporary), mock.patch('lecture_plan.outil.os.replace') as replace:
+            with self.assertRaisesRegex(ValueError,'Publication annulée'):
+                analyser(self.source,self.output)
+            replace.assert_not_called()
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
+
+    def test_nouvelles_tolerances_configurables(self):
+        cfg=self.root/'config.json'
+        for key in ('tolerance_superposition','tolerance_fusion'):
+            for invalid in (0,-1,float('nan')):
+                cfg.write_text(json.dumps({key:invalid}),encoding='utf-8')
+                with self.assertRaises(ValueError): self.analyze(self.wall(),config=cfg)
+        cfg.write_text(json.dumps({'tolerance_superposition':.005}),encoding='utf-8')
+        entities=self.wall()+line('C',(0,.19),(4,.19))
+        r=self.analyze(entities,config=cfg)
+        self.assertFalse(any({'A','B'}.issubset(w['handles_sources']) for w in r['voiles']))
+        angle=math.radians(.1)
+        points=[(0,0),(50,0),(50+50*math.cos(angle),50*math.sin(angle))]
+        cfg.write_text(json.dumps({'tolerance_fusion':.05}),encoding='utf-8')
+        self.assertEqual(len(self.analyze(self.bent_walls(points),config=cfg)['voiles']),1)
+
+    def test_copies_des_faces_expliquees_longueurs_dedoublonnees(self):
+        entities=[]
+        for i,y in enumerate((0,.2,.23,.34)):
+            entities+=line(str(i),(0,y),(5,y))
+        before=self.analyze(entities)
+        after=self.analyze(entities+line('C',(0,.23),(5,.23))+line('D',(0,.34),(5,.34)))
+        for key in ('longueur_structure_zone_utile','longueur_structure_couverte_par_voiles',
+                    'longueur_structure_expliquee_faces_3_11','part_structure_expliquee_faces_3_11'):
+            self.assertEqual(before['resume'][key],after['resume'][key])
+
+    def test_portions_courtes_comptees_et_signal_long_conserve(self):
+        for length,expected in ((.03,0),(1,2)):
+            r=self.analyze(line('A',(0,0),(length,0))+line('B',(0,.15),(length,.15)))
+            ds=[d for d in r['doutes'] if 'Écart non admis' in d['motif']]
+            self.assertEqual(len(ds),expected)
+            if length==.03:
+                counts=r['resume']['evenements_comptes']
+                self.assertEqual(sum(n for m,n in counts.items() if 'Doute court non publié' in m),2)
+                self.assertAlmostEqual(r['resume']['longueur_doutes_courts_non_publies'],.06)
+        r=self.analyze(self.wall()+line('I',(10,0),(11,0)))
+        self.assertTrue(any('sans vis-à-vis' in d['motif'] and 'I' in d['handles_sources'] for d in r['doutes']))
+        r=self.analyze(self.wall()+line('C',(1,.1),(1.03,.1)))
+        self.assertFalse(any('face intermédiaire' in d['motif'] for d in r['doutes']))
+        counts=r['resume']['evenements_comptes']
+        self.assertEqual(sum(n for m,n in counts.items() if 'Doute court non publié' in m and 'face intermédiaire' in m),2)
+        lengths=r['resume']['longueur_doutes_courts_non_publies_par_motif']
+        self.assertAlmostEqual(sum(v for m,v in lengths.items() if 'face intermédiaire' in m),.06)
+
+    def test_doutes_copies_regroupees_et_voile_court_couvert(self):
+        r=self.analyze(line('A',(0,0),(1,0))+line('B',(0,.15),(1,.15))+line('C',(0,.15),(1,.15)))
+        for motif in ('Écart non admis','sans vis-à-vis'):
+            ds=[d for d in r['doutes'] if motif in d['motif']]
+            self.assertEqual(len(ds),2)
+            self.assertTrue(any(d['handles_sources']==['B','C'] for d in ds))
+        r=self.analyze(self.wall()+line('C',(1,0),(1.1,0))+line('D',(1,.2),(1.1,.2)))
+        self.assertFalse(any('très court' in d['motif'] for d in r['doutes']))
+        r=self.analyze(line('A',(0,0),(.1,0))+line('B',(0,.2),(.1,.2))+line('C',(.01,.2),(.11,.2)))
+        ds=[d for d in r['doutes'] if 'très court' in d['motif']]
+        self.assertEqual(len(ds),1)
+        self.assertEqual(ds[0]['handles_sources'],['A','B','C'])
+
+    def test_confiance_geometrique_independante_du_classement(self):
+        r=self.analyze(self.wall())
+        self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        r=self.analyze(line('A',(0,0),(10,0))+line('B',(5,.2),(15,.2)))
+        self.assertEqual(r['voiles'][0]['confiance'],'faible')
+        self.assertIn('80 %',r['voiles'][0]['motif'])
+
+    def test_fusion_classements_differents_confiance_preservee(self):
+        entities=line('A',(0,0),(2,0))+line('B',(0,.2),(2,.2))
+        entities+=line('C',(2,0),(4,0))+line('D',(2,.2),(4,.2))
+        entities+=line('E',(0,.23),(2,.23),'BDA-Isolant')
+        r=self.analyze(entities)
+        self.assertEqual(len(r['voiles']),1)
+        self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
+        self.assertEqual(r['voiles'][0]['confiance'],'forte')
+        self.assertIn('recouvrement',r['voiles'][0]['motif'])
+
+
+if __name__=='__main__': unittest.main()

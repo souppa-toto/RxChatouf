@@ -1,6 +1,6 @@
 # STATUS
 
-Dernière mise à jour : 2026-11-03
+Dernière mise à jour : 2026-11-04
 
 ## Où en est le projet
 
@@ -55,7 +55,14 @@ Le sujet est validé : faire évoluer Chatouf (`00 - WIP\clone\forge`, en lectur
 
 ## Prochaine action
 
-**Reprise :** les six briques sont validées (D-009 à D-014). Vérification faite le 2026-11-02 avec Claude sur Chrome et Perplexity (6 requêtes lancées par l'utilisateur, coût réel 0,03796 $) : `docs/research/2026-11-02-verification-briques.md`. **Connexion écrite par nos soins, en reprenant le meilleur des deux dépôts (D-016) : aucun dépôt installé.** `mcp-servers-for-revit` écoute sur toutes les interfaces, port 8080, sans authentification trouvée. Revue globale validée (D-017), rapport final validé (D-018), cahier des charges validé (D-019). Dépôt envoyé sur GitHub (D-020), branche `etude/chatouf-revit`. **Prochaine étape : autorisation du lot 1.** Copie de Chatouf, code et installations : autorisation distincte. `AGENTS.md` reste ignoré par `.git/info/exclude`, origine à confirmer.
+**Reprise :** les six briques sont validées (D-009 à D-014). Vérification faite le 2026-11-02 avec Claude sur Chrome et Perplexity (6 requêtes lancées par l'utilisateur, coût réel 0,03796 $) : `docs/research/2026-11-02-verification-briques.md`. **Connexion écrite par nos soins, en reprenant le meilleur des deux dépôts (D-016) : aucun dépôt installé.** `mcp-servers-for-revit` écoute sur toutes les interfaces, port 8080, sans authentification trouvée. Revue globale validée (D-017), rapport final validé (D-018), cahier des charges validé (D-019). Dépôt envoyé sur GitHub (D-020), branche `etude/chatouf-revit`. **Lot 1 autorisé, correction 2 appliquée le 2026-11-04, livraison suspendue :** code non commité dans `src/lecture_plan/` et `tests/`, trace dans `docs/runs/2026-11-03-lot1-lecture-dxf/` (`verdict.md`, `revue.md`). 38 tests réussis. Sur le DXF réel : 147 voiles, 425,6 m d'axes, 3 joints, 943 doutes, rappel par faces de 93,6 % (mesure géométrique de `controle_residu.py`, pas une vérité de terrain). Verdict de Claude : accepté avec réserves (environ 30 m d'axes manquants, liste de doutes trop longue). Revue Codex `needs-attention` : 3 constats reproduits, sans effet mesurable sur le RDC actuel. Limite de deux corrections atteinte. Copie de Chatouf et installations : autorisation distincte. `AGENTS.md` reste ignoré par `.git/info/exclude`, origine à confirmer.
+
+**Reprise du lot 1 :**
+
+1. **Correction 3 (D-021) terminée et contrôlée par Claude :** 49 tests réussis ; sur le DXF réel 99 voiles, 443,2 m d'axes, 3 joints, 183 doutes, rappel par faces de 96,9 % ; les 3 constats de `revue.md` ne se reproduisent plus. Ces chiffres remplacent ceux du paragraphe précédent. Détail et réserves : `verdict.md`, passage 4.
+2. **Revue finale refaite le 2026-11-04 : `needs-attention`, livraison suspendue.** Copie partielle d'une face : voile raccourci sans doute, confirmé par Claude, 2,9 m de faces au plus concernés sur le RDC. Publications simultanées : non reproduit, sans effet dans l'usage actuel. Détail : `revue.md`. **Corrections 4 et 4b (D-022) appliquées et contrôlées par Claude :** 64 tests réussis ; sur le DXF réel 96 voiles, 443,45 m d'axes, 3 joints, 177 doutes, rappel par faces de 96,9 %, aucun voile de moins de 30 cm. Ces chiffres remplacent ceux du point 1. Revue limitée faite : `needs-attention`, deux constats moyens sans effet sur la géométrie du RDC (`revue.md`). Livraison avec réserves décidée (D-023), seuil complété par le rappel (D-024). `--resume-last` est bloqué par le travail périmé ci-dessous : utiliser `--fresh`. Les travaux `task-mw1qyljh-nt7lw6` et `review-mw23694q-pbe5mx`, encore affichés en cours, sont périmés. Lancer les revues au premier plan quand la mémoire est basse : l'arrière-plan a été coupé deux fois.
+3. **Liste remplie par Claude (D-025), contrôle géométrique et non humain :** 96 `exact`, 5 `manquant`, `bilan` à `continuer`, rappel de 95,0 %. Copie : `sorties/lot1-rdc-controle-claude/liste_verification_claude.csv` ; limites : `verdict.md`, passage 6.
+4. **Lot 1 validé à titre provisoire et commité (D-026), non envoyé sur GitHub.** En attente de l'utilisateur : regarder sur le plan les 4 murs à trois faces, `M0005`, les 7 voiles à ligne traversante et les deux courts murs hors façade ouest, pour rendre la validation définitive ; autoriser ou non le lot suivant. Ouverture de `verification.dxf` dans AutoCAD non encore testée.
 
 **Notes de l'utilisateur pour le rapport final (2026-11-02), après sa question sur un système semblable à Obsidian construit avec Replica :**
 

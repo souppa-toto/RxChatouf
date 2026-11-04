@@ -160,3 +160,39 @@
 - **Décision :** envoyer le dépôt du projet sur `https://github.com/souppa-toto/RxChatouf.git`.
 - **Raison :** demandé par l'utilisateur, qui déclare avoir tous les accords et que le dépôt est privé. Cela répond à la condition de D-012 et de l'exigence ES-4.
 - **Conséquence :** l'accord et le caractère privé reposent sur la déclaration de l'utilisateur : Claude n'a pu vérifier ni l'un ni l'autre. Le dépôt contient des extraits des règles d'Eiffage et des données du projet. Les DXF, les DWG et `Gabarit.rte` restent hors du dépôt. Le coffre BIM, une fois créé, reste un dépôt distinct, dont l'envoi demandera une décision à part.
+
+## D-021 — Troisième correction du lot 1 (2026-11-04)
+
+- **Décision :** autoriser une troisième correction, au-delà de la limite de deux du workflow. Elle traite les trois constats de la revue finale, réduit la liste de doutes et corrige les voiles manquants. Lorsque trois faces sont espacées de 20 cm, l'outil pose un doute à confirmer, sans créer de second voile.
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude. Les défauts n'ont pas d'effet mesurable sur le RDC actuel, mais peuvent produire un voile en trop ou décalé sur un autre plan. Corriger avant la vérification manuelle évite de refaire ce travail si les identifiants changent.
+- **Conséquence :** exception limitée au lot 1 ; la limite de deux corrections reste la règle. Trace : `docs/runs/2026-11-03-lot1-lecture-dxf/correction-3.md`.
+
+## D-022 — Quatrième correction du lot 1 (2026-11-04)
+
+- **Décision :** autoriser une quatrième correction, limitée au voile raccourci sans doute par une copie partielle de face. Les analyses simultanées vers un même dossier sont seulement signalées au README, sans verrou. La revue suivante porte sur ce seul changement.
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude. Le défaut est confirmé et contredit la règle de préférer un doute à une perte silencieuse. Les analyses simultanées ne concernent pas l'usage actuel, avec un seul utilisateur et un lancement manuel.
+- **Conséquence :** nouvelle exception limitée au lot 1 ; la limite de deux corrections reste la règle ailleurs. Le risque d'analyses simultanées reste ouvert, et il faudra le réexaminer si l'outil est automatisé ou partagé. Trace : `docs/runs/2026-11-03-lot1-lecture-dxf/correction-4.md`.
+
+## D-023 — Livraison du lot 1 avec réserves (2026-11-04)
+
+- **Décision :** livrer l'outil de lecture du lot 1 sans autre correction, malgré le verdict `needs-attention` de la revue limitée. L'utilisateur vérifie les 96 voiles du RDC.
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude. Les deux constats restants ne changent pas la géométrie retenue sur le RDC, chaque revue trouve des défauts plus étroits, et la correction 4 a déjà créé une régression. Seule la vérification humaine peut dire si la lecture est fiable.
+- **Conséquence :** deux défauts connus restent ouverts (`revue.md`). La confiance `forte` ne dispense aucun voile de vérification. Une perte de quelques centimètres répartie entre copies peut rester sans doute de reliquat. Ces défauts sont à reprendre avant tout usage de l'outil sur d'autres plans ou comme entrée de Revit. Le lot n'est ni validé ni commité tant que la vérification n'est pas faite.
+
+## D-024 — Seuil de poursuite après le lot 1 (2026-11-04)
+
+- **Décision :** continuer le projet exige à la fois au moins 90 % de voiles `exact`, aucun voile `invente`, et un rappel d'au moins 90 %, soit `exact / (exact + manquant)`. Cette règle complète le seuil du cahier des charges (D-019).
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude, avant de connaître le résultat de la vérification. Le seuil initial ignore les voiles manquants et pourrait conclure `continuer` avec un plan très incomplet.
+- **Conséquence :** aucun changement de code : la conclusion de `bilan` ne porte toujours que sur les voiles retenus, et le rappel s'affiche à part. Il faut donc lire les deux, et un `continuer` accompagné de l'avertissement de rappel ne permet pas de continuer. Le seuil de 90 % reste sans mesure à l'appui.
+
+## D-025 — Liste de vérification du lot 1 remplie par Claude (2026-11-04)
+
+- **Décision :** à la demande de l'utilisateur, « pour cette fois », Claude remplit une copie de la liste par contrôle géométrique, à la place de la vérification manuelle. Résultat : 96 `exact`, 5 `manquant`, `bilan` à `continuer`, rappel de 95,0 %.
+- **Raison :** choix de l'utilisateur.
+- **Conséquence :** D-024 est satisfaite en chiffres, sur des verdicts de machine et non sur un contrôle humain. Le contrôle est proche de la définition de l'outil et ne juge pas le sens métier (`verdict.md`, passage 6). La référence humaine prévue par D-008 reste à faire, avec le RDC modélisé à la main. Cette décision ne valide pas le lot 1, n'autorise ni commit ni lot 2.
+
+## D-026 — Validation provisoire du lot 1 (2026-11-04)
+
+- **Décision :** l'utilisateur valide le lot 1 à titre provisoire et demande son commit sur `etude/chatouf-revit`.
+- **Raison :** choix de l'utilisateur, sur recommandation de Claude, au vu de `verdict.md` (passage 6).
+- **Conséquence :** la validation devient définitive seulement après son examen de quatre points : les 4 murs à trois faces, `M0005`, les 7 voiles à ligne traversante, les deux courts murs hors façade ouest. Les défauts ouverts par D-023 restent à reprendre avant tout usage sur d'autres plans ou comme entrée de Revit. Le lot 2 demande toujours une autorisation distincte.
