@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 3 — Plan</title>
+<style>
+@page{size:A4;margin:15mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.36;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:13px 0 5px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+.schema{background:#f7f7f7;border:1px solid #cdd6e0;padding:5px 9px;font-family:Consolas,monospace;font-size:8.8pt;margin:5px 0;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}
+li{margin:2px 0}
+p{margin:4px 0}
+.src{font-size:8.3pt;color:#555}
+</style></head><body>
+<h1>Lot 3 — Plan</h1>
+<div class="sub">Connexion minimale entre Chatouf et Revit, en lecture seule · Plan et chiffrage à valider · 5 novembre 2026</div>
+
+<div class="brief"><b>En bref.</b> Ce lot prouve que Chatouf peut lire une maquette ouverte dans Revit 2026.5, sans jamais y écrire. Il livre un petit add-in C# et un seul outil, <code>lire_contexte</code>. <b>Je propose deux changements au cahier des charges :</b> se passer de serveur séparé, et reporter la copie de Chatouf au lot 4. Chiffrage : 0 $ de développement en API, quota Codex non chiffrable, environ 2 à 3 h de votre temps (estimation sans mesure). <b>Rien n'est lancé ni installé par ce plan.</b></div>
+
+<h2>1. Ce que le lot livre, et ce qu'il exclut</h2>
+<table>
+<tr><th style="width:50%">Livré</th><th>Exclu</th></tr>
+<tr><td>
+<ul>
+<li>Un add-in C# chargé dans Revit, à écoute locale avec jeton.</li>
+<li><code>lire_contexte</code> : version de Revit, document, niveaux, types de murs et de sols (couches, épaisseur), recherche de la famille de pli, paramètre <code>086EC_Clef ModeConstructif</code>.</li>
+<li>Tests sans Revit sur ce PC, script de contrôle et liste de vérification pour le poste d'essai.</li>
+</ul>
+</td><td>
+<ul>
+<li>Toute écriture dans la maquette : les 12 autres outils viennent ensuite.</li>
+<li>Exécution de code libre et chargement d'extensions (D-016).</li>
+<li>Modification du code de Chatouf.</li>
+<li>Reprise des défauts du lot 1 : son outil n'est pas relié à Revit dans ce lot.</li>
+</ul>
+</td></tr>
+</table>
+<p><b>Gain immédiat :</b> <code>lire_contexte</code> relèvera ce que le lot 2 a laissé ouvert (épaisseurs de <code>EC_DALLE_BA_23</code> et <code>EC_DALLE_DAP_16+5+2</code>, base d'élévation, liste des valeurs du paramètre), sans saisie manuelle.</p>
+
+<h2>2. Premier changement proposé : pas de serveur séparé</h2>
+<p>Le cahier des charges (ET-1) prévoit un serveur local entre Chatouf et l'add-in, et laisse ouvert le choix de son langage. Or le code de Chatouf accepte aussi une connexion HTTP directe sur la machine locale, avec un jeton lu dans son fichier <code>.env</code> (<code>config.ts</code>, lu).</p>
+<table>
+<tr><th style="width:20%"></th><th style="width:40%">A. HTTP direct vers l'add-in <b>(recommandé)</b></th><th>B. Petit programme C# en stdio</th></tr>
+<tr><td>Chaîne</td><td>Chatouf → add-in dans Revit</td><td>Chatouf → programme → add-in dans Revit</td></tr>
+<tr><td>Sur le poste</td><td>Rien de plus que l'add-in : ni Python, ni Node, ni serveur</td><td>Un exécutable de plus, à faire accepter</td></tr>
+<tr><td>Revit fermé</td><td>Chatouf dit « serveur injoignable » et, après 3 échecs, attend un clic sur « Relancer » (<code>hub.ts</code>, lu)</td><td>Les outils restent listés, l'appel échoue</td></tr>
+<tr><td>Risque principal</td><td>Le protocole MCP est écrit dans l'add-in : aucun des deux dépôts étudiés ne semble le faire ainsi. <code>KenLP/RevitMCPServer</code> passe par un relais Node</td><td>Deux liaisons à sécuriser et à tester</td></tr>
+<tr><td>Si cela échoue</td><td>Repli sur B, sans refaire le cœur de l'add-in</td><td>—</td></tr>
+</table>
+<p>A répond à ES-1 (écoute sur <code>127.0.0.1</code>, jeton exigé) et applique votre règle de sobriété. En contrepartie, il modifie ET-1, D-009 et D-016, qui citent le stdio. Détail mineur : Chatouf qualifie un serveur HTTP de « distant » sur sa carte d'approbation (<code>runner.ts:194</code>), même en local. Sans effet ici, car l'outil de lecture ne demande pas d'approbation. À corriger au lot 4.</p>
+<div class="schema">{"mcpServers":{"revit":{"url":"http://127.0.0.1:&lt;port&gt;/mcp","bearer_token_env_var":"&lt;variable du .env&gt;"}}}</div>
+
+<h2>3. Second changement proposé : pas de copie de Chatouf dans ce lot</h2>
+<p>Le lot 3 du cahier des charges inclut la copie. Elle ne sert ici à rien : la connexion demande un simple réglage, sans modifier le code. La seule adaptation prévue (ES-3, « Toujours autoriser ») concerne les outils d'écriture, donc le lot 4. Je propose d'utiliser l'installeur existant, <code>Chatouf-Setup-0.0.1.exe</code>, sans le modifier. Le dépôt d'origine reste intact.</p>
+
+<h2>4. Sécurité de l'add-in</h2>
+<ul>
+<li>Écoute sur <code>127.0.0.1</code> seulement, et jeton aléatoire de 32 octets exigé sur toutes les adresses, sans exception.</li>
+<li>Requête refusée si son origine ou son hôte n'est pas local : une page web ouverte sur le poste ne doit pas pouvoir l'atteindre.</li>
+<li>Jeton hors du dépôt, dans un fichier réservé à votre compte, et jamais écrit au journal. Vous le copiez une fois dans le <code>.env</code> de Chatouf.</li>
+<li>Aucune transaction ouverte par <code>lire_contexte</code> : la lecture ne peut pas modifier la maquette par ce chemin.</li>
+<li>Noms de types et paramètres renvoyés comme des données, jamais comme des consignes.</li>
+</ul>
+<p><b>Limite connue :</b> un programme qui lirait le jeton sur le poste pourrait appeler l'add-in. C'est sans gravité tant que l'outil ne fait que lire, mais à réexaminer au lot 4 avec les outils d'écriture (ES-2).</p>
+
+<h2>5. Déroulé</h2>
+<table>
+<tr><th style="width:4%">N°</th><th style="width:12%">Qui</th><th>Étape</th></tr>
+<tr><td>1</td><td>Claude</td><td>Commit du suivi, pour une zone de travail propre. Brief à Codex, avec les passages utiles de <code>KenLP/RevitMCPServer</code> relus (D-016, licence MIT conservée si du code est repris).</td></tr>
+<tr><td>2</td><td>Codex</td><td>Écrit le cœur testable sans Revit (HTTP, jeton, MCP) et l'add-in (<code>ExternalEvent</code>, <code>lire_contexte</code>), via <code>/codex-workflow</code>.</td></tr>
+<tr><td>3</td><td>Claude</td><td>Lance lui-même les tests sur ce PC, avec un faux Revit : le client MCP de Chatouf se connecte ; refus sans jeton ; refus d'une origine extérieure ; écoute locale seulement. Au lot 1, Codex n'avait pas pu lancer les tests.</td></tr>
+<tr><td>4</td><td>Codex</td><td>Revue en lecture seule (<code>adversarial-review</code>). Deux corrections au plus, selon la règle du workflow.</td></tr>
+<tr><td>5</td><td>Claude</td><td>Paquet pour le poste d'essai : fichiers de l'add-in, script de contrôle, guide et liste de vérification en PDF.</td></tr>
+<tr><td>6</td><td>Vous</td><td>Sur le poste d'essai, sur la copie <code>ESSAI_LOT2.rvt</code> : installation, puis contrôles de la section 6.</td></tr>
+<tr><td>7</td><td>Claude</td><td>Compare aux relevés du lot 2 et vous remet un rapport PDF. Le lot 4 demandera sa propre autorisation.</td></tr>
+</table>
+
+<h2>6. Contrôles sur le poste d'essai, et seuils</h2>
+<table>
+<tr><th style="width:50%">On continue si</th><th>On revient vers vous si</th></tr>
+<tr><td>
+<ul>
+<li>Chatouf affiche l'outil, et <code>lire_contexte</code> renvoie les mêmes noms et altitudes que le lot 2.</li>
+<li>Appel sans jeton ou avec un mauvais jeton : refusé.</li>
+<li>Port à l'écoute sur <code>127.0.0.1</code> seulement.</li>
+<li>La maquette reste inchangée après lecture.</li>
+<li>20 lectures de suite sans blocage (nombre proposé).</li>
+<li>Avec une boîte de dialogue ouverte dans Revit, réponse « Revit occupé », sans blocage.</li>
+</ul>
+</td><td>
+<ul>
+<li>Refus de la DSI ou d'Eiffage.</li>
+<li>Add-in non signé bloqué par une règle du poste.</li>
+<li>Instabilité dans Revit : <b>un seul plantage suffit à arrêter l'essai.</b></li>
+<li>Add-in non chargé sous Revit 2026.5, malgré un essai dans chacune des deux cibles .NET.</li>
+<li>Écart inexpliqué avec les relevés du lot 2.</li>
+</ul>
+</td></tr>
+</table>
+<p>Seuils repris du cahier des charges, complétés par mes propositions, sans mesure à l'appui.</p>
+
+<h2>7. Chiffrage</h2>
+<table>
+<tr><th style="width:26%">Poste</th><th>Estimation</th><th style="width:27%">Fiabilité</th></tr>
+<tr><td>Appels API de développement</td><td>0 $</td><td>Certain : Codex passe par son quota</td></tr>
+<tr><td>Quota Codex</td><td>1 tâche, 2 corrections au plus, 1 revue</td><td>Montant inconnu d'avance. Le lot 1 avait demandé 4 corrections</td></tr>
+<tr><td>Essai réel avec un modèle</td><td>Un message court dans Chatouf. Coût annoncé avant l'appel, une fois le modèle connu</td><td>Non chiffré. La connexion se vérifie gratuitement dans <i>Réglages › Connecteurs MCP</i> (lu). Modèle de démonstration à vérifier dans la version installée</td></tr>
+<tr><td>Votre temps</td><td>Environ 2 à 3 h : installation, contrôles et un ou deux retours après correction</td><td>Estimation sans mesure</td></tr>
+<tr><td>Licences</td><td>0 € prévu : Revit déjà présent, outils .NET gratuits</td><td>Conditions à faire confirmer par la DSI</td></tr>
+</table>
+
+<h2>8. Installations demandées</h2>
+<table>
+<tr><th style="width:17%">Où</th><th>Quoi</th><th style="width:37%">Pourquoi, et limite</th></tr>
+<tr><td>Ce PC</td><td>SDK .NET 10, gratuit. Absent aujourd'hui : seuls des runtimes .NET 8 sont présents (vérifié)</td><td>Compiler et lancer les tests, y compris en cible .NET 8</td></tr>
+<tr><td>Ce PC</td><td>Paquet <code>Nice3point.Revit.Api.RevitAPI</code></td><td>Compiler sans Revit sur ce PC. Tiers, contenant selon une source des fichiers d'Autodesk. Compilation seulement, hors du dépôt. <b>À faire accepter par la DSI ;</b> à défaut, compilation sur le poste d'essai</td></tr>
+<tr><td>Poste d'essai</td><td>Add-in dans le dossier d'add-ins de votre compte (connaissance générale, à tester), et Chatouf s'il n'y est pas</td><td>Une alerte de Revit sur un add-in non signé est probable (connaissance générale, à tester)</td></tr>
+</table>
+
+<h2>9. Risques principaux</h2>
+<table>
+<tr><th style="width:27%">Risque</th><th>Constat</th><th style="width:32%">Parade</th></tr>
+<tr><td>Cible .NET sous 2026.5</td><td>Autodesk annonce le passage de 2026.5 à .NET 10, sans changement d'API, et indique que les add-ins existants devraient continuer à fonctionner sauf rupture. Rien de garanti pour notre cas</td><td>Compiler d'abord en .NET 8, comme <code>KenLP</code> pour 2026 ; essayer .NET 10 en cas d'échec</td></tr>
+<tr><td>Aucun Revit sur ce PC</td><td>Seul votre essai prouve le fonctionnement réel, et chaque correction demande un retour sur le poste</td><td>Faux Revit, journal de diagnostic, limite de deux retours avant de réexaminer</td></tr>
+<tr><td>Revit occupé</td><td>Une boîte de dialogue peut retarder les demandes (connaissance générale, à tester)</td><td>Réponse « occupé » avant le délai de 60 s de Chatouf</td></tr>
+<tr><td>Ce lot ne prouve pas l'écriture</td><td>Création, doublon et annulation restent au lot 4, où se situe le plus gros risque technique</td><td>Seuil d'arrêt du lot 4</td></tr>
+</table>
+
+<h2>10. Ce qu'il me faut de vous</h2>
+<ol>
+<li>Votre décision sur les changements des sections 2 et 3.</li>
+<li>L'accord pour les installations de la section 8. Point ouvert du cahier des charges : modèle et voie d'accès à préciser avec la DSI, ainsi que l'acceptation de l'add-in et du paquet tiers. D'après le suivi de Chatouf, la passerelle Eiffage fonctionnait fin octobre : à confirmer pour ce poste.</li>
+<li>Savoir si Chatouf est déjà installé sur le poste d'essai.</li>
+</ol>
+
+<p class="src">Sources web lues à travers un outil de synthèse, le 2026-11-05 : <a href="https://blog.autodesk.io/autodesk-desktop-products-2025-2026-net-10-updates/">Autodesk, mises à jour .NET 10</a> ; <a href="https://blog.autodesk.io/call-for-preview-testing-revit-2026-2025-migration-to-net-10/">Autodesk, migration de Revit</a> ; <a href="https://github.com/KenLP/RevitMCPServer">README de KenLP/RevitMCPServer</a> ; <a href="https://www.nuget.org/packages/Nice3point.Revit.Api.RevitAPI">page NuGet du paquet</a>. Le code de Chatouf a été lu directement ; rien n'a été essayé.</p>
+
+<div class="val"><b>À valider :</b> ce plan, son chiffrage et ses deux changements au cahier des charges (HTTP direct, copie de Chatouf reportée au lot 4). Votre accord n'autorise que le lot 3 et les installations de la section 8.</div>
+</body></html>
