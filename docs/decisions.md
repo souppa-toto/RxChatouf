@@ -196,3 +196,21 @@
 - **Décision :** l'utilisateur valide le lot 1 à titre provisoire et demande son commit sur `etude/chatouf-revit`.
 - **Raison :** choix de l'utilisateur, sur recommandation de Claude, au vu de `verdict.md` (passage 6).
 - **Conséquence :** la validation devient définitive seulement après son examen de quatre points : les 4 murs à trois faces, `M0005`, les 7 voiles à ligne traversante, les deux courts murs hors façade ouest. Les défauts ouverts par D-023 restent à reprendre avant tout usage sur d'autres plans ou comme entrée de Revit. Le lot 2 demande toujours une autorisation distincte.
+
+## D-027 — Autorisation du lot 2 (2026-11-04)
+
+- **Décision :** l'utilisateur autorise le lot 2, gabarit dans Revit 2026 sur une copie, et demande son plan. Plan présenté : `docs/runs/2026-11-04-lot2-gabarit/plan-et-liste.pdf`, en attente de sa validation.
+- **Raison :** suit l'ordre des essais de D-017 et le plan de D-019.
+- **Conséquence :** contrôles faits par l'utilisateur sur le poste d'essai. Aucun code, aucune installation, aucune copie de Chatouf ne découle de cette décision. Le lot 3 demande une autorisation distincte.
+
+## D-028 — Clôture du lot 2 avec trois réserves (2026-11-05)
+
+- **Décision :** l'utilisateur valide la clôture du lot 2 et le rapport `docs/runs/2026-11-04-lot2-gabarit/rapport-lot2.pdf`, dont :
+  - Réserve 1 : demander à l'architecte l'épaisseur **et** la nature du sol du RDC, `EC_DALLE_BA_23` (1 couche) et `EC_DALLE_DAP_16+5+2` (3 couches, 23 cm par addition) pouvant correspondre. Aucun sol du RDC sans sa réponse.
+  - Réserve 2 : Chatouf refuse `EC_DALLE_DAP_16+5+2` et le signale, sauf décision de l'utilisateur, à réexaminer si l'architecte l'indique pour le RDC.
+  - Réserve 3 : famille `PLI DE DALLE` absente du gabarit, à résoudre par l'utilisateur avant de poser un pli à la main au lot 6.
+  - `ajuster_niveaux` modifie l'élévation de tous les niveaux, pour conserver les écarts (complément à D-011 et EF-8).
+  - Le préfixe « AI » précède uniquement ce que Chatouf modélise.
+  - L'extraction par script de `Gabarit.rte` ne sert plus de preuve : `lire_contexte` lira les types et les niveaux directement dans Revit.
+- **Raison :** choix de l'utilisateur, sur recommandation de Claude. Dans Revit 2026.5, les voiles, les noms et altitudes des niveaux, le paramètre et le doublon sur un mur sont confirmés. Le seuil demandait un réexamen en cas de type absent : `EC_DALLE_CSP_20` et le pli de dalle ne sont pas créés par Chatouf dans l'essai, d'après D-011.
+- **Conséquence :** les notes de la brique 5 restent telles quelles, et ce rapport les corrige sur `EC_DALLE_BA_23` et `PLI DE DALLE`. Résultats fondés sur les relevés manuels de l'utilisateur. Aucune écriture par programme essayée, doublon non dessiné en sol, épaisseurs de `EC_DALLE_BA_23` et `EC_DALLE_DAP_16+5+2` non relevées, base d'élévation non relevée. Le lot 3 demande sa propre autorisation, un chiffrage et un accord pour la copie de Chatouf et les installations.

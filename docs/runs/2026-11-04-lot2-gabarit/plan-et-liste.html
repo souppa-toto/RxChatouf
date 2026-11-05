@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 2 — Gabarit dans Revit 2026</title>
+<style>
+@page{size:A4;margin:15mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.36;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:13px 0 5px;break-after:avoid}
+h3{color:#1f4e79;font-size:10.4pt;margin:9px 0 3px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+td.r{width:27%}
+td.n{width:5%;white-space:nowrap}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}
+li{margin:2px 0}
+p{margin:4px 0}
+</style></head><body>
+<h1>Lot 2 — Gabarit dans Revit 2026</h1>
+<div class="sub">Plan à valider et liste de vérification · 4 novembre 2026 · Fondé sur D-011, D-017, D-019 et les notes de la brique 5</div>
+
+<div class="brief"><b>En bref.</b> Vous ouvrez une <b>copie</b> de <code>Gabarit.rte</code> dans Revit 2026, puis vous notez ce que vous voyez sur la liste ci-dessous. Ce lot remplace par une observation directe ce que nous savons seulement par une lecture du fichier, et il peut arrêter le projet avant le développement de la connexion. <b>Aucun code, aucune installation, aucune copie de Chatouf et aucun appel payant.</b></div>
+
+<h2>1. Pourquoi ce lot</h2>
+<p>Le gabarit n'a jamais été ouvert dans Revit. Ce que nous en savons vient d'un script qui a filtré 77 745 chaînes, avec 1 317 blocs illisibles sur 4 669 : <b>une chaîne présente ne prouve pas qu'un élément existe encore</b>. Or les outils des lots suivants refuseront tout type ou niveau introuvable : leurs noms exacts doivent donc être confirmés avant.</p>
+
+<h2>2. Qui fait quoi</h2>
+<table>
+<tr><th style="width:15%">Qui</th><th>Rôle</th></tr>
+<tr><td>Vous</td><td>Copier le gabarit sur le poste d'essai, faire les contrôles et noter les résultats. Revit n'est pas installé sur ce PC.</td></tr>
+<tr><td>Claude</td><td>Comparer vos résultats aux notes de la brique 5, proposer une conclusion selon le seuil, noter ce qui change pour les lots suivants. Codex n'intervient pas, car il n'y a rien à développer.</td></tr>
+</table>
+<p><b>Temps estimé :</b> 45 minutes à 1 heure, conversion comprise. C'est une estimation sans mesure à l'appui.</p>
+
+<h2>3. Précautions</h2>
+<ul>
+<li><b>Ne jamais travailler sur l'original.</b> Revit convertit un fichier 2025 à l'ouverture : enregistré, il ne s'ouvrirait probablement plus dans la version d'origine (connaissance générale, non testée ici).</li>
+<li>Toutes les modifications (niveaux, doublon, voile d'essai) se font dans un <b>projet d'essai jetable</b> créé depuis la copie, jamais dans le gabarit (EF-8).</li>
+<li>Rien du gabarit n'entre dans le dépôt. Vos résultats, eux, y seront notés : noms de types, de niveaux et de paramètres, comme dans les notes déjà envoyées sur GitHub. Dites-le-moi si certains doivent rester hors du dépôt.</li>
+</ul>
+
+<h2>4. Seuils (cahier des charges, section 6)</h2>
+<table>
+<tr><th style="width:50%">On continue si</th><th>On revient vers vous si</th></tr>
+<tr><td>Types, niveaux et paramètres sont confirmés, et le doublon <code>AI_</code> n'a aucun effet bloquant.</td><td>Le gabarit n'est pas la bonne version, ou des types manquent. Tout écart de nom ou d'épaisseur est analysé avec vous, sans décision automatique.</td></tr>
+</table>
+<p>Ces seuils restent des propositions sans mesure à l'appui. La conclusion vous revient, et le lot 3 demandera sa propre autorisation.</p>
+
+<h2>5. Hors périmètre</h2>
+<p>Connexion, add-in et outils (lot 3) ; contraintes de voile, sol et trémie (lot 4) ; RDC à la main (lot 6). Les quatre points à regarder sur le plan du lot 1 et les questions à l'architecte ne bloquent pas ce lot.</p>
+
+<h2 style="break-before:page">Liste de vérification</h2>
+<p>Notez ce que vous voyez, y compris le nom exact à la lettre près. « Absent » ou « je ne sais pas » sont des réponses utiles. Une copie d'écran suffit à la place d'un texte.</p>
+
+<h3>A. Ouverture</h3>
+<table>
+<tr><th>N°</th><th>Contrôle</th><th>Attendu, non prouvé</th><th>Résultat</th></tr>
+<tr><td class="n">A1</td><td>Copier <code>Gabarit.rte</code> dans un dossier d'essai. Dans PowerShell : <code>Get-FileHash .\Gabarit.rte</code></td><td>Empreinte commençant par <code>39D3D49C</code> et finissant par <code>6999C2DB</code>, 105 Mo environ</td><td class="r"></td></tr>
+<tr><td class="n">A2</td><td>Relever le numéro exact de Revit (<i>Fichier &gt; À propos</i> ou écran d'accueil)</td><td>2026.x, à relever</td><td class="r"></td></tr>
+<tr><td class="n">A3</td><td>Ouvrir la copie. Noter le message de conversion, sa durée et toute alerte</td><td>Conversion depuis le format 2025</td><td class="r"></td></tr>
+<tr><td class="n">A4</td><td>Créer un projet depuis cette copie et l'enregistrer sous <code>ESSAI_LOT2.rvt</code>. La suite se fait dans ce projet</td><td>Création sans erreur bloquante</td><td class="r"></td></tr>
+</table>
+
+<h3>B. Types</h3>
+<table>
+<tr><th>N°</th><th>Contrôle</th><th>Attendu, non prouvé</th><th>Résultat</th></tr>
+<tr><td class="n">B1</td><td>Murs : les types existent-ils, avec ce nom exact ?</td><td><code>EC_VOILE_BA_16</code>, <code>EC_VOILE_BA_18</code>, <code>EC_VOILE_BA_20</code></td><td class="r"></td></tr>
+<tr><td class="n">B2</td><td>Dans <i>Modifier le type &gt; Structure</i> de ces murs : nombre de couches et épaisseur totale</td><td>1 couche ; 16, 18 et 20 cm</td><td class="r"></td></tr>
+<tr><td class="n">B3</td><td>Sols : les types existent-ils, avec ce nom exact ?</td><td><code>EC_DALLE_BA_20</code>, <code>EC_DALLE_BA_25</code>, <code>EC_DALLE_DAP_16+5+2</code></td><td class="r"></td></tr>
+<tr><td class="n">B4</td><td>Même question de couches et d'épaisseur pour ces sols</td><td>1 couche pour les deux premiers ; à relever pour <code>DAP</code></td><td class="r"></td></tr>
+<tr><td class="n">B5</td><td>Ces sols existent-ils ?</td><td><code>EC_DALLE_BA_23</code> et <code>EC_DALLE_CSP_20</code> absents</td><td class="r"></td></tr>
+<tr><td class="n">B6</td><td>Famille <code>PLI DE DALLE</code> : présente, et dans quelle catégorie ?</td><td>Présente, famille de poutres</td><td class="r"></td></tr>
+</table>
+
+<h3>C. Niveaux</h3>
+<table>
+<tr><th>N°</th><th>Contrôle</th><th>Attendu, non prouvé</th><th>Résultat</th></tr>
+<tr><td class="n">C1</td><td>Noter le nom exact et l'altitude de chaque niveau (une copie d'écran d'une coupe suffit)</td><td><code>RDC Archi - PH SS1</code>, <code>R+1 Archi - PH RDC</code>, jusqu'à <code>R+10 Archi - PH R+9</code></td><td class="r"></td></tr>
+<tr><td class="n">C2</td><td>Le niveau du R+2 existe-t-il ? Quel est son nom exact ?</td><td>Probablement <code>R+2 Archi - PH R+1</code>, déduit, non lu</td><td class="r"></td></tr>
+<tr><td class="n">C3</td><td>Base d'élévation du type de niveau (<i>Point de base du projet</i> ou <i>Point de topographie</i>) et altitude de ces points</td><td>Inconnu</td><td class="r"></td></tr>
+<tr><td class="n">C4</td><td>Saisir RDC 48,80, R+1 51,50 et R+2 54,20. Les valeurs affichées sont-elles justes ? Une alerte ou un effet sur d'autres niveaux ou vues ?</td><td>Altitudes NGF affichées sans effet bloquant (D-011)</td><td class="r"></td></tr>
+</table>
+
+<h3 style="break-before:page">D. Paramètres</h3>
+<table>
+<tr><th>N°</th><th>Contrôle</th><th>Attendu, non prouvé</th><th>Résultat</th></tr>
+<tr><td class="n">D1</td><td>Sur un mur et un sol : le paramètre existe-t-il ? Est-il d'occurrence ou de type ? Modifiable ?</td><td><code>086EC_Clef ModeConstructif</code></td><td class="r"></td></tr>
+<tr><td class="n">D2</td><td>Valeurs proposées, ou saisie libre ?</td><td><code>VOILE EXT</code>, <code>VOILE INT</code>, <code>VOILE JD</code>, <code>PREMUR</code>, <code>PLANCHER CSP</code>…</td><td class="r"></td></tr>
+</table>
+
+<h3>E. Doublon <code>AI_</code></h3>
+<table>
+<tr><th>N°</th><th>Contrôle</th><th>Attendu, non prouvé</th><th>Résultat</th></tr>
+<tr><td class="n">E1</td><td>Dupliquer <code>EC_VOILE_BA_20</code> en <code>AI_EC_VOILE_BA_20</code> et <code>EC_DALLE_BA_20</code> en <code>AI_EC_DALLE_BA_20</code></td><td>Duplication acceptée, épaisseur et paramètres conservés</td><td class="r"></td></tr>
+<tr><td class="n">E2</td><td>Dessiner un mur de quelques mètres avec le doublon. Une alerte ? S'affiche-t-il comme un mur <code>EC_</code> dans les vues et les filtres ?</td><td>Aucun effet bloquant</td><td class="r"></td></tr>
+<tr><td class="n">E3</td><td>Repasser ce mur en <code>EC_VOILE_BA_20</code>, puis supprimer le type <code>AI_</code>. Paramètres et position conservés ?</td><td>Retour sans résidu (EF-7)</td><td class="r"></td></tr>
+<tr><td class="n">E4</td><td>Le gabarit contient aussi <code>AI RDC</code> et <code>AI_NIV_NGF</code>, où « AI » semble vouloir dire autre chose. Une confusion visible avec nos doublons ?</td><td>Pas de collision directe, à confirmer</td><td class="r"></td></tr>
+</table>
+
+<h3>F. Conclusion</h3>
+<table>
+<tr><td class="n">F1</td><td>Est-ce bien le gabarit à utiliser ? Son nom interne contient « teste ». Vous l'avez confirmé comme référence le 2 novembre : est-ce toujours votre avis après l'avoir ouvert ?</td><td class="r"></td></tr>
+<tr><td class="n">F2</td><td>Autre chose d'étonnant ?</td><td class="r"></td></tr>
+</table>
+
+<div class="val"><b>À valider :</b> ce plan et cette liste. Après votre accord, vous faites les contrôles sur le poste d'essai et vous me renvoyez les résultats.</div>
+</body></html>

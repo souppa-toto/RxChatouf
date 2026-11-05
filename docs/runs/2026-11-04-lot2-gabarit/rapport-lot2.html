@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 2 — Résultat</title>
+<style>
+@page{size:A4;margin:15mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.36;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:13px 0 5px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}
+li{margin:2px 0}
+p{margin:4px 0}
+</style></head><body>
+<h1>Lot 2 — Résultat</h1>
+<div class="sub">Gabarit dans Revit 2026.5, sur une copie · Rapport à valider · 5 novembre 2026</div>
+
+<div class="brief"><b>En bref.</b> Le gabarit tient : voiles, niveaux, paramètre et doublon <code>AI_</code> sont confirmés pour l'essai. <b>Je recommande de clore le lot avec trois réserves</b>, car le cahier des charges demande un réexamen dès qu'un type manque, et deux éléments cités par la charte manquent : <code>EC_DALLE_CSP_20</code> et le pli de dalle. D'après les décisions déjà prises, aucun des deux n'est créé par Chatouf dans l'essai. Le type du sol du RDC reste à confirmer par l'architecte.</div>
+
+<h2>1. Résultats, comparés aux notes de la brique 5</h2>
+<table>
+<tr><th style="width:21%">Sujet</th><th style="width:47%">Constaté par vous dans Revit</th><th>Par rapport à nos notes</th></tr>
+<tr><td>Ouverture</td><td>Empreinte conforme, conversion sans alerte, projet d'essai créé sans erreur</td><td>Conforme. Durée de conversion non notée</td></tr>
+<tr><td>Voiles</td><td><code>EC_VOILE_BA_16</code>, <code>_18</code>, <code>_20</code> : 1 couche, 16, 18 et 20 cm</td><td>Conforme</td></tr>
+<tr><td>Sols</td><td><code>EC_DALLE_BA_20</code>, <code>_25</code> : présents, 1 couche<br><code>EC_DALLE_BA_23</code> : présent, 1 couche<br><code>EC_DALLE_DAP_16+5+2</code> : présent, <b>3 couches</b><br><code>EC_DALLE_CSP_20</code> : absent</td><td><b><code>BA_23</code> : nos notes le donnaient absent, à tort.</b> Épaisseurs de <code>BA_23</code> et de <code>DAP</code> non relevées</td></tr>
+<tr><td><code>PLI DE DALLE</code></td><td>Famille absente</td><td><b>Nos notes la donnaient présente, à tort.</b> Ce nom apparaît notamment comme valeur du mode constructif des poutres</td></tr>
+<tr><td>Niveaux</td><td>18 niveaux relevés. Après modification du paramètre <i>Élévation</i> : RDC 48,80, R+1 51,50, R+2 54,20. Aucune alerte, vues regardées normales</td><td>Conforme à D-011. J'ai vérifié sur vos images un décalage de +48,80 m sur toutes les lignes. Base d'élévation non relevée</td></tr>
+<tr><td>Paramètre</td><td><code>086EC_Clef ModeConstructif</code> : d'occurrence, valeurs proposées</td><td>Conforme. Liste des valeurs non relevée</td></tr>
+<tr><td>Doublon <code>AI_</code></td><td>Doublons créés. Mur dessiné sans alerte, affiché comme un mur <code>EC_</code>. Retour vers <code>EC_VOILE_BA_20</code> et suppression du doublon réussis</td><td>Conforme. Essai sur un mur, pas sur un sol</td></tr>
+<tr><td>Bonne version</td><td>Oui, c'est le gabarit à utiliser</td><td>Conforme à D-011</td></tr>
+</table>
+
+<h2>2. Les trois réserves</h2>
+<table>
+<tr><th style="width:24%">Réserve</th><th style="width:43%">Pourquoi</th><th>Proposition</th></tr>
+<tr><td><b>1. Type du sol du RDC</b></td><td>La coupe donne 23 cm. Deux types peuvent correspondre : <code>EC_DALLE_BA_23</code> (1 couche) et <code>EC_DALLE_DAP_16+5+2</code> (16 + 5 + 2 = 23 cm, 3 couches). C'est un constat de calcul : aucun document ne dit lequel s'applique.</td><td>Ajouter la question à celles pour l'architecte : épaisseur <b>et</b> nature du sol du RDC. Aucun sol du RDC sans sa réponse (D-011 inchangée).</td></tr>
+<tr><td><b>2. <code>EC_DALLE_DAP_16+5+2</code> à 3 couches</b></td><td>La charte proscrit les sols multicouches, alors que ce type est dans le gabarit de référence. Le gabarit fait foi pour les noms, mais rien n'a tranché ce conflit sur les couches.</td><td>Chatouf refuse ce type et le signale, sauf décision de votre part. À réexaminer si l'architecte indique ce type pour le RDC.</td></tr>
+<tr><td><b>3. Pli de dalle absent</b></td><td>La charte demande un objet « Pli de dalle », de la famille des poutres, introuvable dans le gabarit. L'essai n'en crée pas : le pli est posé à la main (D-011).</td><td>À résoudre par vous avant de poser un pli à la main au lot 6 : famille à charger, ou autre nom à identifier.</td></tr>
+</table>
+<p><code>EC_DALLE_CSP_20</code>, cité par la charte, reste absent. Il n'est pas retenu pour l'essai, le gabarit faisant foi pour les noms (D-011).</p>
+
+<h2>3. Ce que cela change pour la suite</h2>
+<ul>
+<li><b><code>ajuster_niveaux</code></b> agit sur l'élévation de <b>tous</b> les niveaux, pour conserver les écarts. D-011 et EF-8 ne citent que trois niveaux : c'est un complément à valider.</li>
+<li><b>Préfixe « AI » :</b> vous indiquez que le gabarit ne contient pas et ne contiendra pas <code>AI_NIV_NGF</code>, et que « AI » précédera uniquement ce que Chatouf modélise. Je l'inscris comme règle. Le script retrouve ces chaînes dans le fichier, mais une chaîne ne prouve pas l'existence d'un élément.</li>
+<li><b>Lecture du gabarit :</b> notre script s'est trompé dans les deux sens (<code>BA_23</code>, <code>PLI DE DALLE</code>). Il ne doit plus servir de preuve : au lot 3, <code>lire_contexte</code> lit les types et les niveaux directement dans Revit. Les notes de la brique 5 restent telles quelles, et ce rapport les corrige.</li>
+</ul>
+
+<h2>4. Ce que ce lot ne prouve pas</h2>
+<ul>
+<li>Tous les essais ont été faits à la main. Aucune écriture par programme n'a été essayée : création, doublon et réglage des niveaux restent à tester aux lots suivants.</li>
+<li>Claude n'a vu que vos réponses et deux images, sans accès à Revit. Les résultats reposent sur vos relevés, sauf l'empreinte de la copie de ce PC et le calcul des niveaux.</li>
+<li>Le doublon n'a pas été dessiné en sol. L'effet des niveaux n'a été regardé que dans les vues que vous avez ouvertes.</li>
+<li>Le seuil du lot reste une proposition sans mesure à l'appui.</li>
+</ul>
+
+<h2>5. Après votre validation</h2>
+<p>J'inscris la décision et je prépare le commit du lot 2 sur votre accord, sans le fichier de verrou <code>~$Lot2.xlsx</code>. <b>Le lot 3 n'est pas lancé :</b> il demande sa propre autorisation, un chiffrage, ainsi qu'un accord pour la copie de Chatouf et les installations. La validation définitive du lot 1 attend toujours votre examen de ses quatre points (D-026).</p>
+
+<div class="val"><b>À valider :</b> clore le lot 2 avec ces trois réserves, et adopter les propositions des sections 2 et 3.</div>
+</body></html>
