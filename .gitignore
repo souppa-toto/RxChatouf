@@ -11,3 +11,7 @@ __pycache__/
 
 # Résultats de lecture des plans
 sorties/
+
+# Compilation .NET
+bin/
+obj/

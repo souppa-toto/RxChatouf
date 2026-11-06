@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Chatouf Revit</Name>
+    <Assembly>ChatoufRevit\Chatouf.Revit.Addin.dll</Assembly>
+    <AddInId>992D5E48-95F9-44D8-BC68-42CC8B4D4782</AddInId>
+    <FullClassName>Chatouf.Revit.Addin.ApplicationChatouf</FullClassName>
+    <VendorId>CHATOUF</VendorId>
+    <VendorDescription>Connexion locale Chatouf en lecture seule</VendorDescription>
+  </AddIn>
+</RevitAddIns>

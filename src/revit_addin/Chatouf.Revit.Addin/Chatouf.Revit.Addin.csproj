@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <CibleAddin Condition="'$(CibleAddin)' == ''">net8.0-windows</CibleAddin>
+    <TargetFramework>$(CibleAddin)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Chatouf.Revit.Core/Chatouf.Revit.Core.csproj" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
+    <None Update="ChatoufRevit.addin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="ReferencesRevitSansCopie" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+        Condition="'%(Filename)' == 'RevitAPI' Or '%(Filename)' == 'RevitAPIUI'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="VerifierAbsenceDllRevit" AfterTargets="Build">
+    <Error Condition="Exists('$(TargetDir)RevitAPI.dll') Or Exists('$(TargetDir)RevitAPIUI.dll')"
+      Text="Une DLL Revit se trouve dans la sortie. Retirez-la avant de distribuer l'add-in." />
+  </Target>
+</Project>

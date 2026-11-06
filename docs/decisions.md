@@ -222,3 +222,9 @@
   - La copie de Chatouf est reportée au lot 4 ; le lot 3 utilise l'installeur existant, sans modification.
 - **Raison :** choix de l'utilisateur, sur recommandation de Claude. Le code de Chatouf accepte déjà cette connexion (`config.ts`, lu), qui n'ajoute ni Python, ni Node, ni exécutable sur le poste. La seule adaptation de Chatouf prévue concerne les outils d'écriture.
 - **Conséquence :** remplace le stdio et le serveur local de ET-1, D-009 et D-016, et le point ouvert sur le langage du serveur. Le cahier des charges n'est pas réédité : cette décision prime. Le protocole MCP écrit dans l'add-in reste un risque, et rien n'a été essayé. Le paquet tiers est utilisé sur ce PC seulement, sur décision de l'utilisateur, sans réponse de la DSI consultée ; il reste hors du dépôt et ne sert qu'à compiler. Coût : 0 $ d'API de développement, quota Codex inconnu, environ 2 à 3 h pour l'utilisateur, sans mesure. Tout appel à un modèle payant reste annoncé avant. Le lot 4 demande sa propre autorisation.
+
+## D-030 — Troisième correction du lot 3 (2026-11-05)
+
+- **Décision :** autoriser une troisième correction du lot 3, au-delà de la limite de deux du workflow, limitée aux deux constats de la revue finale (`docs/runs/2026-11-05-lot3-connexion/revue.md`) : file traitée sans borne sur le fil de Revit, surveillance de déconnexion arrêtée après une seule lecture.
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude. Les deux constats sont confirmés par lecture du code ; le premier peut figer Revit ; les deux changements sont petits et testables sans Revit.
+- **Conséquence :** exception limitée au lot 3, comme D-021 au lot 1 ; la limite de deux corrections reste la règle. La revue suivante porte sur ces seuls changements. Trace : `correction-3.md`.
