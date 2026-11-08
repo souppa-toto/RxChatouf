@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 3 — Procédure d'essai sur le poste Revit</title>
+<style>
+@page{size:A4;margin:15mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.36;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:13px 0 5px;break-after:avoid}
+h3{color:#1f4e79;font-size:10.4pt;margin:9px 0 3px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+.cmd{background:#f6f6f6;border:1px solid #ddd;padding:4px 8px;margin:4px 0;font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+td.r{width:22%}
+td.n{width:5%;white-space:nowrap}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}
+li{margin:2px 0}
+p{margin:4px 0}
+</style></head><body>
+<h1>Lot 3 — Procédure d'essai sur le poste Revit</h1>
+<div class="sub">Procédure à valider et liste de vérification · 6 novembre 2026 · Fondée sur D-029, D-030 et le plan du lot 3 (section 6)</div>
+
+<div class="brief"><b>En bref.</b> Sur le poste d'essai, vous installez l'add-in, vous reliez Chatouf (version installée) à Revit, puis un script fait les contrôles et enregistre les résultats sur votre Bureau. Vous me renvoyez ce dossier. <b>Aucun appel payant</b> dans cette procédure : l'essai avec un modèle dans Chatouf vient après, une fois son coût annoncé (section 5). <b>Temps estimé :</b> 45 min à 1 h 15, sans mesure à l'appui.</div>
+
+<h2>1. Ce qu'il faut</h2>
+<ul>
+<li>Le poste d'essai avec Revit 2026.5 et Chatouf installé, <b>lancé au moins une fois</b>.</li>
+<li>La copie <code>ESSAI_LOT2.rvt</code> du lot 2. Jamais un vrai projet.</li>
+<li>Le dossier <code>Lot3_ChatoufRevit</code> que je vous fournis : l'add-in en deux variantes (.NET 8 et .NET 10), le script <code>poste_lot3.ps1</code> et cette procédure.</li>
+</ul>
+
+<h2>2. Ce que le script modifie, et précautions</h2>
+<table>
+<tr><th style="width:30%">Emplacement</th><th>Modification</th></tr>
+<tr><td><code>%APPDATA%\Autodesk\Revit\Addins\2026\</code></td><td>Ajout de <code>ChatoufRevit.addin</code> et du dossier <code>ChatoufRevit</code>. Retirés par <code>-Action Desinstaller</code>.</td></tr>
+<tr><td><code>%LOCALAPPDATA%\ChatoufRevit\</code></td><td>Créé par l'add-in au démarrage de Revit : jeton, journal. Réservé à votre compte.</td></tr>
+<tr><td><code>%APPDATA%\Chatouf\.env</code></td><td>Ajout d'<b>une seule ligne</b>, <code>CHATOUF_REVIT_JETON=…</code>. Les autres lignes ne sont pas touchées.</td></tr>
+<tr><td><code>%USERPROFILE%\.forge\mcp.json</code></td><td>Ajout du serveur <code>revit</code>. Une copie de l'ancien fichier est faite à côté s'il existait.</td></tr>
+</table>
+<ul>
+<li>Le script <b>n'affiche jamais le jeton</b> et ne l'écrit pas dans les résultats. Ne m'envoyez ni <code>jeton.txt</code> ni <code>.env</code>.</li>
+<li>Un plantage de Revit arrête l'essai : notez ce qui était en cours et revenez vers moi.</li>
+<li>Emplacements de Chatouf lus dans son code (<code>engine.ts</code>, <code>host.ts</code>), pas observés sur le poste.</li>
+</ul>
+
+<h2>3. Lancer le script</h2>
+<p>Dans le dossier <code>Lot3_ChatoufRevit</code> : clic droit dans le vide, <i>Ouvrir dans le terminal</i> (ou PowerShell), puis pour chaque étape :</p>
+<div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action &lt;Action&gt;</div>
+<p>Si le poste refuse le script (stratégie d'exécution d'Eiffage), notez le message exact et passez à l'annexe : installation et réglage à la main, contrôles réduits.</p>
+
+<h2>4. Liste de vérification</h2>
+<p>Notez ce que vous voyez. « Je ne sais pas » est une réponse utile. Une copie d'écran suffit à la place d'un texte.</p>
+
+<h3>A. Installation</h3>
+<table>
+<tr><th class="n">N°</th><th>Étape</th><th class="r">Attendu, non prouvé</th><th class="r">Résultat</th></tr>
+<tr><td class="n">A1</td><td>Copier <code>Lot3_ChatoufRevit</code> sur le poste, par exemple sur le Bureau.</td><td>—</td><td></td></tr>
+<tr><td class="n">A2</td><td><b>Revit fermé.</b> Action <code>Installer -Variante net8</code></td><td>Message vert « Add-in net8 installé »</td><td></td></tr>
+<tr><td class="n">A3</td><td>Lancer Revit 2026. Une alerte sur un add-in non signé « Chatouf Revit » peut s'afficher : choisir <i>Charger une fois</i>. <b>Copie d'écran de l'alerte.</b></td><td>Alerte probable (connaissance générale, non testée). Revit démarre normalement</td><td></td></tr>
+<tr><td class="n">A4</td><td>Numéro exact de Revit (<i>Fichier &gt; À propos</i>)</td><td>2026.5, numéro de build à relever</td><td></td></tr>
+</table>
+
+<h3>B. Relier Chatouf</h3>
+<table>
+<tr><th class="n">N°</th><th>Étape</th><th class="r">Attendu, non prouvé</th><th class="r">Résultat</th></tr>
+<tr><td class="n">B1</td><td>Revit ouvert. Action <code>ConfigurerChatouf</code></td><td>« Jeton ajouté » et « Serveur revit écrit », en vert</td><td></td></tr>
+<tr><td class="n">B2</td><td>Quitter Chatouf complètement, puis le relancer. Ouvrir <i>Réglages › Connecteurs MCP</i>. <b>Copie d'écran.</b> Gratuit : aucun modèle n'est appelé.</td><td>Serveur <code>revit</code> connecté, un seul outil : <code>lire_contexte</code></td><td></td></tr>
+</table>
+
+<h3>C. Contrôles automatiques</h3>
+<table>
+<tr><th class="n">N°</th><th>Étape</th><th class="r">Attendu, non prouvé</th><th class="r">Résultat</th></tr>
+<tr><td class="n">C1</td><td>Ouvrir <code>ESSAI_LOT2.rvt</code>. Ne rien modifier.</td><td>—</td><td></td></tr>
+<tr><td class="n">C2</td><td>Action <code>Controler</code>. Elle vérifie : Revit et l'add-in, jeton et journal, écoute sur <code>127.0.0.1</code> seulement, refus sans jeton, avec un mauvais jeton ou depuis une origine extérieure, liste des outils, une lecture enregistrée, puis 20 lectures de suite, et enfin le réglage de Chatouf.</td><td>Aucune ligne <b>ÉCHEC</b>. Fichiers <code>rapport.txt</code>, <code>lire_contexte.json</code> et <code>journal.log</code> dans <code>Bureau\Resultats_Lot3</code></td><td></td></tr>
+<tr><td class="n">C3</td><td>Fermer le projet sans rien toucher. Revit demande-t-il d'enregistrer ?</td><td>Non : la lecture ne modifie pas la maquette</td><td></td></tr>
+</table>
+
+<h3>D. Revit occupé</h3>
+<table>
+<tr><th class="n">N°</th><th>Étape</th><th class="r">Attendu, non prouvé</th><th class="r">Résultat</th></tr>
+<tr><td class="n">D1</td><td>Rouvrir <code>ESSAI_LOT2.rvt</code>. Action <code>Occupe</code>, puis suivre les consignes : ouvrir <i>Gérer &gt; Unités du projet</i>, attendre la réponse, fermer la boîte par <i>Annuler</i>.</td><td>« Revit occupé » en 30 s environ, puis lecture réussie. Revit reste stable</td><td></td></tr>
+</table>
+
+<h3>E. Fermeture</h3>
+<table>
+<tr><th class="n">N°</th><th>Étape</th><th class="r">Attendu, non prouvé</th><th class="r">Résultat</th></tr>
+<tr><td class="n">E1</td><td>Fermer Revit normalement, puis action <code>Port</code></td><td>Port libéré, aucun processus Revit restant</td><td></td></tr>
+</table>
+
+<h3>F. Seulement si l'add-in ne démarre pas</h3>
+<p>Signes : rien dans <i>Connecteurs MCP</i> en B2, ou « Aucune écoute » en C2. Revit fermé : action <code>Desinstaller</code>, puis <code>Installer -Variante net10</code>, et reprendre à A3. Notez le résultat des deux variantes.</p>
+
+<h3>G. Retour</h3>
+<p>Envoyez-moi le dossier <code>Bureau\Resultats_Lot3</code>, les copies d'écran de A3 et B2, et vos notes. Les résultats contiennent des noms de types, de niveaux et de paramètres du gabarit, mais pas le chemin du document. Comme au lot 2, ils seront notés dans le dépôt : dites-le-moi si certains doivent rester dehors.</p>
+
+<h2>5. Après : essai avec un modèle dans Chatouf</h2>
+<p>La procédure ci-dessus ne fait appel à aucun modèle. L'essai final consiste à demander à Chatouf, par exemple : « Appelle lire_contexte et liste les niveaux avec leur altitude ». <b>Son coût dépend de la taille de <code>lire_contexte.json</code></b>, que le gabarit réel peut rendre important. Je vous l'annoncerai à partir de votre fichier et du modèle de la passerelle Eiffage, <b>avant</b> que vous ne lanciez ce message.</p>
+
+<h2>6. Seuils (plan du lot 3, section 6)</h2>
+<table>
+<tr><th>On continue si</th><th>On revient vers vous si</th></tr>
+<tr><td><ul>
+<li>Chatouf affiche l'outil, et <code>lire_contexte</code> renvoie les mêmes noms et altitudes que le lot 2.</li>
+<li>Refus sans jeton ou avec un mauvais jeton ; écoute sur <code>127.0.0.1</code> seulement.</li>
+<li>Maquette inchangée ; 20 lectures sans blocage ; « Revit occupé » sans blocage.</li></ul></td>
+<td><ul>
+<li>Refus de la DSI ou d'Eiffage ; add-in bloqué par une règle du poste.</li>
+<li>Un seul plantage de Revit.</li>
+<li>Add-in non chargé avec les deux variantes .NET.</li>
+<li>Écart inexpliqué avec les relevés du lot 2.</li></ul></td></tr>
+</table>
+<p>Je comparerai <code>lire_contexte.json</code> aux relevés du lot 2. Points à comparer : les 18 niveaux et leurs altitudes NGF, les couches et épaisseurs de <code>EC_DALLE_BA_23</code> et de <code>EC_DALLE_DAP_16+5+2</code>, la base d'élévation, <code>PLI DE DALLE</code> (absent) et les valeurs de <code>086EC_Clef ModeConstructif</code>. Vous recevrez ensuite un rapport PDF. Le lot 4 demandera sa propre autorisation.</p>
+
+<h2>7. Limites</h2>
+<ul>
+<li>Le script a été essayé sur ce PC sous Windows PowerShell 5.1, avec le faux Revit et un Chatouf simulé (dossiers factices). Il n'a jamais tourné sur le poste d'essai ni avec Revit.</li>
+<li>Deux contrôles prévus au README sont simplifiés. La fermeture de Revit <i>pendant</i> une demande est remplacée par le contrôle du port après une fermeture normale. Le fait qu'une demande expirée ne s'exécute pas plus tard ne se voit pas de l'extérieur : je le chercherai dans le journal.</li>
+<li>La lecture réelle de la maquette (<code>LecteurContexte</code>) n'a jamais été exécutée : c'est l'objet de cet essai.</li>
+</ul>
+
+<h2>Annexe — Sans script</h2>
+<ol>
+<li>Revit fermé : copier le contenu de <code>addin\net8\</code> (le fichier <code>ChatoufRevit.addin</code> et le dossier <code>ChatoufRevit</code>) dans <code>%APPDATA%\Autodesk\Revit\Addins\2026\</code>. Lancer Revit (A3, A4).</li>
+<li>Ouvrir <code>%LOCALAPPDATA%\ChatoufRevit\jeton.txt</code> dans le Bloc-notes et copier sa valeur. Dans <code>%APPDATA%\Chatouf\.env</code>, ajouter une ligne <code>CHATOUF_REVIT_JETON=</code> suivie de cette valeur. Enregistrer en UTF-8.</li>
+<li>Dans <code>%USERPROFILE%\.forge\mcp.json</code>, faire une copie, puis ajouter le serveur sous <code>mcpServers</code> (s'il n'existe pas, créer le fichier avec ce contenu) :
+<div class="cmd">{"mcpServers":{"revit":{"url":"http://127.0.0.1:47821/mcp","bearer_token_env_var":"CHATOUF_REVIT_JETON"}}}</div></li>
+<li>Faire B2, C1, C3, D1 sans les mesures du script. Envoyer <code>%LOCALAPPDATA%\ChatoufRevit\journal.log</code>, sans <code>jeton.txt</code>.</li>
+</ol>
+
+<div class="val"><b>À valider :</b> cette procédure et sa liste de vérification. Après validation, je vous remets le dossier <code>Lot3_ChatoufRevit</code> (en archive zip) à copier sur le poste d'essai.</div>
+</body></html>

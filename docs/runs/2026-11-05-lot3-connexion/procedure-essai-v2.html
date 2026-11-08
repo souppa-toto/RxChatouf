@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 3 — Guide d'essai sur le poste Revit</title>
+<style>@page{size:A4;margin:14mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.38;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:14px 0 4px;break-after:avoid}
+.intro{color:#555;margin:2px 0 6px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.stop{background:#fdecea;border-left:4px solid #c0392b;padding:7px 11px;margin:8px 0;break-inside:avoid}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+.step{display:flex;gap:9px;border:1px solid #dbe2ea;border-radius:3px;padding:5px 9px;margin:5px 0;break-inside:avoid}
+.id{flex:0 0 27px;font-weight:700;color:#1f4e79;font-size:11pt}
+.b{flex:1;min-width:0}
+.b p{margin:2px 0}
+.see{color:#1d6b3a}.ko{color:#a5401f}.cap{color:#555}
+.cmd{background:#f6f6f6;border:1px solid #ddd;padding:4px 7px;margin:4px 0;font-family:Consolas,monospace;font-size:8.6pt;white-space:nowrap;overflow:hidden}
+.cmdw{white-space:normal;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}li{margin:2px 0}p{margin:4px 0}
+</style></head><body>
+<h1>Lot 3 — Guide d'essai sur le poste Revit</h1>
+<div class="sub">Version 2, pas à pas · 8 novembre 2026 · Remplace procedure-essai.pdf · À suivre avec diagnostic-essai-lot3.xlsx</div>
+
+<div class="brief"><b>Ce que vous allez faire.</b> Installer un petit module dans Revit, relier Chatouf à ce module, puis lancer des contrôles qui prouvent que Chatouf lit la maquette sans jamais la modifier. <b>Durée estimée :</b> 45 min à 1 h 15, sans mesure à l'appui. <b>Coût :</b> aucun, car aucun modèle n'est appelé.</div>
+
+<h2>Avant de commencer</h2>
+<ul>
+<li><b>Ce qu'il faut :</b> le poste d'essai avec Revit 2026.5, Chatouf déjà lancé au moins une fois, la copie <code>ESSAI_LOT2.rvt</code> et le fichier <code>Lot3_ChatoufRevit.zip</code>.</li>
+<li><b>Coller une commande :</b> dans l'onglet <b>Étapes</b> du classeur, cliquez sur la cellule de la colonne <i>Commande à coller</i>, <code>Ctrl+C</code>, puis <b>clic droit</b> dans la fenêtre PowerShell. La commande se lance souvent toute seule ; si le curseur reste sur la ligne, appuyez sur Entrée. N'en tapez aucune à la main.</li>
+<li><b>Noter :</b> pour chaque étape, choisissez un statut dans Excel. Écrivez ce que vous voyez, même si cela vous semble sans importance. « Je ne sais pas » est une réponse utile.</li>
+<li><b>Capture d'écran :</b> <code>Windows+Maj+S</code>, puis enregistrez l'image sous le nom indiqué.</li>
+</ul>
+<div class="stop"><b>Trois règles.</b> Ne cliquez jamais sur <i>Enregistrer</i> dans Revit. N'écrivez aucun message dans Chatouf pendant cet essai. Ne m'envoyez jamais <code>jeton.txt</code> ni <code>.env</code>, et n'en faites pas de capture.</div>
+
+<h2>Phase P — Préparation</h2>
+<p class="intro">Revit et Chatouf restent fermés pendant cette phase.</p>
+<section class="step"><div class="id">P1</div><div class="b"><p>Copiez <code>Lot3_ChatoufRevit.zip</code> sur le <b>Bureau</b> du poste d'essai. Faites un clic droit dessus, puis <i>Extraire tout</i> et <i>Extraire</i>, sans changer le chemin proposé. Si un ancien dossier <code>Lot3_ChatoufRevit</code> existe déjà, supprimez-le d'abord.</p><p class="see"><b>Vous devez voir :</b> Un dossier <code>Lot3_ChatoufRevit</code> sur le Bureau, avec <code>poste_lot3.ps1</code>, le dossier <code>addin</code>, ce guide et <code>diagnostic-essai-lot3.xlsx</code>.</p><p class="ko"><b>Sinon :</b> Ne travaillez jamais depuis l'intérieur du zip : le script ne trouverait pas ses fichiers.</p></div></section>
+<section class="step"><div class="id">P2</div><div class="b"><p>Ouvrez <code>diagnostic-essai-lot3.xlsx</code>. Si une barre jaune apparaît, cliquez sur <i>Activer la modification</i>. Remplissez l'onglet <b>Poste</b>, puis laissez Excel ouvert et cochez chaque étape au fur et à mesure dans l'onglet <b>Étapes</b>.</p><p class="see"><b>Vous devez voir :</b> Le classeur s'ouvre et accepte la saisie.</p></div></section>
+<section class="step"><div class="id">P3</div><div class="b"><p>Vérifiez que la copie <code>ESSAI_LOT2.rvt</code> du lot 2 est sur ce poste, et repérez son emplacement. <b>Jamais un vrai projet.</b></p><p class="see"><b>Vous devez voir :</b> Le fichier est présent.</p><p class="ko"><b>Sinon :</b> Arrêtez-vous là et prévenez-moi : la suite a besoin de cette copie.</p></div></section>
+<section class="step"><div class="id">P4</div><div class="b"><p>Fermez Revit et Chatouf s'ils sont ouverts. Pour Chatouf, la croix de la fenêtre suffit.</p><p class="see"><b>Vous devez voir :</b> Aucune fenêtre Revit ni Chatouf à l'écran.</p></div></section>
+<section class="step"><div class="id">P5</div><div class="b"><p>Ouvrez le dossier <code>Lot3_ChatoufRevit</code>. Cliquez dans la <b>barre d'adresse</b> en haut de l'Explorateur, tapez <code>powershell</code>, puis Entrée. <b>Gardez cette fenêtre ouverte jusqu'à la fin.</b></p><p class="see"><b>Vous devez voir :</b> Une fenêtre PowerShell dont la dernière ligne se termine par <code>\Lot3_ChatoufRevit&gt;</code>.</p><p class="ko"><b>Sinon :</b> Si PowerShell est interdit sur le poste, notez le message exact et passez à l'annexe.</p></div></section>
+<h2>Phase A — Installer l'add-in</h2>
+<p class="intro">L'add-in est le petit module qui permet à Chatouf de lire la maquette ouverte dans Revit.</p>
+<section class="step"><div class="id">A1</div><div class="b"><p>Revit fermé, collez cette commande dans PowerShell.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Installer -Variante net8</div><p class="see"><b>Vous devez voir :</b> En vert : <i>Add-in net8 installé dans … Vous pouvez lancer Revit.</i></p><p class="ko"><b>Sinon :</b> Message rouge : copiez-le dans Excel et consultez le tableau « Si quelque chose ne va pas ».</p></div></section>
+<section class="step"><div class="id">A2</div><div class="b"><p>Lancez Revit 2026. Une alerte de sécurité sur un add-in non signé nommé <i>Chatouf Revit</i> peut s'afficher : faites-en une capture, puis cliquez sur <b>Charger une fois</b>. Elle reviendra à chaque lancement de Revit : même réponse à chaque fois. Si une alerte du pare-feu ou de l'antivirus apparaît, faites une capture et notez-la.</p><p class="see"><b>Vous devez voir :</b> Revit arrive sur son écran d'accueil, sans message d'erreur. L'add-in n'ajoute ni onglet ni bouton : c'est normal.</p><p class="ko"><b>Sinon :</b> Message d'erreur citant Chatouf ou une « application externe » : capture, puis phase S.</p><p class="cap"><b>Capture à joindre :</b> <code>A2.png</code></p></div></section>
+<section class="step"><div class="id">A3</div><div class="b"><p><b>N'ouvrez aucun projet.</b> Cliquez sur la petite flèche à côté du <b>?</b>, en haut à droite, puis sur <i>À propos</i>. Reportez le numéro exact et le build dans l'onglet Poste.</p><p class="see"><b>Vous devez voir :</b> Revit 2026.5, avec un numéro de build.</p></div></section>
+<h2>Phase B — Relier Chatouf à Revit</h2>
+<p class="intro">Revit reste ouvert sur son écran d'accueil, <b>sans projet</b>. N'écrivez aucun message dans Chatouf : tout ce qui suit est gratuit, aucun modèle n'est appelé.</p>
+<section class="step"><div class="id">B1</div><div class="b"><p>Revit toujours sur l'écran d'accueil, collez cette commande.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action ConfigurerChatouf</div><p class="see"><b>Vous devez voir :</b> Deux messages verts : le jeton (<i>ajouté</i>, <i>remplacé</i> ou <i>fichier créé</i>, valeur non affichée), puis le serveur « revit » (<i>écrit</i> ou <i>créé</i>).</p><p class="ko"><b>Sinon :</b> <i>Jeton absent</i> : l'add-in n'a pas démarré, passez à la phase S. <i>Dossier de Chatouf introuvable</i> : lancez Chatouf une fois, fermez-le, recommencez.</p></div></section>
+<section class="step"><div class="id">B2</div><div class="b"><p>Lancez Chatouf. S'il était déjà ouvert, fermez-le par la croix et relancez-le : il ne lit le jeton qu'au démarrage.</p><p class="see"><b>Vous devez voir :</b> Chatouf s'ouvre normalement.</p></div></section>
+<section class="step"><div class="id">B3</div><div class="b"><p>Ouvrez <i>Réglages</i> (ou <code>Ctrl+,</code>), puis <i>Connecteurs MCP</i>. Si une liste <i>Projet</i> apparaît, choisissez <i>Aucun (serveurs personnels seulement)</i>. Repérez la ligne <code>revit</code>.</p><p class="see"><b>Vous devez voir :</b> Une ligne <code>revit</code> avec les badges <i>Personnel</i> et <i>Distant</i>, et l'adresse <code>http://127.0.0.1:47821/mcp</code>. Le badge <i>Arrêté</i> est normal à ce stade. <i>Distant</i> veut seulement dire « joint par une adresse » : la connexion reste sur ce PC.</p><p class="ko"><b>Sinon :</b> Pas de ligne <code>revit</code> : regardez le bloc <i>Ignorés</i> et <i>Fichiers lus</i> en bas de page, faites une capture.</p></div></section>
+<section class="step"><div class="id">B4</div><div class="b"><p>Sur la ligne <code>revit</code>, cliquez sur l'icône <b>Relancer</b> (flèche circulaire, à droite). Attendez quelques secondes. Notez dans Excel le nombre de jetons affiché : il servira à estimer le coût de l'essai suivant.</p><p class="see"><b>Vous devez voir :</b> Badge vert <b>Prêt</b>, et la mention <i>1 outil · environ … jetons ajoutés à chaque requête</i>.</p><p class="ko"><b>Sinon :</b> Badge <i>Erreur</i> : copiez le texte rouge dans Excel, dépliez <i>Journal</i>, faites une capture.</p><p class="cap"><b>Capture à joindre :</b> <code>B4.png</code></p></div></section>
+<section class="step"><div class="id">B5</div><div class="b"><p>Dépliez <i>Outils (1)</i> sur la ligne <code>revit</code>.</p><p class="see"><b>Vous devez voir :</b> Un seul outil : <code>lire_contexte</code>.</p><p class="cap"><b>Capture à joindre :</b> <code>B5.png</code></p></div></section>
+<h2>Phase C — Contrôles automatiques</h2>
+<p class="intro">Le script vérifie la sécurité de la connexion et lit la maquette 21 fois.</p>
+<section class="step"><div class="id">C1</div><div class="b"><p>Dans Revit, ouvrez <code>ESSAI_LOT2.rvt</code> (<i>Fichier › Ouvrir › Projet</i>). Attendez l'affichage complet. <b>Ne touchez à rien dans la maquette.</b></p><p class="see"><b>Vous devez voir :</b> Le projet s'ouvre. Notez toute alerte qui apparaît.</p></div></section>
+<section class="step"><div class="id">C2</div><div class="b"><p>Collez cette commande et attendez la fin, sans utiliser Revit pendant ce temps.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Controler</div><p class="see"><b>Vous devez voir :</b> Une liste de lignes <b>OK</b> en vert, puis <i>Résultats ajoutés à : … (0 échec(s))</i>. Des lignes <i>INFO</i> sont normales.</p><p class="ko"><b>Sinon :</b> Copiez dans Excel chaque ligne <b>ÉCHEC</b> ou <b>ATTENTION</b>. Ne relancez pas la commande. <i>Aucune écoute sur le port</i> : phase S.</p></div></section>
+<section class="step"><div class="id">C3</div><div class="b"><p>Sur le Bureau, ouvrez le dossier <code>Resultats_Lot3</code>. Notez dans Excel la taille de <code>lire_contexte.json</code> en Ko.</p><p class="see"><b>Vous devez voir :</b> <code>rapport.txt</code>, <code>lire_contexte.json</code> et, si le rapport l'indique, <code>journal.log</code>.</p></div></section>
+<section class="step"><div class="id">C4</div><div class="b"><p>Dans Revit, faites <i>Fichier › Fermer</i>, sans rien toucher d'autre.</p><p class="see"><b>Vous devez voir :</b> Le projet se ferme <b>sans demander d'enregistrer</b> : la lecture n'a rien modifié.</p><p class="ko"><b>Sinon :</b> Si Revit demande d'enregistrer : répondez <b>Non</b>, mettez <i>Écart</i>, et faites C5.</p></div></section>
+<section class="step"><div class="id">C5</div><div class="b"><p><b>Seulement si C4 a demandé d'enregistrer.</b> Rouvrez le projet, ne lancez aucune commande, puis <i>Fichier › Fermer</i>. Répondez <b>Non</b> si Revit pose la question.</p><p class="see"><b>Vous devez voir :</b> Notez si la question revient. Si oui, elle vient de Revit et non de la lecture ; sinon, la lecture est en cause.</p></div></section>
+<h2>Phase D — Revit occupé</h2>
+<p class="intro">On vérifie qu'une demande de Chatouf ne bloque pas Revit quand une boîte de dialogue est ouverte.</p>
+<section class="step"><div class="id">D1</div><div class="b"><p>Rouvrez <code>ESSAI_LOT2.rvt</code>. Ne modifiez rien.</p><p class="see"><b>Vous devez voir :</b> Le projet est ouvert.</p></div></section>
+<section class="step"><div class="id">D2</div><div class="b"><p>Collez cette commande. <b>N'appuyez sur Entrée que si elle ne s'est pas lancée toute seule</b> : un Entrée de trop fausserait ce contrôle.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Occupe</div><p class="see"><b>Vous devez voir :</b> En bleu clair : <i>Dans Revit, ouvrez une boîte de dialogue…</i>, et le script attend.</p></div></section>
+<section class="step"><div class="id">D3</div><div class="b"><p>Dans Revit, ouvrez <i>Gérer › Unités du projet</i> (ou tapez <code>UN</code>) et <b>laissez cette boîte ouverte</b>. Revenez dans PowerShell, appuyez sur Entrée, puis attendez environ 30 secondes.</p><p class="see"><b>Vous devez voir :</b> En vert : <i>Boîte ouverte : « Revit occupé » en … ms</i>, avec moins de 60 000 ms.</p><p class="ko"><b>Sinon :</b> En jaune, <i>lecture réussie</i> : la boîte n'a pas bloqué Revit, mettez <i>Écart</i>. Si Revit se fige plus de 2 minutes : notez-le et arrêtez l'essai.</p></div></section>
+<section class="step"><div class="id">D4</div><div class="b"><p>Fermez la boîte de Revit par <b>Annuler</b>. Revenez dans PowerShell et appuyez sur Entrée.</p><p class="see"><b>Vous devez voir :</b> En vert : <i>Après fermeture : lecture réussie en … ms</i>, puis <i>(0 échec(s))</i>. Revit répond normalement.</p></div></section>
+<h2>Phase E — Relevés dans Revit</h2>
+<p class="intro">Ces valeurs, lues par vous, serviront à contrôler ce que l'add-in a lu. Elles manquaient au lot 2.</p>
+<section class="step"><div class="id">E1</div><div class="b"><p>Le projet restant ouvert, remplissez l'onglet <b>Relevés Revit</b> du classeur. Pour chaque ligne, la colonne « Où le lire » donne le chemin. Dans toute boîte de Revit, sortez par <b>Annuler</b>.</p><p class="see"><b>Vous devez voir :</b> Chaque ligne a une valeur, une capture, ou « Je ne sais pas ».</p><p class="cap"><b>Capture à joindre :</b> <code>R5.png, R6.png, R7.png, R8.png</code></p></div></section>
+<h2>Phase F — Fermeture et retour</h2>
+<p class="intro">On vérifie que Revit libère la connexion en se fermant, puis on rassemble les résultats.</p>
+<section class="step"><div class="id">F1</div><div class="b"><p><i>Fichier › Fermer</i>. Si Revit demande d'enregistrer, répondez <b>Non</b> : les relevés peuvent avoir changé l'affichage. Puis quittez Revit par la croix et attendez 30 secondes.</p><p class="see"><b>Vous devez voir :</b> Revit a disparu de l'écran, sans message d'erreur ni blocage.</p></div></section>
+<section class="step"><div class="id">F2</div><div class="b"><p>Collez cette commande.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Port</div><p class="see"><b>Vous devez voir :</b> En vert : <i>Port 47821 libéré</i> et <i>Aucun processus Revit restant</i>.</p><p class="ko"><b>Sinon :</b> En jaune, <i>Revit encore ouvert</i> : attendez 30 secondes et recommencez une seule fois.</p></div></section>
+<section class="step"><div class="id">F3</div><div class="b"><p>Collez cette commande : elle ajoute aux résultats le journal complet de l'add-in. Il ne contient jamais le jeton.</p><div class="cmd">copy &quot;$env:LOCALAPPDATA\ChatoufRevit\journal.log&quot; ..\Resultats_Lot3\journal-final.log</div><p class="see"><b>Vous devez voir :</b> Aucun message, PowerShell rend la main.</p><p class="ko"><b>Sinon :</b> Message rouge <i>Impossible de trouver</i> : aucun journal n'existe, mettez <i>Sans objet</i>.</p></div></section>
+<section class="step"><div class="id">F4</div><div class="b"><p>Enregistrez et fermez Excel. Copiez dans <code>Bureau\Resultats_Lot3</code> le classeur rempli et toutes vos captures. <b>N'y mettez ni <code>jeton.txt</code> ni <code>.env</code>.</b> Rapportez ce dossier sur votre PC et donnez-le-moi.</p><p class="see"><b>Vous devez voir :</b> Le dossier contient <code>rapport.txt</code>, <code>lire_contexte.json</code>, les journaux, le classeur et les captures.</p></div></section>
+<h2>Phase S — Seulement si l'add-in ne démarre pas</h2>
+<p class="intro">À faire uniquement si l'une des étapes vous y envoie. Sinon, mettez « Sans objet » dans Excel.</p>
+<section class="step"><div class="id">S1</div><div class="b"><p>Revit fermé, collez cette commande.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Desinstaller</div><p class="see"><b>Vous devez voir :</b> En vert : <i>Add-in retiré.</i></p></div></section>
+<section class="step"><div class="id">S2</div><div class="b"><p>Collez cette commande.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot3.ps1 -Action Installer -Variante net10</div><p class="see"><b>Vous devez voir :</b> En vert : <i>Add-in net10 installé dans …</i></p></div></section>
+<section class="step"><div class="id">S3</div><div class="b"><p>Reprenez à l'étape A2. Écrivez « net10 » au début de vos notes pour A2 et les étapes suivantes, sans effacer ce que vous aviez noté pour net8.</p><p class="see"><b>Vous devez voir :</b> Revit démarre et B1 réussit.</p><p class="ko"><b>Sinon :</b> Si l'add-in ne démarre avec aucune des deux variantes, arrêtez l'essai : c'est un point de retour vers moi.</p></div></section>
+
+
+<h2>Si quelque chose ne va pas</h2>
+<table><tr><th style="width:42%">Ce que vous voyez</th><th>Ce qu'il faut faire</th></tr>
+<tr><td><i>L'exécution de scripts est désactivée</i>, ou <i>accès refusé</i></td><td>Le poste bloque le script. Copiez le message exact, puis annexe.</td></tr><tr><td><i>Fermez Revit avant l'installation</i></td><td>Revit tourne encore : fermez-le, attendez 30 secondes, recommencez.</td></tr><tr><td><i>Variante introuvable</i></td><td>Le zip n'a pas été extrait, ou PowerShell n'est pas dans le bon dossier : reprenez P1 et P5.</td></tr><tr><td><i>Jeton absent</i>, ou <i>Aucune écoute sur le port</i></td><td>L'add-in n'a pas démarré : phase S.</td></tr><tr><td>Chatouf : <i>le serveur refuse l'accès (401)</i></td><td>Jeton non chargé : fermez Chatouf, relancez-le, puis <i>Relancer</i>. Si cela persiste, copiez le texte.</td></tr><tr><td>Chatouf : badge <i>Erreur</i>, serveur injoignable</td><td>Revit doit être ouvert. Vérifiez-le, puis <i>Relancer</i> une fois.</td></tr><tr><td>Add-in bloqué par l'antivirus ou une règle du poste</td><td>Capture, puis arrêt de l'essai : ne cherchez pas à contourner la règle.</td></tr><tr><td>Revit plante, ou reste figé plus de 2 minutes</td><td><b>Arrêt de l'essai.</b> Notez l'étape en cours. Après un plantage, n'allez pas plus loin avant de m'avoir donné le dossier.</td></tr>
+</table>
+
+<h2>Ce que le script modifie sur le poste</h2>
+<table><tr><th style="width:42%">Emplacement</th><th>Modification</th></tr>
+<tr><td><code>%APPDATA%\Autodesk\Revit\Addins\2026\</code></td><td>Ajout de <code>ChatoufRevit.addin</code> et du dossier <code>ChatoufRevit</code>.</td></tr>
+<tr><td><code>%LOCALAPPDATA%\ChatoufRevit\</code></td><td>Créé par l'add-in : jeton et journal, réservés à votre compte.</td></tr>
+<tr><td><code>%APPDATA%\Chatouf\.env</code></td><td>Une seule ligne ajoutée, <code>CHATOUF_REVIT_JETON=…</code>. Les autres ne bougent pas.</td></tr>
+<tr><td><code>%USERPROFILE%\.forge\mcp.json</code></td><td>Ajout du serveur <code>revit</code>, avec une copie de l'ancien fichier à côté.</td></tr>
+</table>
+<p>L'add-in peut rester installé après l'essai. Pour le retirer, Revit fermé, utilisez la commande de l'étape S1.</p>
+
+<h2>Comment je jugerai le résultat</h2>
+<table><tr><th style="width:50%">On continue si</th><th>On s'arrête et on en reparle si</th></tr>
+<tr><td><ul><li>Chatouf affiche l'outil, et <code>lire_contexte</code> renvoie les mêmes noms et altitudes que vos relevés.</li><li>Refus sans jeton ou avec un mauvais jeton ; écoute sur <code>127.0.0.1</code> seulement.</li><li>Maquette inchangée, 20 lectures sans blocage, « Revit occupé » sans blocage.</li></ul></td>
+<td><ul><li>Refus de la DSI ou d'Eiffage, ou add-in bloqué par une règle du poste.</li><li>Un seul plantage de Revit.</li><li>Add-in non chargé avec les deux variantes .NET.</li><li>Écart inexpliqué avec vos relevés.</li></ul></td></tr></table>
+
+<h2>Ce qui n'est pas prouvé d'avance</h2>
+<ul>
+<li>Le script a tourné sur mon PC avec un faux Revit et un Chatouf simulé, jamais sur ce poste ni dans le vrai Revit. La lecture réelle de la maquette n'a jamais été exécutée : c'est l'objet de l'essai.</li>
+<li>Les libellés de Chatouf viennent de son code. Ceux de Revit (alerte, menus, points de base) viennent de connaissances générales : si un libellé diffère, prenez le plus proche et notez-le.</li>
+<li>L'essai avec un modèle dans Chatouf vient après. Je vous en annoncerai le coût à partir de vos chiffres de B4 et C3, avant tout lancement.</li>
+</ul>
+
+<h2>Annexe — Si le script est interdit</h2>
+<p>Pour ouvrir un emplacement commençant par <code>%</code>, collez-le dans la barre d'adresse de l'Explorateur.</p>
+<ol>
+<li>Revit fermé : copiez le contenu de <code>addin\net8\</code> (le fichier <code>ChatoufRevit.addin</code> et le dossier <code>ChatoufRevit</code>) dans <code>%APPDATA%\Autodesk\Revit\Addins\2026\</code>. Si ce dossier n'existe pas, créez-le. Faites A2 et A3.</li>
+<li>Ouvrez <code>%LOCALAPPDATA%\ChatoufRevit\jeton.txt</code> dans le Bloc-notes et copiez sa valeur, sans la montrer ni la capturer. Dans <code>%APPDATA%\Chatouf\.env</code>, ajoutez une ligne <code>CHATOUF_REVIT_JETON=</code> suivie de cette valeur. Enregistrez en UTF-8.</li>
+<li>Faites une copie de <code>%USERPROFILE%\.forge\mcp.json</code>, puis ajoutez le serveur sous <code>mcpServers</code>. Si le fichier n'existe pas, créez-le avec ce contenu :
+<div class="cmd cmdw">{"mcpServers":{"revit":{"url":"http://127.0.0.1:47821/mcp","bearer_token_env_var":"CHATOUF_REVIT_JETON"}}}</div></li>
+<li>Faites B2 à B5, C1, C4, E1 et F1. Mettez <i>Non fait</i> aux autres étapes. Joignez <code>%LOCALAPPDATA%\ChatoufRevit\journal.log</code>, sans <code>jeton.txt</code>.</li>
+</ol>
+
+<div class="val"><b>À valider :</b> ce guide et son classeur. S'ils vous conviennent, le zip contient tout ce qu'il faut pour le poste d'essai.</div>
+</body></html>

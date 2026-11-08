@@ -228,3 +228,9 @@
 - **Décision :** autoriser une troisième correction du lot 3, au-delà de la limite de deux du workflow, limitée aux deux constats de la revue finale (`docs/runs/2026-11-05-lot3-connexion/revue.md`) : file traitée sans borne sur le fil de Revit, surveillance de déconnexion arrêtée après une seule lecture.
 - **Raison :** choisi par l'utilisateur, sur recommandation de Claude. Les deux constats sont confirmés par lecture du code ; le premier peut figer Revit ; les deux changements sont petits et testables sans Revit.
 - **Conséquence :** exception limitée au lot 3, comme D-021 au lot 1 ; la limite de deux corrections reste la règle. La revue suivante porte sur ces seuls changements. Trace : `correction-3.md`.
+
+## D-031 — Diagnostic temporaire de la lecture des sols (2026-11-08)
+
+- **Décision :** l'utilisateur autorise un diagnostic en lecture seule dans l'add-in, pour expliquer deux écarts relevés sur le poste : `EC_DALLE_BA_23` absent de la lecture, `EC_DALLE_DAP_16+5+2` lu à 2 couches au lieu de 3.
+- **Raison :** recommandation de Claude. La connexion est démontrée, mais les lots suivants choisiront les types à partir de cette lecture. La cause n'a pas pu être établie à partir des résultats de l'essai.
+- **Conséquence :** code actif seulement dans une compilation distincte (`-p:Diagnostic=true`), sans nouvel outil MCP ; la compilation normale reste sans diagnostic. Le lot 3 reste non conclu. Si un défaut est confirmé, sa correction fera l'objet d'une décision séparée. Trace : `essai-poste.md`, `brief-diagnostic.md`.
