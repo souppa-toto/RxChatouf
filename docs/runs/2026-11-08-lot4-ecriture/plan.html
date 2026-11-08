@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 4 — Plan</title>
+<style>
+@page{size:A4;margin:15mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.36;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:13px 0 5px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.val{background:#fff4e0;border-left:4px solid #e0a020;padding:7px 11px;margin:10px 0;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}
+tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ul,ol{margin:3px 0 5px;padding-left:19px}
+li{margin:2px 0}
+p{margin:4px 0}
+</style></head><body>
+<h1>Lot 4 — Plan</h1>
+<div class="sub">Première écriture dans Revit : un voile, un sol avec trémie, relecture et annulation · Plan et chiffrage à valider · 8 novembre 2026</div>
+
+<div class="brief"><b>En bref.</b> Ce lot vérifie le plus gros risque technique restant : créer des éléments par programme, les relire, puis les retirer sans résidu, sur une copie de la maquette. <b>Je propose de piloter l'essai par un script, sans Chatouf ni modèle d'IA,</b> et donc de reporter encore la copie de Chatouf. Chiffrage : 0 $ d'API, quota Codex non chiffrable, environ 2 à 3 h de votre temps (estimation sans mesure). <b>Rien n'est lancé ni installé par ce plan.</b></div>
+
+<h2>1. Ce que le lot livre, et ce qu'il exclut</h2>
+<table>
+<tr><th style="width:50%">Livré</th><th>Exclu</th></tr>
+<tr><td>
+<ul>
+<li>Quatre outils dans l'add-in : <code>creer_voiles</code>, <code>creer_sols</code>, <code>rapport_lot</code>, <code>annuler_lot</code>.</li>
+<li>Un seul élément par appel à ce stade, dans une transaction annulée entièrement en cas d'erreur.</li>
+<li>Refus si le type ou le niveau est introuvable, sans repli sur un autre (EF-7), et refus d'un type à plusieurs couches (EF-9, D-028).</li>
+<li>Chaque appel porte un identifiant de lot : un second envoi du même identifiant ne crée rien de plus.</li>
+<li>Trace de chaque lot sur le poste, hors de la maquette, préparée avant la validation de la transaction.</li>
+<li>Tests sans Revit sur ce PC, script et liste de vérification pour le poste.</li>
+</ul>
+</td><td>
+<ul>
+<li>Lien avec la fiche du lot 1 : les coordonnées d'essai sont fictives.</li>
+<li>Préfixe <code>AI_</code>, <code>ajuster_niveaux</code>, <code>promouvoir_types</code>, contrôles par calcul, joints de dilatation (lots 5 et 7).</li>
+<li>Le vrai RDC : le sol reste bloqué tant que l'architecte n'a pas confirmé son épaisseur (EF-6).</li>
+<li>Copie et modification de Chatouf, conversation avec un modèle.</li>
+<li>Exécution de code libre, chargement d'extensions (D-016).</li>
+</ul>
+</td></tr>
+</table>
+
+<h2>2. Changement proposé : pas de Chatouf dans cet essai</h2>
+<p>D-029 reportait la copie de Chatouf au lot 4, à cause d'ES-3 : ne pas proposer « Toujours autoriser » sur un outil d'écriture. Le code lu confirme le besoin : la carte d'approbation propose ce bouton pour les outils MCP (<code>ApprovalCard.tsx:217</code>), et une règle ainsi créée supprime ensuite la demande (<code>runner.ts:565-567</code>). Ce réglage ne s'obtient donc pas sans modifier Chatouf.</p>
+<table>
+<tr><th style="width:18%"></th><th style="width:41%">A. Essai par script <b>(recommandé)</b></th><th>B. Essai depuis une copie de Chatouf</th></tr>
+<tr><td>Ce qui est prouvé</td><td>Création, contraintes, trémie, relecture, annulation : l'objet exact du lot</td><td>La même chose, plus l'approbation et l'appel par un modèle</td></tr>
+<tr><td>Coût</td><td>0 $ de modèle</td><td>Appels payants, modèle à préciser avec la DSI</td></tr>
+<tr><td>Travail</td><td>Add-in et script</td><td>En plus : copie de Chatouf, modification, reconstruction, installation</td></tr>
+<tr><td>Limite</td><td>La réserve 1 du lot 3 (conversation réelle) reste ouverte</td><td>Mêle deux risques : un échec serait plus difficile à attribuer</td></tr>
+</table>
+<p>Avec A, les outils d'écriture ne sont fournis que par une <b>compilation distincte</b> de l'add-in ; l'add-in normal reste en lecture seule. Contrairement au diagnostic D-031, le cœur (<code>ProtocoleMcp</code>, <code>FileRevit</code>) doit évoluer : il n'accepte aujourd'hui ni argument ni autre outil que <code>lire_contexte</code>. Il recevra la liste des outils depuis l'add-in, vide par défaut, et reste testable sans Revit. Chatouf reste fermé pendant l'essai. La copie de Chatouf serait reportée au premier lot qui lui expose ces outils (lot 5 ou 7), avec sa propre autorisation.</p>
+
+<h2>3. Sécurité</h2>
+<ul>
+<li><b>Garde sur le fichier :</b> la compilation d'essai refuse d'écrire si le document actif n'est pas <code>ESSAI_LOT4</code>. Un vrai projet ouvert par erreur ne peut donc pas être modifié (ES-4).</li>
+<li>Toute écriture passe par une transaction nommée : une erreur annule tout, rien n'est créé à moitié.</li>
+<li><b>Réponse perdue :</b> une écriture déjà commencée ne s'interrompt pas, même si la réponse n'arrive pas dans les 30 s. L'identifiant de lot et <code>rapport_lot</code> permettent de connaître l'état réel, sans recréer.</li>
+<li>Les avertissements de Revit sont captés et rapportés, sans boîte qui bloquerait l'essai (<code>IFailuresPreprocessor</code>, à essayer).</li>
+<li><code>annuler_lot</code> ne supprime que les identifiants créés par ce lot, et <b>refuse si l'un d'eux a changé</b> (EF-14).</li>
+<li>Aucun enregistrement du fichier par l'add-in. Le fichier d'essai, <code>ESSAI_LOT4.rvt</code>, est une copie de <code>ESSAI_LOT2.rvt</code> que vous créez avant l'essai.</li>
+<li><b>Limite connue :</b> un programme qui lirait le jeton sur le poste pourrait écrire dans la maquette ouverte de la compilation d'essai. D'où la compilation distincte, retirée à la fin de l'essai. ES-2 (gardes liées à la fiche validée) n'est pas traitée dans ce lot.</li>
+</ul>
+
+<h2>4. Déroulé</h2>
+<table>
+<tr><th style="width:4%">N°</th><th style="width:12%">Qui</th><th>Étape</th></tr>
+<tr><td>1</td><td>Claude</td><td>Commit du suivi, brief à Codex, avec les noms d'API à vérifier dans les références du paquet NuGet.</td></tr>
+<tr><td>2</td><td>Codex</td><td>Écrit les quatre outils et leurs tests sans Revit, via <code>/codex-workflow</code>.</td></tr>
+<tr><td>3</td><td>Claude</td><td>Compile et lance les tests lui-même, puis revue Codex en lecture seule. Deux corrections au plus.</td></tr>
+<tr><td>4</td><td>Claude</td><td>Paquet pour le poste, guide en PDF et classeur de retour.</td></tr>
+<tr><td>5</td><td>Vous</td><td>Sur le poste, sur <code>ESSAI_LOT4.rvt</code> : installation, scénarios de la section 5, remise de l'add-in normal.</td></tr>
+<tr><td>6</td><td>Claude</td><td>Dépouille les résultats et vous remet un rapport PDF. Le lot 5 demandera sa propre autorisation.</td></tr>
+</table>
+
+<h2>5. Scénarios sur le poste, et seuils</h2>
+<table>
+<tr><th style="width:4%">N°</th><th>Scénario, en zone vide de la copie</th><th style="width:40%">Attendu</th></tr>
+<tr><td>1</td><td>Lecture de départ par <code>lire_contexte</code></td><td>Noms et niveaux habituels ; indique si <code>EC_DALLE_BA_23</code> est enregistré (réserve 3 du lot 3)</td></tr>
+<tr><td>2</td><td>Voile extérieur <code>EC_VOILE_BA_20</code>, 5 m, RDC vers R+1, structurel</td><td>Haut sur le niveau supérieur, sans décalage</td></tr>
+<tr><td>3</td><td>Voile intérieur, même type, décalage supérieur fictif de −0,20 m</td><td>Haut sur R+1 moins 0,20 m, sans attache</td></tr>
+<tr><td>4</td><td>Sol <code>EC_DALLE_BA_20</code> sur RDC, 6 × 4 m avec trémie de 1 × 1 m, structurel</td><td>Trémie réelle, surface de 23 m², sol structurel</td></tr>
+<tr><td>5</td><td>Vérification dans Revit, à la main, des scénarios 2 à 4 (propriétés, vue 3D, trémie)</td><td>Mêmes valeurs que <code>rapport_lot</code>, relevées dans le classeur</td></tr>
+<tr><td>6</td><td>Refus : type absent, niveau absent, contour ouvert, type multicouche <code>EC_DALLE_DAP_16+5+2</code>, boucle intérieure hors du contour</td><td>Refus clair, aucun élément créé</td></tr>
+<tr><td>7</td><td>Second envoi d'un lot déjà créé</td><td>Rien de plus, identifiants du premier envoi renvoyés</td></tr>
+<tr><td>8</td><td>Écriture sur un autre fichier ouvert (<code>ESSAI_LOT2.rvt</code>)</td><td>Refus, fichier inchangé</td></tr>
+<tr><td>9</td><td>Écriture avec une boîte de dialogue ouverte, puis en mode d'édition</td><td>« Revit occupé », aucun élément créé</td></tr>
+<tr><td>10</td><td>Annulation après modification manuelle d'un élément, puis après suppression manuelle</td><td>Refus et signalement, rien de supprimé</td></tr>
+<tr><td>11</td><td>Annulation normale des lots, puis Revit fermé sans enregistrer</td><td>Plus aucun élément du lot, types et niveaux inchangés</td></tr>
+</table>
+<p>Le script refuse de démarrer si plus d'un Revit est ouvert, et écrit son résultat <b>après chaque scénario</b> : au lot 3, les parties écrites en fin d'action manquaient au rapport.</p>
+<p><b>On continue si</b> les contraintes sont correctes, la boucle intérieure est bien une trémie et l'annulation ne laisse aucun résidu. <b>On revient vers vous si</b> une limite d'API n'a pas de contournement simple, ou au premier plantage de Revit. Seuils du cahier des charges, complétés par mes propositions, sans mesure à l'appui.</p>
+
+<h2>6. Chiffrage et risques</h2>
+<table>
+<tr><th style="width:26%">Poste</th><th>Estimation</th><th style="width:30%">Fiabilité</th></tr>
+<tr><td>Appels API</td><td>0 $ : aucun modèle appelé pendant l'essai</td><td>Certain avec l'option A</td></tr>
+<tr><td>Quota Codex</td><td>1 tâche, 2 corrections au plus, 1 revue</td><td>Montant inconnu d'avance</td></tr>
+<tr><td>Votre temps</td><td>Environ 2 à 3 h, retours compris</td><td>Estimation sans mesure</td></tr>
+</table>
+<table>
+<tr><th style="width:27%">Risque</th><th>Constat</th><th style="width:32%">Parade</th></tr>
+<tr><td>Aucun Revit sur ce PC</td><td>Les appels d'écriture ne peuvent être essayés que sur le poste : chaque correction demande un aller-retour</td><td>Faux Revit pour le protocole, journal détaillé, limite de deux retours</td></tr>
+<tr><td>Trémie</td><td><code>Floor.Create</code> accepte plusieurs boucles, sans dire comment elles sont interprétées (brique 5)</td><td>Scénario 4, seuil d'arrêt du lot</td></tr>
+<tr><td>Marquage structurel du sol</td><td>Une variante de <code>Floor.Create</code> a un argument <code>isStructural</code> (référence du paquet, lue ; corrige la brique 5). Jamais essayée</td><td>Relecture du paramètre après création</td></tr>
+<tr><td>Détection des modifications</td><td><code>VersionGuid</code> ne convient pas : selon la référence de l'API, il ne détecte pas les changements entre deux enregistrements</td><td>Comparaison aux valeurs relevées à la création (type, niveaux, géométrie, contraintes) ; scénario 10</td></tr>
+</table>
+
+<div class="val"><b>À valider :</b> ce plan, son chiffrage et l'option A. Votre accord porte sur le lot 4 et sur l'installation sur le poste d'essai d'une compilation d'essai de l'add-in, capable d'écrire, utilisée uniquement sur une copie. La copie de Chatouf reste à autoriser plus tard.</div>
+</body></html>

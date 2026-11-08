@@ -245,3 +245,9 @@
   - Réserve 5 : `famille_pli` bruité, valeurs de `086EC_Clef ModeConstructif` non lues, variante .NET 10 non essayée.
 - **Raison :** connexion, sécurité et lecture démontrées sur Revit 2026.5 ; le diagnostic D-031 n'a montré aucun défaut de lecture.
 - **Conséquence :** D-028 est corrigée sur un point : `EC_DALLE_BA_23` n'était pas dans le gabarit, comme l'indiquaient les notes de la brique 5. Le lot 4 demande sa propre autorisation, ainsi qu'un accord pour la copie de Chatouf.
+
+## D-033 — Autorisation du lot 4, essai par script (2026-11-08)
+
+- **Décision :** l'utilisateur autorise le lot 4 et valide `docs/runs/2026-11-08-lot4-ecriture/plan-v2.pdf` : outils `creer_voiles`, `creer_sols`, `rapport_lot` et `annuler_lot`, dans une compilation d'essai distincte de l'add-in, limitée au fichier `ESSAI_LOT4`. Essai par script sur le poste, sans Chatouf ni modèle. Installation autorisée : cette compilation d'essai sur le poste, le temps de l'essai.
+- **Raison :** recommandation de Claude. L'objet du lot est la création, la relecture et l'annulation ; le script évite tout appel payant et ne mêle pas ce risque à celui d'une modification de Chatouf.
+- **Conséquence :** la copie de Chatouf, reportée au lot 4 par D-029, est de nouveau reportée au premier lot qui lui expose ces outils (lot 5 ou 7), avec sa propre autorisation. La conversation réelle avec un modèle reste ouverte (D-032, réserve 1). Coût : 0 $ d'API, quota Codex inconnu, environ 2 à 3 h pour l'utilisateur, sans mesure. La brique 5 est corrigée : `Floor.Create` a une variante avec `isStructural`.
