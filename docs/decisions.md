@@ -234,3 +234,14 @@
 - **Décision :** l'utilisateur autorise un diagnostic en lecture seule dans l'add-in, pour expliquer deux écarts relevés sur le poste : `EC_DALLE_BA_23` absent de la lecture, `EC_DALLE_DAP_16+5+2` lu à 2 couches au lieu de 3.
 - **Raison :** recommandation de Claude. La connexion est démontrée, mais les lots suivants choisiront les types à partir de cette lecture. La cause n'a pas pu être établie à partir des résultats de l'essai.
 - **Conséquence :** code actif seulement dans une compilation distincte (`-p:Diagnostic=true`), sans nouvel outil MCP ; la compilation normale reste sans diagnostic. Le lot 3 reste non conclu. Si un défaut est confirmé, sa correction fera l'objet d'une décision séparée. Trace : `essai-poste.md`, `brief-diagnostic.md`.
+
+## D-032 — Clôture du lot 3 avec cinq réserves (2026-11-08)
+
+- **Décision :** l'utilisateur valide la clôture du lot 3 et le rapport `docs/runs/2026-11-05-lot3-connexion/rapport-lot3.pdf`, avec ces réserves :
+  - Réserve 1 : aucun modèle n'a encore appelé `lire_contexte` dans une vraie conversation Chatouf.
+  - Réserve 2 : `EC_DALLE_DAP_16+5+2` lu à 2 couches contre 3 sur la capture, cause non établie. Refus par défaut maintenu (D-028, réserve 2).
+  - Réserve 3 : `EC_DALLE_BA_23` absent du fichier d'essai et ajouté à la main par l'utilisateur ; aucune lecture après cet ajout, présence à revérifier au lot suivant. L'architecte doit toujours confirmer le sol du RDC (D-028, réserve 1).
+  - Réserve 4 : sections `Occupe` et `Port` absentes de `rapport.txt` ; libération du port non prouvée directement.
+  - Réserve 5 : `famille_pli` bruité, valeurs de `086EC_Clef ModeConstructif` non lues, variante .NET 10 non essayée.
+- **Raison :** connexion, sécurité et lecture démontrées sur Revit 2026.5 ; le diagnostic D-031 n'a montré aucun défaut de lecture.
+- **Conséquence :** D-028 est corrigée sur un point : `EC_DALLE_BA_23` n'était pas dans le gabarit, comme l'indiquaient les notes de la brique 5. Le lot 4 demande sa propre autorisation, ainsi qu'un accord pour la copie de Chatouf.

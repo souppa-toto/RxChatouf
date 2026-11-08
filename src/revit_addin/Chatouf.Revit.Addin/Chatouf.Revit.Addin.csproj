@@ -7,6 +7,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Diagnostic)' == 'true'">
+    <DefineConstants>$(DefineConstants);DIAGNOSTIC</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Chatouf.Revit.Core/Chatouf.Revit.Core.csproj" />
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />

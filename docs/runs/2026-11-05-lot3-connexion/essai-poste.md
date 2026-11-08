@@ -87,3 +87,11 @@ Une nouvelle lecture avec Revit ouvert sur le fichier où `EC_DALLE_BA_23` est v
 - **Cause inconnue.** Conséquence : la liste des types de sols de `lire_contexte` n'est pas fiable sur ce fichier tant que ce point n'est pas résolu.
 - **Section `Controler` de 18:34:32 :** `ATTENTION` et `ÉCHEC` attendus. La première lecture a reçu « Revit occupé », donc les 6 lectures réussies après la sortie de l'esquisse diffèrent de cette référence. 14 lectures à environ 30 s, puis 6 lectures rapides : la lecture repart seule à la fin du mode d'édition, sans redémarrage.
 - **`rapport.txt` du poste :** trois sections `Controler`, aucune `Occupe` ni `Port`. Ces deux actions n'ont donc pas écrit leur rapport : D4 et F2 restent sans preuve écrite (D3 prouvée par capture).
+
+## Diagnostic du 2026-11-08 à 19:03 (dossier `Diagnostic`, D-031)
+
+- **Document lu :** un seul dans le Revit interrogé, `C:\Users\tmeniai\Desktop\Revit chatouf\ESSAI_LOT2.rvt`, actif, non lié, non modifié, sans partage de projet.
+- **`EC_DALLE_BA_23` :** absent des trois collectes et de la recherche sur tous les types du document (`recherche_noms` : seule la DAP). Le filtre de `types_sols` n'est donc pas en cause. `OfClass(FloorType)` donne 12 types, soit 11 en catégorie Sols et `Béton - 300 mm` (famille Radier, Fondations).
+- **DAP :** `GetLayers()` et les accesseurs par index concordent : 2 couches, B25 0,07 m et Béton Préfabriqué 0,16 m. `StructuralMaterialIndex` vaut 0 (B25), alors que la capture coche « Matériau structurel » sur Béton Préfab. Une simple fusion de couches n'expliquerait pas ce changement. L'add-in restitue ce que l'API donne : aucun indice de défaut de lecture.
+- **À noter :** `rapport.txt` indique 2 processus Revit à 19:03, on ne sait pas lequel a été interrogé, celui qui détient le port. Le passage du 18:27 à 18:35 reste à expliquer : 1 seul processus, et la capture de 18:31 montrait `EC_DALLE_BA_23`.
+- **Réponse de l'utilisateur :** `EC_DALLE_BA_23` n'était pas présent dans ce fichier, il l'a ajouté. La lecture était donc juste sur ce type. Moment de l'ajout et enregistrement non précisés ; pas de relecture après l'ajout. Les 3 couches de la DAP sur la capture restent non expliquées. Synthèse : `rapport-lot3.pdf`.

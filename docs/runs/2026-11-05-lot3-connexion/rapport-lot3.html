@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 3 — Rapport d'essai</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 3 — Rapport d'essai sur le poste</h1>
+<p class="sous">Connexion Chatouf ↔ Revit en lecture seule · Essai du 2026-11-08 · Revit 2026.5 (26.5.0.55), add-in .NET 8 · <code>ESSAI_LOT2.rvt</code></p>
+
+<div class="verdict">
+<strong>Proposition : clore le lot 3 avec cinq réserves.</strong> La connexion, sa sécurité et la lecture sont démontrées sur le poste. La principale limite : aucun modèle n'a encore appelé l'outil dans une vraie conversation Chatouf.
+</div>
+
+<h2>Ce qui est démontré</h2>
+<table>
+<tr><th>Point</th><th>Résultat</th><th>Preuve</th></tr>
+<tr><td>Chargement de l'add-in</td><td>.NET 8 fonctionne sur Revit 2026.5</td><td><code>rapport.txt</code>, A3</td></tr>
+<tr><td>Écoute réseau</td><td>127.0.0.1 seulement, processus Revit</td><td><code>rapport.txt</code></td></tr>
+<tr><td>Refus d'accès</td><td>Sans jeton 401, mauvais jeton 401, origine extérieure 403</td><td><code>rapport.txt</code></td></tr>
+<tr><td>Chatouf relié</td><td>Badge Prêt, seul outil <code>lire_contexte</code>, lecture seule, environ 61 jetons par requête</td><td>B3, B4</td></tr>
+<tr><td>Lecture</td><td>187 à 339 ms, 17 743 caractères, environ 5 000 à 7 000 jetons (estimation)</td><td><code>rapport.txt</code></td></tr>
+<tr><td>Stabilité</td><td>20 lectures identiques, trois passages, moyennes de 131 à 186 ms</td><td><code>rapport.txt</code></td></tr>
+<tr><td>Revit occupé</td><td>Réponse « Revit occupé » en 30 062 ms, avec une boîte ouverte</td><td>D3</td></tr>
+<tr><td>Reprise</td><td>En mode d'édition, 14 attentes d'environ 30 s, puis lectures normales à la sortie du mode, sans redémarrage</td><td><code>rapport.txt</code> 18:34</td></tr>
+<tr><td>Aucune erreur de l'add-in</td><td>Journal sans erreur ; arrêt propre du serveur à 17:36:37</td><td><code>journal-final.log</code></td></tr>
+</table>
+
+<h2>Comparaison avec Revit</h2>
+<table>
+<tr><th>Relevé</th><th>Revit</th><th>Lecture de l'add-in</th><th>Bilan</th></tr>
+<tr><td>Altitude du RDC</td><td>48,80 m</td><td>48,8</td><td class="ok">Identique</td></tr>
+<tr><td>Base du type Standard - NGF</td><td>Point de topographie</td><td><code>partage</code></td><td class="ok">Identique</td></tr>
+<tr><td>Points de base et de topographie</td><td>0 et 0</td><td>0 et 0</td><td class="ok">Identique</td></tr>
+<tr><td><code>EC_VOILE_BA_20</code></td><td>1 couche, 20 cm</td><td>1 couche, 0,20 m</td><td class="ok">Identique</td></tr>
+<tr><td><code>EC_DALLE_BA_23</code></td><td>Absent du fichier d'origine, ajouté à la main par l'utilisateur</td><td>Absent</td><td class="ok">Expliqué</td></tr>
+<tr><td><code>EC_DALLE_DAP_16+5+2</code></td><td>3 couches, 23 cm (capture)</td><td>2 couches, 23 cm</td><td class="res">Non expliqué</td></tr>
+<tr><td>Valeurs de <code>086EC_Clef ModeConstructif</code></td><td>Non relevables</td><td>Liste vide</td><td class="non">Non vérifié</td></tr>
+</table>
+<p>Le diagnostic temporaire (D-031) a écarté un défaut du filtre : le type absent ne figurait nulle part dans le document lu, et deux accès différents à Revit donnent les mêmes couches de DAP.</p>
+
+<h2>Réserves</h2>
+<ul>
+<li><strong>1. Conversation réelle non testée.</strong> Chatouf s'est connecté et a listé l'outil, mais aucun modèle ne l'a appelé.</li>
+<li><strong>2. DAP à 2 couches.</strong> La lecture diffère de la capture et la cause n'est pas établie. Ce type reste refusé par défaut (D-028, réserve 2). À regarder s'il devient utile pour le RDC.</li>
+<li><strong>3. <code>EC_DALLE_BA_23</code> à confirmer après ajout.</strong> Une lecture faite une fois le type ajouté et enregistré n'a pas été faite. Le fichier de travail devra le contenir, et cette présence reste à revérifier au lot suivant. L'architecte doit toujours confirmer le sol du RDC (D-028, réserve 1).</li>
+<li><strong>4. Preuves incomplètes.</strong> Les parties « Revit occupé » et « Port » manquent dans <code>rapport.txt</code>, malgré les statuts OK de D4 et F2. D3, la reprise et l'arrêt propre sont prouvés autrement ; la libération du port ne l'est pas directement.</li>
+<li><strong>5. Paramètre et bruit.</strong> <code>famille_pli</code> renvoie 17 résultats sans rapport (Rempli, APPLIQUE…), et les valeurs de <code>086EC_Clef ModeConstructif</code> ne sont pas lues. Sans effet immédiat, Chatouf ne remplit pas ce paramètre. La variante .NET 10 n'a pas été essayée.</li>
+</ul>
+
+<h2>Remarques pour la suite</h2>
+<ul>
+<li>Les notes de la brique 5 avaient raison : <code>EC_DALLE_BA_23</code> n'était pas dans le gabarit. La correction de D-028 sur ce point est à reprendre.</li>
+<li>Le guide d'essai a un défaut à l'étape F3 si le paquet n'est pas directement sur le Bureau.</li>
+<li>Le code du diagnostic n'est pas commité ; il reste inactif dans la compilation normale. L'add-in normal doit être en place sur le poste.</li>
+</ul>
+</body>
+</html>

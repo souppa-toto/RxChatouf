@@ -37,6 +37,9 @@ internal sealed class LecteurContexte(UIApplication application, Journal journal
             ["famille_pli"] = Section("famille_pli", () => LirePlis(document)),
             ["parametre_mode_constructif"] = Section("parametre_mode_constructif", () => LireMode(document))
         };
+#if DIAGNOSTIC
+        resultat["diagnostic_sols"] = Section("diagnostic_sols", () => DiagnosticSols.Lire(application, document));
+#endif
         return new ResultatLecture(JsonSerializer.Serialize(resultat, JsonContexte.Options), erreur);
     }
 
