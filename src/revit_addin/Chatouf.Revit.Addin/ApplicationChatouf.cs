@@ -26,7 +26,11 @@ public sealed class ApplicationChatouf : IExternalApplication
             evenement = ExternalEvent.Create(new Gestionnaire(file, journal));
             application.Idling += AuRepos;
             abonne = true;
-            serveur = new ServeurHttp(reglages.Port, jeton, file, journal);
+            serveur = new ServeurHttp(reglages.Port, jeton, file, journal
+#if ECRITURE
+                , CatalogueLot4.Outils
+#endif
+            );
             if (!serveur.Demarrer()) Nettoyer(application);
         }
         catch (Exception e)
@@ -78,7 +82,14 @@ public sealed class ApplicationChatouf : IExternalApplication
     {
         public void Execute(UIApplication application)
         {
-            try { file.ExecuterEnAttente(new LecteurContexte(application, journal)); }
+            try
+            {
+                file.ExecuterEnAttente(new LecteurContexte(application, journal)
+#if ECRITURE
+                    , new TraiteurLot4(application, journal)
+#endif
+                );
+            }
             catch (Exception e) { journal.Ecrire("Lecture Revit interrompue.", e); }
         }
         public string GetName() => "Chatouf — lecture du contexte";

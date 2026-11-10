@@ -1,0 +1,77 @@
+using System.Text.Json;
+
+namespace Chatouf.Revit.Core;
+
+public sealed record PointReleve(double X, double Y, double Z);
+public sealed record ReleveElement(long Id, string UniqueId, string Categorie, string Type,
+    Dictionary<string, string> Valeurs, Dictionary<string, double> Mesures, PointReleve[][] Boucles, string[] Avertissements);
+public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements);
+
+public sealed class DepotLots
+{
+    public static JsonSerializerOptions Options { get; } = new(JsonContexte.Options) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };
+    private readonly string dossier;
+    public DepotLots(string? dossier = null) => this.dossier = dossier ?? Path.Combine(Reglages.DossierParDefaut, "lots");
+    private string Chemin(string id) { ValidationLot.Identifiant(id); return Path.Combine(dossier, id + ".json"); }
+    public TraceLot? Lire(string id)
+    {
+        var chemin = Chemin(id);
+        // File.Exists masque certains refus d'accès : seule l'absence réelle permet une création.
+        try
+        {
+            var trace = JsonSerializer.Deserialize<TraceLot>(File.ReadAllText(chemin), Options) ?? throw new IOException("Trace vide.");
+            Verifier(trace);
+            if (trace.IdLot != id) throw new IOException("Identifiant incohérent dans la trace.");
+            return trace;
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+    public void Ecrire(TraceLot trace, bool nouveau = false)
+    {
+        Verifier(trace); var chemin = Chemin(trace.IdLot); Directory.CreateDirectory(dossier);
+        var temporaire = Path.Combine(dossier, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var flux = new FileStream(temporaire, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(flux, trace, Options); flux.Flush(flushToDisk: true);
+            }
+            if (nouveau) File.Move(temporaire, chemin); // Jamais d'écrasement d'un autre lot.
+            else File.Replace(temporaire, chemin, null); // Même volume : ancienne ou nouvelle version complète.
+        }
+        finally { if (File.Exists(temporaire)) File.Delete(temporaire); }
+    }
+    public void Supprimer(string id) => File.Delete(Chemin(id));
+    private static void Verifier(TraceLot trace)
+    {
+        ValidationLot.Identifiant(trace.IdLot);
+        if (trace.Etat is not ("en_attente" or "cree" or "annule")) throw new ArgumentException("État de trace inconnu.");
+        if (trace.Elements is null || trace.CheminDocument is null) throw new ArgumentException("Trace incomplète.");
+    }
+}
+
+public static class ComparaisonLot
+{
+    public static string[] Ecarts(ReleveElement origine, ReleveElement actuel)
+    {
+        var ecarts = new List<string>();
+        if (origine.Id != actuel.Id || origine.UniqueId != actuel.UniqueId) ecarts.Add("Identité de l'élément différente.");
+        if (origine.Categorie != actuel.Categorie) ecarts.Add("Catégorie différente.");
+        if (origine.Type != actuel.Type) ecarts.Add("Type différent.");
+        foreach (var cle in origine.Valeurs.Keys.Union(actuel.Valeurs.Keys))
+            if (!origine.Valeurs.TryGetValue(cle, out var a) || !actuel.Valeurs.TryGetValue(cle, out var b) || a != b) ecarts.Add(cle + " différent.");
+        foreach (var cle in origine.Mesures.Keys.Union(actuel.Mesures.Keys))
+            if (!origine.Mesures.TryGetValue(cle, out var a) || !actuel.Mesures.TryGetValue(cle, out var b) ||
+                !double.IsFinite(a) || !double.IsFinite(b) || Math.Abs(a - b) > 0.001 + 1e-12) ecarts.Add(cle + " différent (tolérance 0,001 en m ou m²).");
+        if (origine.Boucles.Length != actuel.Boucles.Length) ecarts.Add("Nombre de boucles différent.");
+        else for (var i = 0; i < origine.Boucles.Length; i++)
+        {
+            var a = origine.Boucles[i]; var b = actuel.Boucles[i];
+            if (a.Length != b.Length || a.Where((p, j) => !double.IsFinite(Distance(p, b[j])) || Distance(p, b[j]) > 0.001 + 1e-12).Any())
+                ecarts.Add($"Géométrie de la boucle {i + 1} différente (tolérance 1 mm).");
+        }
+        return ecarts.ToArray();
+    }
+    private static double Distance(PointReleve a, PointReleve b) => Math.Sqrt(Math.Pow(a.X-b.X, 2) + Math.Pow(a.Y-b.Y, 2) + Math.Pow(a.Z-b.Z, 2));
+}

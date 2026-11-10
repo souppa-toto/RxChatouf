@@ -251,3 +251,35 @@
 - **Décision :** l'utilisateur autorise le lot 4 et valide `docs/runs/2026-11-08-lot4-ecriture/plan-v2.pdf` : outils `creer_voiles`, `creer_sols`, `rapport_lot` et `annuler_lot`, dans une compilation d'essai distincte de l'add-in, limitée au fichier `ESSAI_LOT4`. Essai par script sur le poste, sans Chatouf ni modèle. Installation autorisée : cette compilation d'essai sur le poste, le temps de l'essai.
 - **Raison :** recommandation de Claude. L'objet du lot est la création, la relecture et l'annulation ; le script évite tout appel payant et ne mêle pas ce risque à celui d'une modification de Chatouf.
 - **Conséquence :** la copie de Chatouf, reportée au lot 4 par D-029, est de nouveau reportée au premier lot qui lui expose ces outils (lot 5 ou 7), avec sa propre autorisation. La conversation réelle avec un modèle reste ouverte (D-032, réserve 1). Coût : 0 $ d'API, quota Codex inconnu, environ 2 à 3 h pour l'utilisateur, sans mesure. La brique 5 est corrigée : `Floor.Create` a une variante avec `isStructural`.
+
+## D-034 — Essai du lot 4 avec une réserve sur l'annulation (2026-11-09)
+
+- **Décision :** après la correction 2, la revue finale reste `needs-attention` sur un point : `annuler_lot` ne détecte pas une face peinte à la main. La limite de deux corrections étant atteinte, l'utilisateur choisit de lancer l'essai avec cette réserve, sans troisième correction.
+- **Raison :** recommandation de Claude. Essai sur une copie, avec trois éléments récents ; la peinture y est improbable et `Ctrl+Z` reste possible. L'essai dans Revit est le vrai risque du lot.
+- **Conséquence :** à traiter avant que `annuler_lot` serve sur du vrai travail (lot 7). Le guide demande de ne rien peindre pendant l'essai. Trace : `revue.md`.
+
+## D-035 — Troisième correction du lot 4 (2026-11-09)
+
+- **Décision :** autoriser une troisième correction du lot 4, au-delà de la limite de deux du workflow, limitée à l'annulation d'un sol : `annuler_lot` admet en plus les dépendants internes observés sur le poste (classe exacte `Element`, sans catégorie, hors types), pour un sol seulement.
+- **Raison :** choisi par l'utilisateur, sur recommandation de Claude. L'essai du 2026-11-09 montre que la garde refuse l'annulation du sol à cause de l'élément interne 4102168 ; le critère « annulation sans résidu » n'est donc pas atteint.
+- **Conséquence :** exception limitée au lot 4, comme D-021 et D-030 ; la limite de deux corrections reste la règle. La nature exacte de cet élément reste inconnue : la réponse d'annulation la documente désormais. Nouvel essai partiel sur le poste : scénarios 1 à 4, 9 (deux modes) et 11. Le texte du scénario 9 est précisé pour éviter un Entrée trop tôt. La réserve D-034 reste ouverte. Trace : `correction-3.md`, `essai-poste.md`.
+
+## D-036 — Essais sur ce PC avec Revit 2027 (2026-11-10)
+
+- **Décision :** à partir du 2026-11-10, les essais dans Revit se font sur le PC de développement, où l'utilisateur a installé Revit 2027. Le projet est mis au point sur 2027, puis réadapté à Revit 2026 une fois qu'il fonctionne.
+- **Raison :** choix de l'utilisateur. Les allers-retours avec le poste d'essai (paquet, guide, classeur, renvoi des résultats) ralentissent chaque passe ; ici, Claude peut lancer les scripts et lire les résultats directement.
+- **Conséquence :** la cible de mise au point devient Revit 2027 (version 27.3 relevée, .NET 10) ; le poste Revit 2026.5 devient la cible de réadaptation. Les résultats obtenus sur 2027 ne valent pas pour 2026 : un essai de contrôle sur 2026 reste dû avant de clore un lot pour le poste Eiffage. À adapter, sous autorisation : références de l'API Revit (2026.4.10 aujourd'hui), dossier `Addins\2026` des scripts, fichier d'essai à recréer sur ce PC depuis `Exemple plans\Gabarit.rte`. L'installation de l'add-in sur ce PC demande son autorisation. La dernière passe du lot 4 (S2, S3, S4, S11) se fera ici.
+
+### D-036 — Correction 4 autorisée et exécutée (2026-11-10)
+
+Exception explicite à la limite de deux corrections : ajout de la cible de compilation Revit 2027, sans changer les sources C#, ni installer, ni lancer Revit, ni commiter. La cible 2026 reste par défaut, avec ses paquets et dossiers. Pour 2027, références locales marquées ExternallyResolved : Revit fournit ses dépendances internes ; leur exploration transitive produisait des conflits MSB3277. Aucun avertissement masqué. Restauration isolée dans obj/Revit2027 avant import SDK ; exclusion des anciens obj du glob de compilation.
+
+## D-037 — Clôture du lot 4 avec quatre réserves (2026-11-10)
+
+- **Décision :** l'utilisateur clôt le lot 4, après relecture des réserves :
+  - Réserve 1 : l'annulation d'un sol n'a abouti que sur Revit 2027. Essai de contrôle dû sur Revit 2026 avant la mise en service sur le poste Eiffage (D-036).
+  - Réserve 2 : `annuler_lot` ne détecte pas une face peinte à la main (D-034). À corriger avant le lot 7.
+  - Réserve 3 : après une fermeture de Revit sans enregistrement, `creer_*` répond `cree, rejeu: true` sans vérifier que les éléments existent ; le lot reste bloqué jusqu'à une réinitialisation manuelle. À corriger avant le lot 7.
+  - Réserve 4 : aucun modèle n'a piloté ces outils dans une vraie conversation Chatouf (D-032, réserve 1, toujours ouverte).
+- **Raison :** création, refus, second envoi et annulation démontrés par script ; l'annulation du sol, dernier point bloquant, a réussi le 2026-11-10 sur Revit 2027.3 après la correction 3 (D-035).
+- **Conséquence :** rapport `docs/runs/2026-11-08-lot4-ecriture/rapport-lot4.pdf`, validé par l'utilisateur le 2026-11-10. Les réserves 2 et 3 du lot 3 sont levées (D-032). Le lot 5 demande sa propre autorisation, ainsi qu'un accord pour la copie de Chatouf. Code du lot 4 non commité à cette date ; compilation d'essai encore installée dans `Addins\2027`.

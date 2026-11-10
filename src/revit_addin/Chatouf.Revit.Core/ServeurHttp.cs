@@ -27,14 +27,14 @@ public sealed class ServeurHttp : IDisposable, IAsyncDisposable
     private long prochainId;
 
     public int Port { get; }
-    public ServeurHttp(int port, string jeton, IExecuteurRevit executeur, IJournal journal)
+    public ServeurHttp(int port, string jeton, IExecuteurRevit executeur, IJournal journal, IReadOnlyList<DefinitionOutil>? outils = null)
     {
         if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         if (string.IsNullOrWhiteSpace(jeton)) throw new ArgumentException("Jeton absent.", nameof(jeton));
         Port = port;
         this.journal = journal;
         empreinte = SHA256.HashData(Encoding.UTF8.GetBytes(jeton));
-        protocole = new(executeur, journal);
+        protocole = new(executeur, journal, outils);
         ecoute = new TcpListener(IPAddress.Loopback, port);
         ecoute.Server.ExclusiveAddressUse = true;
     }

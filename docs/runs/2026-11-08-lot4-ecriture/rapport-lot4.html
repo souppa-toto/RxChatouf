@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 4 — Rapport de clôture</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 4 — Rapport de clôture</h1>
+<p class="sous">Écriture dans Revit : création, relecture et annulation de voiles et de sols · Essais du 2026-11-09 et du 2026-11-10 · Revit 2026.5 (poste d'essai) et Revit 2027.3 (PC de développement) · <code>ESSAI_LOT4.rvt</code></p>
+
+<div class="verdict">
+<strong>Lot clos par l'utilisateur le 2026-11-10, avec quatre réserves (D-037).</strong> La création, les refus, le second envoi et l'annulation fonctionnent par script. Principale limite : l'annulation d'un sol n'a abouti que sur Revit 2027, pas encore sur Revit 2026.
+</div>
+
+<h2>Ce qui est démontré</h2>
+<table>
+<tr><th>Point</th><th>Revit 2026.5</th><th>Revit 2027.3</th></tr>
+<tr><td>Chargement de la compilation d'essai</td><td class="ok">Réussi (.NET 8)</td><td class="ok">Réussi (.NET 10)</td></tr>
+<tr><td>Voile extérieur de 5 m, <code>EC_VOILE_BA_20</code></td><td class="ok">Réussi, relevé manuel conforme</td><td class="ok">Réussi, vu par l'utilisateur</td></tr>
+<tr><td>Voile intérieur, décalage haut de −0,20 m</td><td class="ok">Réussi, 2,50 m</td><td class="ok">Réussi</td></tr>
+<tr><td>Sol <code>EC_DALLE_BA_20</code> avec trémie</td><td class="ok">Réussi : 23 m², structurel, trémie traversante vue en 3D</td><td class="ok">Réussi : 23 m², structurel, 2 boucles</td></tr>
+<tr><td>Cinq demandes invalides refusées, sans trace</td><td class="ok">Réussi</td><td class="ok">Réussi, aucun élément parasite vu</td></tr>
+<tr><td>Second envoi du même lot : rien n'est recréé</td><td class="ok">Réussi</td><td class="ok">Réussi</td></tr>
+<tr><td>Écriture refusée dans un autre fichier</td><td class="ok">Réussi</td><td class="non">Non rejoué</td></tr>
+<tr><td>Revit occupé (boîte de dialogue, mode édition)</td><td class="ok">Réussi le 2026-11-10 (contrôles du script)</td><td class="non">Non rejoué</td></tr>
+<tr><td>Annulation refusée si l'élément a été déplacé, commenté ou supprimé</td><td class="ok">Réussi</td><td class="non">Non rejoué</td></tr>
+<tr><td>Annulation des deux voiles</td><td class="ok">Réussi</td><td class="ok">Réussi</td></tr>
+<tr><td>Annulation du sol</td><td class="res">Non aboutie</td><td class="ok">Réussi</td></tr>
+<tr><td>Types et niveaux identiques après annulation</td><td class="non">Non comparé</td><td class="ok">Réussi</td></tr>
+</table>
+<p>Hors Revit : six compilations sans avertissement (quatre pour 2026, deux pour 2027) et 87 tests sur 87, relancés par Claude.</p>
+
+<h2>L'annulation du sol</h2>
+<ul>
+<li><strong>2026-11-09, Revit 2026 :</strong> refusée. Revit supprimait avec le sol un élément interne sans catégorie, et la garde l'a pris pour un élément étranger au lot. Rien n'a été supprimé.</li>
+<li><strong>Correction 3 (D-035) :</strong> pour un sol seulement, cet élément interne est admis, et la réponse le signale.</li>
+<li><strong>2026-11-10, Revit 2026 :</strong> non tentée. Revit avait été relancé sans enregistrer ; l'essai s'est arrêté au premier voile, absent de la maquette.</li>
+<li><strong>2026-11-10, Revit 2027 :</strong> réussie. Élément interne admis : <code>4102062</code>, classe <code>Element</code>, sans catégorie. Sa nature exacte reste inconnue.</li>
+</ul>
+
+<h2>Réserves</h2>
+<ul>
+<li><strong>1. Contrôle sur Revit 2026.</strong> L'annulation du sol n'y a jamais abouti. Essai à refaire sur 2026 avant la mise en service sur le poste Eiffage (D-036).</li>
+<li><strong>2. Face peinte à la main non détectée (D-034).</strong> L'annulation supprime un élément dont une face a été peinte après sa création. À corriger avant le lot 7.</li>
+<li><strong>3. Rejeu sans vérification des éléments.</strong> Après une fermeture de Revit sans enregistrement, la trace survit aux éléments : un nouvel envoi répond « créé » sans rien recréer, et le lot reste bloqué jusqu'à une réinitialisation manuelle. Ni doublon ni suppression. À corriger avant le lot 7.</li>
+<li><strong>4. Conversation réelle non testée.</strong> Tous les essais ont été lancés par script. Aucun modèle n'a encore piloté ces outils à travers Chatouf (réserve 1 du lot 3, toujours ouverte).</li>
+</ul>
+
+<h2>Limites des preuves</h2>
+<ul>
+<li>Sur Revit 2027, le sol et sa trémie ont été créés puis annulés en moins d'une minute : ils n'ont pas été vus à l'écran. Seule observation visuelle sur 2027 : un seul voile de 5 m après les refus et le second envoi.</li>
+<li>La revue Codex de la correction 4 a trouvé un défaut de désinstallation entre années, corrigé (4b) et contrôlé par Claude ; la revue n'a pas été relancée ensuite.</li>
+<li>Le script <code>verifier_lot4.ps1</code> échoue à l'étape des tests à cause d'un dossier créé par le compte isolé de Codex ; les 87 tests passent avec une sortie hors dépôt.</li>
+<li>Journal et traces du poste 2026 non récupérés le 2026-11-10 (étape F3 du guide défectueuse).</li>
+</ul>
+
+<h2>Remarques pour la suite</h2>
+<ul>
+<li>Les réserves du lot 3 sur les sols sont levées : <code>EC_DALLE_DAP_16+5+2</code> est lu à 3 couches. <code>EC_DALLE_BA_23</code> est lu quand le fichier le contient ; il est absent du gabarit.</li>
+<li>Les essais se font désormais sur le PC de développement avec Revit 2027 (D-036). Un fichier enregistré par Revit 2027 ne se rouvre pas dans Revit 2026.</li>
+<li>La compilation d'essai reste installée dans <code>Addins\2027</code>. Le code du lot 4 n'est pas commité.</li>
+<li>Détail : <code>essai-poste.md</code>, <code>verdict.md</code>, <code>revue.md</code>.</li>
+</ul>
+</body>
+</html>

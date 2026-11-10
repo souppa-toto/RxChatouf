@@ -1,8 +1,91 @@
-# Chatouf Revit — lot 3
+# Chatouf Revit — lecture et essai du lot 4
 
-Add-in Revit 2026, destiné au poste 2026.5, avec un seul outil MCP : `lire_contexte`. Il lit le document actif sur le fil de l’API. Aucun document n’est ouvert par le serveur et aucune modification de maquette n’est effectuée.
+La compilation normale de cet add-in Revit 2026, destiné au poste 2026.5, conserve un seul outil MCP : `lire_contexte`. Elle lit le document actif sur le fil de l’API. Aucun document n’est ouvert par le serveur. La compilation distincte `Ecriture=true` ajoute l’essai du lot 4 décrit ci-dessous ; elle peut modifier uniquement la copie `ESSAI_LOT4.rvt`.
 
 État de vérification : voir le [verdict de Claude](../../docs/runs/2026-11-05-lot3-connexion/verdict.md).
+
+## Lot 4 — compilation d’essai (D-033)
+
+Correction 2 (9 novembre 2026) : les contours sont limités à **200 points au total**, fermetures comprises, et **20 trémies**, avant matérialisation et calcul géométrique. Les schémas MCP indiquent ces bornes ; le total cumulé est contrôlé dans le cœur.
+
+Le relevé inclut maintenant tous les paramètres d’occurrence modifiables sous `param_<Parameter.Id.Value>` : texte, entier, identifiant ou double interne arrondi à six décimales, en culture invariante. Une valeur absente donne une chaîne vide, une lecture impossible donne `illisible`. Le relevé avant Commit sert uniquement à préparer `en_attente` : après validation, une relecture fournit la référence `cree`. Si elle échoue, le relevé précédent est conservé et l’échec journalisé. Cette règle remplace les mentions historiques ci-dessous de conservation systématique du relevé avant Commit.
+
+Le scénario 10 contrôle aussi les Commentaires : après restauration du déplacement, saisir `essai lot 4` sur le voile intérieur (ID affiché), constater le refus, puis annuler uniquement cette saisie par Ctrl+Z et vérifier l’absence d’écart, avant de créer `lot4-supprime`. Ce comportement Revit reste à vérifier sur le poste.
+
+Les quatre outils `creer_voiles`, `creer_sols`, `rapport_lot`, `annuler_lot` sont définis dans `CatalogueLot4.cs`, `TraiteurLot4.cs` et `RelevesLot4.cs`, entièrement sous `#if ECRITURE`. La propriété MSBuild `-p:Ecriture=true` active ce symbole et utilise des sorties/intermédiaires distincts. Sans cette propriété, aucun des quatre noms ne figure dans `Chatouf.Revit.Addin.dll` ; `tools/list` conserve son unique outil et ses annotations. `DiagnosticSols.cs` et le script du lot 3 sont inchangés.
+
+Le cœur ne référence aucun type Revit et ne contient aucun `#if`. Il porte les contrats d’outils, la file commune de quatre demandes, le protocole avec catalogue injectable, les validations, les traces atomiques et la comparaison des relevés. Une demande expirée avant son démarrage est retirée définitivement ; un appel commencé garde sa place jusqu’à sa fin, même après expiration de la réponse. Le message demande alors d’interroger `rapport_lot` avec le même identifiant.
+
+### Contrats et traces
+
+- Noms de niveaux et de types exacts, un seul élément par création, type à une seule couche obligatoire, aucun repli. Le titre `ESSAI_LOT4` accepte les variantes de casse et l’extension `.rvt`, aucune autre variante.
+- Coordonnées et décalages en mètres, nombres finis. **Fermeture explicite des contours** : répéter le premier point à la fin, soit au moins quatre entrées pour trois sommets. Ce point de fermeture ne crée pas de segment nul. Le script fournit cette forme. Trémies strictement intérieures, sans contact ni chevauchement. Des segments trop courts pour `Application.ShortCurveTolerance` sont refusés par l’adaptateur.
+- Arguments contrôlés indépendamment du schéma MCP : champs obligatoires, aucun champ inconnu ni doublon. Identifiants de 1 à 64 caractères ASCII `[A-Za-z0-9_-]` ; les noms de périphériques Windows (`CON`, `NUL`, etc.) sont également refusés pour éviter des chemins spéciaux.
+- La copie doit déjà avoir un chemin : enregistrer **manuellement** `ESSAI_LOT4.rvt` avant l’essai. L’add-in n’enregistre jamais le document. Les altitudes utilisées sont `Level.ProjectElevation` (origine projet), indépendantes du réglage d’affichage des niveaux.
+- `%LOCALAPPDATA%\ChatoufRevit\lots\<id>.json` contient l’état, le chemin du document et le relevé de création, sans arguments bruts ni jeton. `DepotLots` accepte un dossier injectable. Un temporaire sur le même volume est vidé sur disque, puis déplacé pour la première écriture ou remplacé atomiquement pour les suivantes. Un lot existant n’est pas écrasé lors d’une création.
+- La réponse de création comprend `trace`, `etat`, `rejeu`. Pour une trace `en_attente`, `etat` vaut `etat_indetermine` et un rejeu n’effectue aucune création. Une erreur d’écriture de la trace après validation de la transaction conserve `en_attente` et renvoie `isError` : vérification manuelle requise, ne pas réémettre la création sous un autre identifiant.
+- `rapport_lot` ne porte pas la garde de titre. Pour comparer les éléments, il demande toutefois le document dont le chemin figure dans la trace. Il renvoie les valeurs actuelles, l’existence et la liste des écarts. Les identifiants Revit sont doublés du `UniqueId` pour détecter une réutilisation. Tolérances : distance 3D de 1 mm, valeurs linéaires de 1 mm, surface de 0,001 m². L’ordre des boucles/segments est conservé ; un changement de cet ordre peut provoquer un refus conservateur.
+- `annuler_lot` contrôle tous les éléments avant toute suppression, puis passe seulement leurs identifiants à `Document.Delete`. Comme cette API supprime aussi les dépendants, le résultat est contrôlé : la liste des objets internes du sketch reste admise. D-035 ajoute, uniquement pour un lot sol, les éléments de classe exacte `Element`, sans catégorie et non `ElementType`, dont les métadonnées ont été relevées avant suppression. Leurs descriptions sont renvoyées dans `dependants_internes` et notées par le scénario 11. Métadonnées absentes ou tout autre dépendant non autorisé : refus et retour arrière. Aucun dépendant supplémentaire pour un voile. Une suppression manuelle, un déplacement ou un relevé illisible bloque l’annulation. Un lot déjà annulé ne fait rien. Les types et niveaux ne sont pas supprimés.
+- L’annulation prépare aussi une trace `en_attente` avant validation, afin de signaler une interruption entre Revit et le disque. Si le retour arrière est confirmé, elle remet la trace initiale. Si un processus s’arrête pendant l’écriture, un temporaire orphelin peut subsister ; il ne vaut jamais trace de lot et n’est jamais relu.
+
+### Compiler et reproduire les contrôles du lot 4
+
+Depuis la racine, avec les paquets et références de frameworks déjà présents dans le cache :
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/revit_addin/verifier_lot4.ps1
+```
+
+Le script utilise le SDK local (`-Dotnet` permet un autre chemin), `DOTNET_CLI_TELEMETRY_OPTOUT=1` et `NuGet.hors-ligne.config`. Il détourne `APPDATA` seulement dans son processus vers un dossier de test pour éviter le refus de lecture du NuGet.Config du compte. Il désactive l’audit réseau NuGet pour cette vérification hors ligne ; aucun audit de vulnérabilités n’est revendiqué. Aucune dépendance nouvelle n’est ajoutée et `TreatWarningsAsErrors` reste actif.
+
+Contrôles exécutés le 8 novembre 2026 : quatre compilations Release (.NET 8 et .NET 10, avec et sans écriture), sans avertissement ; absence de DLL Autodesk en sortie ; recherche des quatre noms dans les binaires normaux et d’essai ; 79 contrôles console réussis dont les 59 existants ; analyse réelle Windows PowerShell 5.1 et BOM UTF-8 ; essais du script dans des dossiers factices (installation, sauvegarde/restauration, refus avec Revit ouvert, zéro/deux processus, scénario 5 et absence du jeton au rapport). Les contrôles C# s’exécutent sur .NET 10, le runtime .NET 8 n’étant pas installé ici. La conformité via le client du dossier `clone` n’a pas été relancée pour ce lot.
+
+Sorties d’essai : `Chatouf.Revit.Addin/bin/Ecriture/Release/net8.0-windows/` et `net10.0-windows/`. Sorties normales : `bin/Release/net8.0-windows/` et `net10.0-windows/`. Exemple de compilation isolée en environnement ordinaire :
+
+```powershell
+& $dotnetChatouf build src/revit_addin/Chatouf.Revit.Addin -c Release -p:Ecriture=true -p:CibleAddin=net8.0-windows
+```
+
+### Script de poste du lot 4
+
+Préparer près de `poste_lot4.ps1` le même agencement que pour le lot 3 :
+
+```text
+poste_lot4.ps1
+addin/net8/ChatoufRevit.addin
+addin/net8/ChatoufRevit/Chatouf.Revit.Addin.dll
+addin/net8/ChatoufRevit/Chatouf.Revit.Addin.deps.json
+addin/net8/ChatoufRevit/Chatouf.Revit.Core.dll
+addin/net10/… (même agencement, fichiers de la variante net10)
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Installer -Variante net8
+powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 1
+# Poursuivre dans l’ordre, un numéro à la fois, jusqu’à 11.
+powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Desinstaller
+```
+
+Installation/désinstallation exigent Revit fermé. L’installation sauvegarde l’add-in précédent dans `ChatoufRevit\avant-lot4` ; la désinstallation le restaure. Une installation déjà sauvegardée bloque un écrasement. Chaque scénario exige exactement un processus Revit et ajoute immédiatement son résultat à `Bureau\Resultats_Lot4\rapport.txt`, même en cas d’échec. Les réponses JSON ont un nom horodaté. Le scénario 1 conserve la lecture de départ pour comparaison au scénario 11. Le scénario 5 décrit les relevés manuels ; 8, 9 et 10 demandent les actions dans Revit. Au scénario 10 : déplacement du voile extérieur, refus, Ctrl+Z, création d’un autre voile, suppression manuelle, nouveau refus. Le lot `lot4-supprime` reste volontairement tracé comme créé avec élément absent.
+
+Après le scénario 11, fermer Revit **sans enregistrer**, puis désinstaller l’essai. La fermeture sans enregistrement est une vérification humaine, pas un résultat automatisé. Garder les traces et les JSON pour le dépouillement. Un nouvel essai avec les mêmes identifiants rejouera les traces existantes : ne pas effacer celles-ci tant que les éléments peuvent exister ou que l’état est indéterminé.
+
+### API vérifiées et limites à essayer dans Revit
+
+Les signatures et descriptions ont été lues dans les fichiers XML des paquets restaurés `Nice3point.Revit.Api.RevitAPI` et `RevitAPIUI` **2026.4.10**, puis vérifiées par compilation pour les deux cibles. Cela ne prouve pas leur comportement sous Revit **2026.5**, absent de ce PC.
+
+| Appels/propriétés ajoutés | Vérifié dans le paquet ; incertitude sur le poste |
+|---|---|
+| `Document.Title`, `PathName`, `IsFamilyDocument`, `IsReadOnly`, `IsModifiable`, `UIApplication.ActiveUIDocument` | Gardes présentes ; comportement pendant une édition et disponibilité de l’événement externe à essayer (scénarios 8–9) |
+| `FilteredElementCollector.OfClass`, noms, `WallType.Kind`, `GetCompoundStructure`, `LayerCount`, `Level.ProjectElevation` | Sélection exacte et calcul en origine projet ; types/niveaux réels à contrôler |
+| `UnitUtils`, `UnitTypeId.Meters/SquareMeters`, `XYZ`, `DistanceTo`, `ShortCurveTolerance`, `Line.CreateBound`, `CurveLoop.Append` | Signatures présentes ; segments et altitudes réels à contrôler |
+| `Wall.Create(doc, Curve, typeId, niveauId, hauteur, 0, false, structurel)` ; `Parameter.Set(ElementId/double)` | Variante exacte présente ; contraintes hautes et absence d’attache à contrôler. Les paramètres sont relus après `Set`, sans assimiler une valeur déjà identique à un échec |
+| `BoundaryValidation.IsValidHorizontalBoundary` ; `Floor.Create(doc, IList<CurveLoop>, typeId, niveauId, bool, Line, double)` | Variante structurelle avec flèche `null` présente ; interprétation de la trémie, plan horizontal et surface 23 m² **non essayés** |
+| `Transaction.Start/Commit/RollBack/GetStatus`, options, `IFailuresPreprocessor`, `GetFailureMessages/DeleteWarning/GetSeverity/GetDescriptionText` | Avertissements collectés/supprimés, erreurs renvoyées en rollback ; absence de boîte de dialogue **non essayée**. L’API documente aussi `Pending` : aucune nouvelle transaction n’est alors permise. Une trace est conservée si le rollback n’est pas confirmé, pour ne pas autoriser un doublon ; intervention manuelle requise |
+| `Document.Regenerate`, paramètres `WALL_*`, `FLOOR_*`, `HOST_AREA_COMPUTED`, `LocationCurve`, `Curve.GetEndPoint`, `Floor.SketchId`, `Sketch.Profile` | Membres présents ; valeurs calculées, géométrie et ordre des boucles **non essayés**. Le relevé avant Commit est conservé ; les avertissements du préprocesseur sont ajoutés après Commit |
+| `Element.Id/UniqueId/GetTypeId/Category/Name/LevelId/GroupId/Pinned`, `Wall.Flipped`, `Document.GetElement`, `Element.GetDependentElements`, `Document.Delete` | Comparaison sans identifiant de version. L’API confirme la suppression en cascade. D-035 admet le cas observé sur le poste : classe exacte `Element`, sans catégorie et non type, pour un sol uniquement. Annulation du sol avec cette correction **à réessayer** ; autre dépendance non autorisée = refus et rollback |
+
+Les seuls contrôles réalisables ici sont la compilation, le cœur sans Revit et le script avec données/dossiers factices. Aucune création, trémie, relecture ou annulation n’a été exécutée dans Revit. Aucun sous-agent, aucun commit, aucun appel payant. Le suivi de session reste dans ce README conformément au périmètre d’écriture du brief ; `STATUS.md` et `docs/` ne sont pas modifiés.
 
 ## Organisation
 
@@ -127,7 +210,7 @@ La recherche de pli parcourt tous les `FamilySymbol` et teste `FamilyName` **et*
 
 ### Appels à confirmer après restauration et sur le poste
 
-Aucune signature n’a pu être vérifiée dans un paquet restauré. Les références Autodesk ci-dessous confirment plusieurs des propriétés de lecture ; cette liste recense tous les points qui restent à confirmer à la compilation ou sur la maquette :
+Note historique du lot 3 : les signatures n’avaient pas encore pu être vérifiées dans un paquet restauré lors de la rédaction de cette section. Les compilations et vérifications locales du lot 4 sont consignées plus haut. Les références Autodesk ci-dessous concernent la lecture ; les contrôles sur la maquette restent distincts de la compilation :
 
 | Appels ou propriété | Incertitude restante |
 |---|---|
@@ -168,3 +251,11 @@ Références consultées, sans reprise de code : [versions de l’application](h
 6. Fermer Revit pendant une demande et vérifier la libération du port. Essayer séparément la variante .NET 10 si le chargement .NET 8 échoue.
 
 Un plantage de Revit arrête l’essai. Ces contrôles ne sont pas encore effectués.
+
+### Compilation Revit 2027
+
+`AnneeRevit` vaut `2026` par défaut. Pour 2027 :
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" build src/revit_addin/Chatouf.Revit.Addin -c Release -p:AnneeRevit=2027 -p:CibleAddin=net10.0-windows -p:Ecriture=true --configfile tests/revit_addin/NuGet.hors-ligne.config -p:NuGetAudit=false
+```
+Références locales dans `C:\Program Files\Autodesk\Revit 2027`, remplaçable avec `-p:DossierRevit=...`, sans Nice3point. Sorties et intermédiaires sous `bin/Revit2027` et `obj/Revit2027`. Pour le script de poste, `-AnneeRevit 2027` exige `-Variante net10` avec Installer.

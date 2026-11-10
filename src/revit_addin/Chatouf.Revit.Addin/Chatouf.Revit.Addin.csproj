@@ -1,4 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project>
+  <PropertyGroup>
+    <AnneeRevit Condition="'$(AnneeRevit)' == ''">2026</AnneeRevit>
+    <BaseIntermediateOutputPath Condition="'$(AnneeRevit)' == '2027'">obj/Revit2027/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
   <PropertyGroup>
     <CibleAddin Condition="'$(CibleAddin)' == ''">net8.0-windows</CibleAddin>
     <TargetFramework>$(CibleAddin)</TargetFramework>
@@ -10,10 +15,27 @@
   <PropertyGroup Condition="'$(Diagnostic)' == 'true'">
     <DefineConstants>$(DefineConstants);DIAGNOSTIC</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Ecriture)' == 'true'">
+    <DefineConstants>$(DefineConstants);ECRITURE</DefineConstants>
+    <OutputPath>bin/Ecriture/$(Configuration)/</OutputPath>
+    <IntermediateOutputPath>obj/Ecriture/$(Configuration)/$(TargetFramework)/</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AnneeRevit)' == '2027'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
+    <DossierRevit Condition="'$(DossierRevit)' == ''">C:\Program Files\Autodesk\Revit 2027</DossierRevit>
+    <OutputPath>bin/Revit2027/$(Configuration)/</OutputPath>
+    <IntermediateOutputPath>obj/Revit2027/$(Configuration)/$(TargetFramework)/</IntermediateOutputPath>
+    <OutputPath Condition="'$(Ecriture)' == 'true'">bin/Revit2027/Ecriture/$(Configuration)/</OutputPath>
+    <IntermediateOutputPath Condition="'$(Ecriture)' == 'true'">obj/Revit2027/Ecriture/$(Configuration)/$(TargetFramework)/</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AnneeRevit)' == '2027'">
+    <Reference Include="RevitAPI"><HintPath>$(DossierRevit)\RevitAPI.dll</HintPath><Private>false</Private><ExternallyResolved>true</ExternallyResolved></Reference>
+    <Reference Include="RevitAPIUI"><HintPath>$(DossierRevit)\RevitAPIUI.dll</HintPath><Private>false</Private><ExternallyResolved>true</ExternallyResolved></Reference>
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Chatouf.Revit.Core/Chatouf.Revit.Core.csproj" />
-    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Condition="'$(AnneeRevit)' == '2026'" Include="Nice3point.Revit.Api.RevitAPI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Condition="'$(AnneeRevit)' == '2026'" Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.4.10" ExcludeAssets="runtime" PrivateAssets="all" />
     <None Update="ChatoufRevit.addin" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="ReferencesRevitSansCopie" AfterTargets="ResolveReferences">
@@ -26,4 +48,10 @@
     <Error Condition="Exists('$(TargetDir)RevitAPI.dll') Or Exists('$(TargetDir)RevitAPIUI.dll')"
       Text="Une DLL Revit se trouve dans la sortie. Retirez-la avant de distribuer l'add-in." />
   </Target>
+  <Target Name="VerifierCibleRevit" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(AnneeRevit)' != '2026' And '$(AnneeRevit)' != '2027'" Text="AnneeRevit doit valoir 2026 ou 2027." />
+    <Error Condition="'$(AnneeRevit)' == '2027' And '$(CibleAddin)' != 'net10.0-windows'" Text="Revit 2027 exige CibleAddin=net10.0-windows." />
+    <Error Condition="'$(AnneeRevit)' == '2027' And (!Exists('$(DossierRevit)/RevitAPI.dll') Or !Exists('$(DossierRevit)/RevitAPIUI.dll'))" Text="Revit 2027 : RevitAPI.dll ou RevitAPIUI.dll absente de DossierRevit ($(DossierRevit))." />
+  </Target>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 </Project>

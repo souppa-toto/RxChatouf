@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 4 — Reprise de l'essai</title>
+<style>@page{size:A4;margin:14mm 14mm}
+:root{color-scheme:light}
+body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;line-height:1.38;color:#222;background:#fff}
+h1{color:#1f4e79;font-size:21pt;margin:0 0 2px}
+.sub{color:#666;font-size:9.5pt;margin-bottom:9px}
+h2{color:#1f4e79;font-size:12.5pt;border-bottom:1px solid #cdd6e0;padding-bottom:2px;margin:14px 0 4px;break-after:avoid}
+.intro{color:#555;margin:2px 0 6px;break-after:avoid}
+.brief{background:#f0f4f9;border-left:4px solid #1f4e79;padding:7px 11px;margin:7px 0}
+.stop{background:#fdecea;border-left:4px solid #c0392b;padding:7px 11px;margin:8px 0;break-inside:avoid}
+.step{display:flex;gap:9px;border:1px solid #dbe2ea;border-radius:3px;padding:5px 9px;margin:5px 0;break-inside:avoid}
+.id{flex:0 0 27px;font-weight:700;color:#1f4e79;font-size:11pt}
+.b{flex:1;min-width:0}
+.b p{margin:2px 0}
+.see{color:#1d6b3a}.ko{color:#a5401f}.cap{color:#555}
+.cmd{background:#f6f6f6;border:1px solid #ddd;padding:4px 7px;margin:4px 0;font-family:Consolas,monospace;font-size:8.6pt;white-space:nowrap;overflow:hidden}
+.cmdw{white-space:normal;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:5px 0;font-size:9pt;break-inside:avoid}
+th,td{border:1px solid #cdd6e0;padding:3px 6px;vertical-align:top;text-align:left}
+th{background:#f0f4f9}tr{break-inside:avoid}
+code{font-family:Consolas,monospace;font-size:8.6pt;overflow-wrap:anywhere}
+ol{margin:3px 0 5px;padding-left:19px}ul{margin:3px 0 5px;padding-left:19px}li{margin:2px 0}p{margin:4px 0}
+</style></head><body>
+<h1>Lot 4 — Reprise de l'essai</h1>
+<div class="sub">Essai court après la correction de l'annulation du sol · 9 novembre 2026 · À suivre avec diagnostic-reprise-lot4.xlsx</div>
+
+<div class="brief"><b>Ce que vous allez faire.</b> Recréer deux voiles et le sol avec trémie, refaire proprement le test « Revit occupé », puis tout annuler. Deux questions restent ouvertes : l'annulation du sol aboutit-elle, et l'add-in refuse-t-il d'écrire quand Revit est occupé ? <b>Durée estimée :</b> 20 à 30 minutes, sans mesure à l'appui. <b>Coût :</b> aucun, aucun modèle n'est appelé.</div>
+
+<div class="stop"><b>Quatre règles.</b> Ne cliquez jamais sur <i>Enregistrer</i> dans Revit. Gardez Chatouf fermé. Travaillez seulement sur la copie <code>ESSAI_LOT4.rvt</code>. <b>Une commande collée peut se lancer seule :</b> regardez toujours la fenêtre avant d'appuyer sur Entrée, car un Entrée de trop fausse le scénario 9.</div>
+
+<p><b>Coller une commande :</b> dans le classeur, cliquez sur la cellule de <i>Commande à coller</i>, <code>Ctrl+C</code>, puis <b>clic droit</b> dans PowerShell. Si la commande reste affichée sans se lancer, appuyez sur Entrée.<br><b>Statut dans Excel :</b> <b>OK</b> seulement si la dernière ligne indique <i>TERMINÉ</i>. Si le mot <i>ÉCHEC</i> apparaît, notez <b>Échec</b>, même si le résultat vous semble correct.</p>
+
+<h2>Phase P — Préparation</h2>
+<p class="intro">Revit et Chatouf restent fermés pendant cette phase.</p>
+<section class="step"><div class="id">P1</div><div class="b"><p>Copiez <code>Lot4_Reprise.zip</code> dans <code>Bureau\Revit chatouf</code>. Clic droit dessus, <i>Extraire tout</i>, puis <i>Extraire</i>.</p><p class="see"><b>Vous devez voir :</b> Un dossier <code>Lot4_Reprise</code> avec <code>poste_lot4.ps1</code>, le dossier <code>addin</code>, ce guide et le classeur.</p></div></section>
+<section class="step"><div class="id">P2</div><div class="b"><p>Si le dossier <code>Bureau\Resultats_Lot4</code> existe encore, renommez-le <code>Resultats_Lot4_essai1</code>. Ouvrez <code>diagnostic-reprise-lot4.xlsx</code> et cliquez sur <i>Activer la modification</i> si Excel le propose.</p><p class="see"><b>Vous devez voir :</b> Plus aucun dossier nommé exactement <code>Resultats_Lot4</code> sur le Bureau.</p></div></section>
+<section class="step"><div class="id">P3</div><div class="b"><p>Fermez Revit et Chatouf. Dans <code>Bureau\Revit chatouf</code>, <b>supprimez</b> l'ancien <code>ESSAI_LOT4.rvt</code>. Copiez <code>ESSAI_LOT2.rvt</code> (<code>Ctrl+C</code>, <code>Ctrl+V</code>), puis renommez la copie exactement <code>ESSAI_LOT4.rvt</code>.</p><p class="see"><b>Vous devez voir :</b> Les deux fichiers côte à côte. La date du nouveau fichier n'a pas d'importance.</p></div></section>
+<section class="step"><div class="id">P4</div><div class="b"><p>Ouvrez le dossier <code>Lot4_Reprise</code>. Cliquez dans la <b>barre d'adresse</b> de l'Explorateur, tapez <code>powershell</code>, puis Entrée. <b>Gardez cette fenêtre ouverte jusqu'à la fin.</b></p><p class="see"><b>Vous devez voir :</b> La dernière ligne se termine par <code>\Lot4_Reprise&gt;</code>.</p></div></section>
+
+<h2>Phase I — Installer la version corrigée</h2>
+<section class="step"><div class="id">I1</div><div class="b"><p>Revit fermé, collez cette commande. Les traces du premier essai sont renommées, rien n'est supprimé.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Reinitialiser</div><p class="see"><b>Vous devez voir :</b> <i>Traces conservées dans …</i>, ou <i>Aucun dossier lots : aucune action.</i></p></div></section>
+<section class="step"><div class="id">I2</div><div class="b"><p>Collez cette commande.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Installer -Variante net8</div><p class="see"><b>Vous devez voir :</b> <i>Compilation d'essai net8 installée.</i></p><p class="ko"><b>Sinon :</b> <i>Une installation lot 4 existe déjà</i> : collez la commande de l'étape F2, puis refaites I2.</p></div></section>
+<section class="step"><div class="id">I3</div><div class="b"><p>Lancez <b>un seul</b> Revit 2026. À l'alerte sur l'add-in non signé <i>Chatouf Revit</i>, cliquez sur <b>Charger une fois</b>. Ouvrez <code>ESSAI_LOT4.rvt</code>, puis la vue en plan <code>RDC Archi - PH SS1</code>. Tapez <code>ZE</code>.</p><p class="see"><b>Vous devez voir :</b> Le titre de la fenêtre contient <code>ESSAI_LOT4</code>, sans message d'erreur et sans élément de l'essai précédent.</p><p class="ko"><b>Sinon :</b> Message citant Chatouf ou une « application externe » : capture, puis arrêt de l'essai.</p></div></section>
+
+<h2>Phase S — Scénarios</h2>
+<p class="intro">Dans l'ordre, un par un. Après un <i>ÉCHEC</i>, copiez le message dans Excel et arrêtez-vous : ne relancez pas le scénario.</p>
+<section class="step"><div class="id">S1</div><div class="b"><p><b>Lecture de départ.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 1</div><p class="see"><b>Vous devez voir :</b> <i>TERMINÉ : scénario 1</i>.</p></div></section>
+<section class="step"><div class="id">S2</div><div class="b"><p><b>Voile extérieur.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 2</div><p class="see"><b>Vous devez voir :</b> <i>TERMINÉ : scénario 2</i>.</p></div></section>
+<section class="step"><div class="id">S3</div><div class="b"><p><b>Voile intérieur.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 3</div><p class="see"><b>Vous devez voir :</b> <i>TERMINÉ : scénario 3</i>.</p></div></section>
+<section class="step"><div class="id">S4</div><div class="b"><p><b>Sol avec trémie.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 4</div><p class="see"><b>Vous devez voir :</b> <i>TERMINÉ : scénario 4</i>, et le sol dans la vue.</p></div></section>
+
+<section class="step"><div class="id">S9</div><div class="b"><p><b>Revit occupé, en deux temps. Suivez cet ordre à la lettre.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 9</div>
+<p><b>Mode <i>dialogue</i></b></p>
+<ol>
+<li>Après le collage, attendez la ligne <i>Mode à tester : dialogue</i>. <b>N'appuyez sur rien.</b></li>
+<li>Dans Revit, ouvrez <i>Gérer › Unités du projet</i> et <b>laissez la boîte ouverte</b>.</li>
+<li>La boîte étant visible, cliquez dans PowerShell et appuyez <b>une fois</b> sur Entrée. Attendez jusqu'à 30 s.</li>
+<li>Quand la console demande de fermer la boîte, cliquez sur <b>Annuler</b> dans Revit, attendez 5 secondes, <b>puis seulement</b> appuyez sur Entrée.</li>
+</ol>
+<p><b>Mode <i>edition</i></b></p>
+<ol>
+<li>Attendez la ligne <i>Mode à tester : edition</i>. <b>N'appuyez sur rien.</b></li>
+<li>Dans Revit, lancez <i>Architecture › Sol</i> et restez dans le mode de contour, sans rien dessiner.</li>
+<li>Cliquez dans PowerShell et appuyez <b>une fois</b> sur Entrée. Attendez jusqu'à 30 s.</li>
+<li>Quand la console le demande, quittez par la <b>croix rouge</b> dans Revit, attendez 5 secondes, <b>puis seulement</b> appuyez sur Entrée.</li>
+</ol>
+<p class="see"><b>Vous devez voir :</b> Deux fois un refus <i>Revit occupé</i> et <i>aucune trace après retour au repos</i>. Aucun voile en (0;9)-(5;9). La dernière ligne indique <i>TERMINÉ : scénario 9</i>.</p><p class="ko"><b>Sinon :</b> Notez dans Excel à quel moment vous avez appuyé sur Entrée. Si un voile est apparu, ne le supprimez pas : arrêtez-vous et prévenez-moi.</p></div></section>
+
+<section class="step"><div class="id">S11</div><div class="b"><p><b>Annulation de tout, sol compris.</b></p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Scenario -Numero 11</div><p class="see"><b>Vous devez voir :</b> Trois lignes <i>annulé, disparition confirmée</i>, puis <i>Types et niveaux identiques à la lecture de départ</i>. Une ligne <i>Dépendants internes admis</i> peut apparaître, c'est attendu. En vue en plan et en 3D, les voiles et le sol ont disparu. La dernière ligne indique <i>TERMINÉ : scénario 11</i>.</p><p class="cap"><b>Capture à joindre :</b> <code>S11-vide.png</code> (<code>Windows+Maj+S</code>)</p></div></section>
+
+<h2>Phase F — Fin de l'essai</h2>
+<section class="step"><div class="id">F1</div><div class="b"><p>Fermez <code>ESSAI_LOT4.rvt</code> et quittez Revit. <b>Répondez Non</b> s'il demande d'enregistrer. Attendez 30 secondes.</p><p class="see"><b>Vous devez voir :</b> Revit a disparu de l'écran, sans message d'erreur.</p></div></section>
+<section class="step"><div class="id">F2</div><div class="b"><p>Remettez l'add-in normal.</p><div class="cmd">powershell -ExecutionPolicy Bypass -File .\poste_lot4.ps1 -Action Desinstaller</div><p class="see"><b>Vous devez voir :</b> <i>Compilation d'essai retirée ; installation précédente restaurée.</i></p></div></section>
+<section class="step"><div class="id">F3</div><div class="b"><p>Ajoutez le journal et les traces aux résultats. Le journal ne contient jamais le jeton.</p><div class="cmd cmdw">copy &quot;$env:LOCALAPPDATA\ChatoufRevit\journal.log&quot; &quot;$env:USERPROFILE\Desktop\Resultats_Lot4\journal-final.log&quot;; Copy-Item &quot;$env:LOCALAPPDATA\ChatoufRevit\lots&quot; &quot;$env:USERPROFILE\Desktop\Resultats_Lot4\traces&quot; -Recurse</div><p class="see"><b>Vous devez voir :</b> Aucun message, PowerShell rend la main.</p></div></section>
+<section class="step"><div class="id">F4</div><div class="b"><p>Enregistrez et fermez Excel. Copiez le classeur rempli et la capture dans <code>Bureau\Resultats_Lot4</code>. <b>N'y mettez ni <code>jeton.txt</code> ni <code>.env</code>.</b> Rapportez ce dossier sur votre PC, dans <code>sorties\lot4-paquet-poste\Resultat_Reprise\</code>.</p><p class="see"><b>Vous devez voir :</b> Le dossier contient <code>rapport.txt</code>, les réponses JSON, <code>journal-final.log</code>, <code>traces</code>, le classeur et la capture.</p></div></section>
+
+<h2>Si quelque chose ne va pas</h2>
+<table><tr><th style="width:42%">Ce que vous voyez</th><th>Ce qu'il faut faire</th></tr>
+<tr><td><i>Le scénario exige exactement un processus Revit</i></td><td>Fermez les autres fenêtres Revit, ou attendez 30 secondes, puis relancez ce scénario.</td></tr>
+<tr><td><i>Ouvrez ESSAI_LOT4</i></td><td>Activez <code>ESSAI_LOT4</code>, puis relancez ce scénario.</td></tr>
+<tr><td><i>Appel … non confirmé</i>, ou <i>Écriture peut-être en cours</i></td><td><b>Ne relancez rien.</b> Copiez le message et prévenez-moi : l'élément existe peut-être déjà.</td></tr>
+<tr><td><i>Revit occupé</i> en dehors du scénario 9</td><td>Fermez la boîte ouverte, ou quittez le mode d'édition. Ce scénario n'a rien créé : relancez-le une fois.</td></tr>
+<tr><td>Refus de l'annulation au scénario 11</td><td>Copiez tout le message dans Excel et arrêtez-vous. Rien n'a été supprimé pour l'élément refusé.</td></tr>
+<tr><td>Revit plante, ou reste figé plus de 2 minutes</td><td><b>Arrêt de l'essai.</b> Notez l'étape et prévenez-moi avant de rouvrir ce fichier.</td></tr>
+</table>
+
+<h2>Comment je jugerai le résultat</h2>
+<table><tr><th style="width:50%">Le lot peut être conclu si</th><th>On en reparle si</th></tr>
+<tr><td><ul><li>Le scénario 11 annule le sol, et types et niveaux sont identiques au départ.</li><li>Le scénario 9 donne deux refus, sans voile créé.</li></ul></td>
+<td><ul><li>Un autre élément bloque l'annulation du sol.</li><li>Un voile est créé alors que la boîte ou le contour était bien ouvert.</li><li>Un seul plantage de Revit.</li></ul></td></tr></table>
+
+<h2>Ce qui n'est pas prouvé d'avance</h2>
+<ul>
+<li>L'annulation du sol n'a jamais abouti dans Revit : c'est l'objet de cette reprise. Je ne sais toujours pas ce qu'est l'élément interne qui l'a bloquée ; sa description sera notée si l'annulation réussit.</li>
+<li>Le refus en mode édition n'a jamais été observé.</li>
+<li>L'annulation ne détecte toujours pas une face peinte à la main : ne peignez rien pendant l'essai.</li>
+</ul>
+</body></html>

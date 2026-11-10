@@ -17,12 +17,14 @@ public interface ILecteurContexte
 public interface IExecuteurRevit
 {
     Task<ResultatLecture> LireAsync(CancellationToken annulation);
+    Task<ResultatLecture> AppelerAsync(AppelOutil appel, CancellationToken annulation);
 }
 
 /// <summary>Seul ExecuterEnAttente est appelé sur le fil de l'API Revit.</summary>
 public sealed class FileRevit : IExecuteurRevit, IDisposable
 {
     public const string Occupe = "Revit occupé : fermez les boîtes de dialogue ou quittez le mode d'édition, puis réessayez.";
+    public const string EcritureEnCours = "Écriture peut-être en cours : interrogez rapport_lot avec le même identifiant, sans renvoyer l'écriture.";
     private readonly object verrou = new();
     private readonly LinkedList<Demande> demandes = new();
     private readonly Action signaler;
@@ -32,12 +34,16 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
     private bool ferme;
     private int enCours;
 
-    private sealed class Demande(CancellationToken annulation)
+    private sealed class Demande(CancellationToken annulation, AppelOutil? appel)
     {
         public readonly TaskCompletionSource<ResultatLecture> Fin = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly long Debut = Stopwatch.GetTimestamp();
         public readonly CancellationToken Annulation = annulation;
         public bool Abandonnee;
+        public bool Commencee;
+        public bool Terminee;
+        public bool PlaceRendue;
+        public readonly AppelOutil? Appel = appel;
     }
 
     public FileRevit(Action signaler, IJournal journal, TimeSpan? attente = null)
@@ -51,7 +57,12 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
 
     public bool ADesDemandes { get { lock (verrou) return demandes.Count > 0; } }
 
-    public async Task<ResultatLecture> LireAsync(CancellationToken annulation)
+    public Task<ResultatLecture> LireAsync(CancellationToken annulation) => AjouterAsync(null, annulation);
+
+    public Task<ResultatLecture> AppelerAsync(AppelOutil appel, CancellationToken annulation) =>
+        AjouterAsync(appel with { Arguments = appel.Arguments.Clone() }, annulation);
+
+    private async Task<ResultatLecture> AjouterAsync(AppelOutil? appel, CancellationToken annulation)
     {
         Demande demande;
         LinkedListNode<Demande> noeud;
@@ -61,7 +72,7 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
             if (ferme || annulation.IsCancellationRequested) return ResultatLecture.Erreur("Lecture annulée.");
             if (enCours >= 4) return ResultatLecture.Erreur("Revit occupé : trop de demandes en attente.");
             liee = CancellationTokenSource.CreateLinkedTokenSource(annulation, arret.Token);
-            demande = new Demande(liee.Token);
+            demande = new Demande(liee.Token, appel);
             noeud = demandes.AddLast(demande);
             enCours++;
         }
@@ -72,8 +83,8 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
                 signaler();
                 return await demande.Fin.Task.WaitAsync(attente, liee.Token).ConfigureAwait(false);
             }
-            catch (TimeoutException) { return ResultatLecture.Erreur(Occupe); }
-            catch (OperationCanceledException) { return ResultatLecture.Erreur("Lecture annulée."); }
+            catch (TimeoutException) { return Abandonner(demande, Occupe); }
+            catch (OperationCanceledException) { return Abandonner(demande, "Lecture annulée."); }
             catch (Exception e)
             {
                 journal.Noter("Impossible de demander une lecture à Revit.", e);
@@ -85,13 +96,31 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
                 {
                     demande.Abandonnee = true;
                     if (noeud.List is not null) demandes.Remove(noeud);
-                    enCours--;
+                    // Une écriture commencée garde sa place jusqu'à la fin de l'appel API.
+                    if (!demande.Commencee || demande.Terminee) RendrePlace(demande);
                 }
             }
         }
     }
 
-    public void ExecuterEnAttente(ILecteurContexte lecteur)
+    private ResultatLecture Abandonner(Demande demande, string message)
+    {
+        lock (verrou)
+        {
+            // Même verrou que le début d'exécution : aucun démarrage après un refus Occupe.
+            demande.Abandonnee = true;
+            return ResultatLecture.Erreur(demande.Commencee && demande.Appel is not null ? EcritureEnCours : message);
+        }
+    }
+
+    private void RendrePlace(Demande demande)
+    {
+        if (demande.PlaceRendue) return;
+        demande.PlaceRendue = true;
+        enCours--;
+    }
+
+    public void ExecuterEnAttente(ILecteurContexte lecteur, ITraiteurOutils? outils = null)
     {
         try
         {
@@ -112,14 +141,25 @@ public sealed class FileRevit : IExecuteurRevit, IDisposable
                         demande.Fin.TrySetResult(ResultatLecture.Erreur(Occupe));
                         continue;
                     }
-                    // À partir d'ici la lecture est commencée. Une lecture API synchrone déjà
-                    // commencée ne peut pas être interrompue ; sa réponse peut être abandonnée.
+                    demande.Commencee = true;
                 }
-                try { demande.Fin.TrySetResult(lecteur.Lire()); }
+                try
+                {
+                    demande.Fin.TrySetResult(demande.Appel is null ? lecteur.Lire() :
+                        outils?.Executer(demande.Appel) ?? ResultatLecture.Erreur("Outil indisponible dans cette compilation."));
+                }
                 catch (Exception e)
                 {
                     journal.Noter("Échec du lecteur de contexte Revit.", e);
                     demande.Fin.TrySetResult(ResultatLecture.Erreur("Lecture du contexte impossible. Consultez le journal local."));
+                }
+                finally
+                {
+                    lock (verrou)
+                    {
+                        demande.Terminee = true;
+                        if (demande.Abandonnee) RendrePlace(demande);
+                    }
                 }
             }
         }
