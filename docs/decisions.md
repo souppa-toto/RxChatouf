@@ -306,3 +306,27 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
   - Réserve 5 : résultat valable pour Revit 2027 seulement (D-036) ; les réserves du lot 4 restent ouvertes (D-037).
 - **Raison :** cinq erreurs introduites sur cinq détectées, aucune fausse alarme, vue en couleur confirmée à l'écran par l'utilisateur ; quatre constats de la revue Codex corrigés, revue limitée `approve`.
 - **Conséquence :** **le lot 5 reste ouvert** : le critère « skill déclenché au bon moment » relève de 5B, qui demande son plan et ses autorisations (copie de Chatouf, appels payants). Code du lot 5A non commité à cette date. Coffre BIM hors de GitHub.
+
+## D-041 — Autorisation du lot 5B, par la passerelle Eiffage (2026-11-11)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-11-lot5b-chatouf/plan.pdf` et autorise le lot 5B, avec une modification : **les appels payants passent par l'API d'Eiffage déjà opérationnelle dans Chatouf** (fournisseur `eiffage`, passerelle LeChat), avec Claude Haiku 5.5, ou Opus 5.5, et non par OpenRouter. Il autorise l'envoi du texte des trois skills au modèle par cette voie, et donne de la marge sur le budget si Claude le juge nécessaire.
+- **Raison :** choix de l'utilisateur. Les règles d'Eiffage passent ainsi par la passerelle de l'entreprise plutôt que par un intermédiaire tiers.
+- **Conséquence :** pas de copie de Chatouf : le Chatouf installé est lancé avec un dossier de données séparé ; ES-3 (« Toujours autoriser ») reporté au lot 7. Modèle retenu par Claude : Haiku 5.5 pour la mesure et la conversation ; Opus 5.5 seulement si Haiku ne suffit pas, après annonce du coût. Les tarifs réels de la passerelle sont inconnus : Chatouf compte aux tarifs publics, pris comme estimation. Cible : environ 1 $ ; au-delà de 2 $, Claude annonce le dépassement et sa raison avant de poursuivre. Écart au plan, proposé par Claude : mode d'approbation `writes` (lectures libres, écritures soumises à accord) au lieu de `prompt`, conforme à D-014. La clé `COMPANY_AI_API_KEY` reste dans le `.env` de Chatouf, jamais lu par Claude.
+
+## D-042 — Essais du lot 5B : contrôle sans chargement des règles accepté comme réserve (2026-11-11)
+
+- **Contexte :** essais dans le Chatouf installé, dossier de données séparé, Claude Haiku 5.5 par la passerelle Eiffage (détail dans `docs/runs/2026-11-11-lot5b-chatouf/verdict.md`). Mesure du déclenchement en deux passages : 31/38 demandes réussies, aucun déclenchement à tort sur 36 demandes « non ». Les descriptions des trois skills ont été corrigées entre les deux passages, avec l'accord de l'utilisateur (coffre, commit local `221c172`). Conversation réelle : constats fidèles (3 sur 3) ; une seule écriture, approuvée une fois ; mais aucun skill chargé. Coût total : 0,47 $.
+- **Constat :** une demande qui désigne un lot (« contrôle le lot… », « montre en couleur… ») mène directement à `controler_lot`, sans `load_skill` (10 passages sur 10 à la mesure, 3 demandes sur 3 en conversation). La description des skills n'y change rien. Une demande qui évoque la charte charge les skills (6 sur 6).
+- **Décision :** l'utilisateur choisit d'**accepter ce défaut comme réserve**, sans modifier la description des outils dans l'add-in.
+- **Raison :** l'outil de contrôle applique lui-même les règles par calcul, et ses constats ont été rapportés sans reclassement. Le risque réel est faible tant que le modèle n'a pas à interpréter les constats au-delà de ce que dit l'outil.
+- **Conséquence :** réserve à réexaminer au lot qui demandera au modèle d'interpréter ou de corriger les constats ; piste écartée pour l'instant : ajouter à la description de `controler_lot` et `creer_vue_controle` la consigne de charger `bim-commun` et le skill du type d'élément. Autres points notés : Haiku a nié deux fois disposer de `skill_trigger_eval` ; la clé Eiffage doit être saisie dans le Chatouf d'essai (magasin de clés du dossier de données) ; l'orange `a_verifier` se distingue mal du rouge `erreur` à l'écran.
+
+## D-043 — Validation du lot 5B et clôture du lot 5, avec quatre réserves (2026-11-11)
+
+- **Décision :** l'utilisateur valide le rapport `docs/runs/2026-11-11-lot5b-chatouf/rapport-lot5b.pdf` et le lot 5B ; **le lot 5 est clos**, avec ces réserves :
+  - Réserve 1 : contrôle sans chargement des règles (D-042).
+  - Réserve 2 : mesure limitée (deux passages par demande, jeux écrits par Claude, première réponse seulement, Haiku 5.5 seul ; écart NGF non expliqué).
+  - Réserve 3 : le script `chatouf_essai.ps1` protège contre les erreurs de manipulation, pas contre une modification volontaire de ses dossiers ; pas de revue après la correction 3c.
+  - Réserve 4 : réserves des lots 4 (D-037) et 5A (D-040) ouvertes, sauf la « conversation réelle », levée ; résultat valable pour Revit 2027 seulement (D-036).
+- **Raison :** skills chargés pour créer et pour les questions de modélisation, aucun déclenchement à tort sur 36 demandes, constats rapportés sans reclassement, écriture seulement après accord ; coût de 0,47 $.
+- **Conséquence :** commit et envoi sur GitHub à la demande de l'utilisateur. Le coffre (commit local `221c172`) et `sorties/` restent hors de GitHub. Suite : relecture des 19 fiches, réadaptation à Revit 2026, puis lot suivant sur autorisation.

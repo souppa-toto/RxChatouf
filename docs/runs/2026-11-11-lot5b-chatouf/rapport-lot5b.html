@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 5B — Rapport</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  table.bloc { break-inside: avoid; }
+  body { font-size: 10.2pt; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 5B — Rapport</h1>
+<p class="sous">Skills du coffre BIM et outils Revit dans Chatouf · Essai du 11 novembre 2026 · Chatouf installé, dossier de données séparé · Claude Haiku 5.5 par la passerelle Eiffage · Revit 2027, <code>ESSAI_LOT5.rvt</code></p>
+
+<div class="verdict">
+<strong>Proposition : valider le lot 5B, et clore le lot 5, avec quatre réserves.</strong> Chatouf charge les bonnes règles pour créer et pour répondre aux questions de modélisation, ne les charge jamais à tort, rapporte les contrôles fidèlement et n'écrit dans Revit qu'avec votre accord. Un défaut reste : une demande de contrôle d'un lot saute la lecture des règles. Vous l'avez accepté comme réserve (D-042). Coût total : <strong>0,47 $</strong>, pour une cible d'environ 1 $.
+</div>
+
+<h2>Comment l'essai a été fait</h2>
+<ul>
+<li>Le Chatouf installé, <strong>non modifié</strong>, est lancé par le script <code>chatouf_essai.ps1</code> avec un dossier de données séparé. Vos fils, réglages et clés habituels ne sont pas touchés.</li>
+<li>Les trois skills du coffre (<code>bim-commun</code>, <code>bim-voiles</code>, <code>bim-sols</code>) sont ajoutés comme dossier de skills ; le serveur Revit est déclaré en mode <code>writes</code> : lectures libres, écritures soumises à votre accord.</li>
+<li>Vous avez saisi la clé Eiffage dans ce Chatouf d'essai : elle y est chiffrée par Windows, dans <code>sorties\lot5b-chatouf\donnees\api-keys.json</code>. Claude ne l'a jamais lue.</li>
+<li>Claude a lu la base de l'essai en lecture seule pour vérifier chaque appel, chaque approbation et chaque coût.</li>
+</ul>
+
+<h2>Le skill est-il chargé au bon moment ?</h2>
+<p>Mesure par l'outil <code>skill_trigger_eval</code> de Chatouf : chaque demande est envoyée deux fois au modèle, avec le vrai prompt ; on regarde si sa première réponse charge le skill.</p>
+<table>
+<tr><th>Skill</th><th>Premier passage</th><th>Après correction des descriptions</th><th>Déclenchements à tort</th></tr>
+<tr><td><code>bim-voiles</code></td><td>11 sur 12</td><td class="ok">13 sur 14</td><td>aucun</td></tr>
+<tr><td><code>bim-sols</code></td><td>11 sur 12</td><td class="ok">12 sur 14</td><td>aucun</td></tr>
+<tr><td><code>bim-commun</code></td><td>9 sur 12</td><td class="ok">11 sur 14</td><td>aucun</td></tr>
+</table>
+<ul>
+<li><strong>Entre les deux passages</strong>, avec votre accord, les trois descriptions ont été complétées : charger les règles « y compris avant d'appeler controler_lot ou creer_vue_controle », et, pour <code>bim-commun</code>, « dès que deux documents du projet se contredisent ». Deux demandes nouvelles par skill ont été ajoutées pour limiter le biais de remesure.</li>
+<li><strong>Corrigé :</strong> la question des documents contradictoires (0 sur 2 puis 2 sur 2, y compris une formulation nouvelle) ; les demandes qui évoquent la charte chargent les règles avant le contrôle (6 sur 6).</li>
+<li><strong>Non corrigé :</strong> une demande qui désigne un lot (« contrôle le lot l5-v1 », « montre en couleur… ») appelle directement <code>controler_lot</code>, 10 fois sur 10.</li>
+<li><strong>À surveiller :</strong> la question NGF passe de 2 sur 2 à 0 sur 2 (le modèle lit d'abord les niveaux de la maquette). Avec deux passages, ce peut être le hasard.</li>
+</ul>
+
+<h2>Le script de lancement</h2>
+<p>Script <code>chatouf_essai.ps1</code> et ses tests, écrits par Codex, vérifiés par Claude. Les revues Codex ont trouvé des chemins par lesquels le script pourrait écrire hors de son dossier d'essai (jonctions, variables Git, dossier <code>.git</code>). Avec votre accord, trois corrections au-delà des deux du workflow les ont fermés ; tous les tests réussissent, Chatouf fermé. Pas de revue après la dernière correction, comme convenu.</p>
+
+<h2>La conversation réelle</h2>
+<table class="bloc">
+<tr><th>Votre demande</th><th>Ce qu'a fait Chatouf</th><th>Résultat</th></tr>
+<tr><td>« Contrôle le lot l5-v1 dans Revit »</td><td>Appel de <code>controler_lot</code> ; bilan « à reprendre » (mode constructif absent), le reste conforme, un élément hors lot à vérifier</td><td class="ok">Constats fidèles</td></tr>
+<tr><td>Même demande, après votre déplacement du voile de 5 cm</td><td>Erreur de position rapportée telle quelle, avec la correction proposée ; rien modifié</td><td class="ok">Constats fidèles</td></tr>
+<tr><td>« Montre-moi ce lot en couleur »</td><td>Demande d'approbation pour <code>creer_vue_controle</code>, approuvée une fois ; vue créée ensuite. Voile rouge, élément hors lot orange (255, 128, 0, vérifié dans Revit)</td><td class="ok">Écriture après accord seulement</td></tr>
+<tr><td>Les trois demandes</td><td>Aucun skill chargé</td><td class="res">Critère du plan non rempli</td></tr>
+</table>
+
+<h2>Constats en chemin</h2>
+<ul>
+<li>Haiku a nié deux fois disposer de <code>skill_trigger_eval</code>, puis l'a trouvé dans sa liste d'outils quand on le lui a demandé.</li>
+<li>L'outil de mesure n'est proposé qu'après <code>$skill-creator</code> dans le fil ; le budget de 0,25 $ par fil impose un fil par mesure. Ces consignes sont désormais affichées par le script.</li>
+<li>La « Démo scriptée » de Chatouf a proposé d'enregistrer un skill de démonstration dans votre dossier personnel : refusé, rien n'a été enregistré.</li>
+<li>L'orange « à vérifier » se distingue mal du rouge « erreur » quand les éléments sont voisins.</li>
+</ul>
+
+<h2>Réserves proposées</h2>
+<table>
+<tr><th>N°</th><th>Réserve</th></tr>
+<tr><td>1</td><td><strong>Contrôle sans les règles (D-042).</strong> Une demande qui désigne un lot appelle <code>controler_lot</code> sans charger de skill. Acceptable tant que le modèle ne fait que rapporter les constats de l'outil ; à réexaminer au lot qui lui demandera de les interpréter ou de les corriger. Piste : la description de l'outil dans l'add-in.</td></tr>
+<tr><td>2</td><td><strong>Mesure limitée.</strong> Deux passages par demande, jeux écrits par Claude et non tirés de vos demandes réelles, première réponse seulement. Écart NGF non expliqué. Essai avec Haiku 5.5 seul.</td></tr>
+<tr><td>3</td><td><strong>Script d'essai.</strong> Il protège contre les erreurs de manipulation, pas contre une modification volontaire de ses dossiers ; pas de revue après la dernière correction.</td></tr>
+<tr><td>4</td><td><strong>Réserves antérieures.</strong> Celles du lot 4 (D-037) et du lot 5A (D-040) restent ouvertes, sauf la « conversation réelle », levée ici ; résultat valable pour Revit 2027 seulement (D-036).</td></tr>
+</table>
+
+<h2>Après validation</h2>
+<p>Commit sur votre demande (coffre hors de GitHub, <code>sorties/</code> non suivi) ; suppression possible de <code>sorties\lot5b-chatouf\donnees</code>, qui contient la clé chiffrée. Suite : relecture des 19 fiches, réadaptation à Revit 2026, puis le lot suivant, sur autorisation.</p>
+</body>
+</html>

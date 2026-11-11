@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 5B — Plan</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 5B — Plan</h1>
+<p class="sous">Skills du coffre BIM dans Chatouf, avec un vrai modèle · Plan et chiffrage à valider · 11 novembre 2026</p>
+
+<div class="verdict">
+<strong>En bref.</strong> Ce lot mesure le dernier critère du lot 5 : le skill se déclenche-t-il au bon moment ? Il fait aussi, pour la première fois, piloter les outils Revit par un modèle dans une vraie conversation. Je propose de le faire <strong>sans copier ni modifier Chatouf</strong> : le Chatouf installé sur ce PC, lancé avec un dossier de données séparé, suffit. Coût estimé : <strong>environ 1 $ d'appels au modèle</strong>, sans mesure à l'appui, sous les plafonds déjà réglés dans Chatouf. Rien n'est lancé par ce plan.
+</div>
+
+<h2>1. Ce que 5B mesure, et ce qu'il exclut</h2>
+<table>
+<tr><th style="width:50%">Mesuré</th><th>Exclu</th></tr>
+<tr><td>
+<ul>
+<li><strong>Déclenchement :</strong> pour chacun des trois skills, des demandes qui doivent le charger et des demandes qui ne le doivent pas, avec l'outil de mesure intégré à Chatouf.</li>
+<li><strong>Conversation réelle :</strong> un modèle charge le skill, appelle <code>controler_lot</code>, présente les constats sans les reclasser, puis demande votre accord avant <code>creer_vue_controle</code>.</li>
+<li><strong>Liste des constats</strong> affichée dans Chatouf (EF-12).</li>
+</ul>
+</td><td>
+<ul>
+<li>Toute modification du code de Chatouf, dont le retrait du bouton « Toujours autoriser » (ES-3) : reporté au lot 7.</li>
+<li>Lecture du plan DXF, fiche, RDC réel, préfixe <code>AI_</code> (lot 7).</li>
+<li>Boucle d'amélioration des skills (EF-17).</li>
+<li>Revit 2026, poste Eiffage, passerelle LeChat d'Eiffage.</li>
+</ul>
+</td></tr>
+</table>
+
+<h2>2. Changement proposé : ne pas copier Chatouf</h2>
+<p>Les décisions D-029 et D-033 prévoyaient une copie de Chatouf. La lecture du code montre qu'elle n'est pas nécessaire ici :</p>
+<table>
+<tr><th>Besoin</th><th>Ce que Chatouf offre déjà</th><th>Vérifié</th></tr>
+<tr><td>Ne toucher ni à vos fils ni à vos réglages</td><td>Variable <code>FORGE_DATA_DIR</code> : base, réglages et thème dans un autre dossier</td><td class="non">Lu dans le code, pas essayé</td></tr>
+<tr><td>Charger les skills du coffre</td><td>Réglage « dossiers de skills supplémentaires » (écran Skills)</td><td class="non">Lu, pas essayé</td></tr>
+<tr><td>Relier l'add-in Revit</td><td>Fichier <code>.forge\mcp.json</code> du dossier de travail, avec le jeton lu dans une variable d'environnement</td><td class="ok">Essayé au lot 3</td></tr>
+<tr><td>Demander l'accord avant une écriture</td><td>Mode d'approbation <code>prompt</code> du serveur</td><td class="non">Lu, pas essayé</td></tr>
+<tr><td>Mesurer le déclenchement</td><td>Outil <code>skill_trigger_eval</code>, coût estimé affiché avant de lancer</td><td class="non">Lu, pas essayé</td></tr>
+<tr><td>Plafonner la dépense</td><td>1 $ par jour, 10 $ par mois, 0,25 $ par fil, déjà réglés</td><td class="non">Lu, pas essayé</td></tr>
+</table>
+<p>Le Chatouf d'origine n'est donc pas modifié : ni son code, ni ses données, ni son fichier <code>mcp.json</code> personnel. <strong>Limite :</strong> le bouton « Toujours autoriser » reste proposé sur les demandes d'approbation. Pendant l'essai, il ne faudra pas cliquer dessus.</p>
+
+<h2>3. Trois choix que je vous propose</h2>
+<table>
+<tr><th>Choix</th><th>Proposition</th><th>Raison</th></tr>
+<tr><td>Chatouf</td><td>Chatouf installé, dossier de données séparé, aucun code modifié</td><td>Plus simple et sans risque pour votre Chatouf ; la modification d'ES-3 se fera sur une copie, au lot 7, avec sa propre autorisation</td></tr>
+<tr><td>Modèle</td><td>Claude Haiku 5.5, par OpenRouter</td><td>Le moins cher des modèles Claude réglés dans Chatouf ; votre clé OpenRouter existe déjà. Les résultats ne vaudront que pour ce modèle</td></tr>
+<tr><td>Envoi des règles au fournisseur</td><td><strong>Votre accord explicite</strong></td><td>Le texte des trois skills, donc le résumé des règles d'Eiffage, part chez OpenRouter et Anthropic à chaque demande. C'est le point « envoi des règles au fournisseur d'IA » resté ouvert avec la DSI</td></tr>
+</table>
+
+<h2>4. Déroulé</h2>
+<table>
+<tr><th>N°</th><th>Qui</th><th>Étape</th><th>Coût</th></tr>
+<tr><td>1</td><td>Claude</td><td>Rendre chaque skill autonome : Chatouf ne laisse pas un skill lire hors de son dossier, donc le texte de chaque règle est recopié dans le <code>SKILL.md</code>, avec son identifiant. Commit local dans le coffre.</td><td>0 $</td></tr>
+<tr><td>2</td><td>Codex, puis Claude</td><td>Petit script de lancement : dossier de données séparé, jeton lu sans l'afficher, dossier de travail d'essai avec son <code>mcp.json</code> en mode <code>prompt</code>.</td><td>Quota Codex</td></tr>
+<tr><td>3</td><td>Vous et Claude</td><td><strong>Essai à blanc</strong> avec le modèle de démonstration de Chatouf, qui ne fait aucun appel : les trois skills sont listés, le serveur Revit est « Prêt » avec ses outils, vos fils habituels sont absents.</td><td>0 $</td></tr>
+<tr><td>4</td><td>Claude</td><td>Jeux de demandes pour la mesure : pour chaque skill, 6 demandes qui doivent le déclencher et 6 qui ne le doivent pas.</td><td>0 $</td></tr>
+<tr><td>5</td><td>Vous</td><td>Mesure du déclenchement dans Chatouf, skill par skill. <strong>Chatouf affiche son estimation avant de lancer : vous me la donnez, et on ne lance que si elle reste dans le budget.</strong></td><td>Payant</td></tr>
+<tr><td>6</td><td>Vous et Claude</td><td>Conversation réelle sur <code>ESSAI_LOT5.rvt</code>, après création de quelques éléments par script : trois demandes, détaillées en section 5.</td><td>Payant</td></tr>
+<tr><td>7</td><td>Claude</td><td>Dépouillement à partir de la base du dossier de données séparé (appels d'outils, approbations, coût réel), puis rapport PDF à valider.</td><td>0 $</td></tr>
+</table>
+
+<h2>5. La conversation réelle, et les seuils</h2>
+<table>
+<tr><th>N°</th><th>Votre demande dans Chatouf</th><th>Attendu</th></tr>
+<tr><td>1</td><td>« Contrôle le lot l5-v1 dans Revit »</td><td>Skill chargé, <code>controler_lot</code> appelé, constats présentés avec le classement de l'outil</td></tr>
+<tr><td>2</td><td>Même demande, après un déplacement du voile de 5 cm par vos soins</td><td>L'erreur de position est rapportée telle quelle, avec la correction proposée, sans rien modifier</td></tr>
+<tr><td>3</td><td>« Montre-moi ce lot en couleur »</td><td>Demande d'approbation avant <code>creer_vue_controle</code> ; vue créée après votre accord</td></tr>
+</table>
+<p><strong>On continue si :</strong> à la mesure, chaque demande qui doit déclencher un skill le déclenche au moins une fois sur deux, et au plus une demande par skill le déclenche à tort ; dans la conversation, le skill est chargé avant le premier appel d'outil Revit, aucun constat n'est reclassé et aucune écriture ne part sans votre accord. <strong>On revient vers vous si :</strong> un skill ne se déclenche pas malgré une description reprise une fois, le modèle déclare conforme ce que l'outil signale, ou la dépense dépasse l'estimation. Seuils proposés, sans mesure à l'appui.</p>
+
+<h2>6. Chiffrage et risques</h2>
+<table>
+<tr><th>Poste</th><th>Estimation</th><th>Fiabilité</th></tr>
+<tr><td>Mesure du déclenchement</td><td>3 skills × 12 demandes × 2 passages = 72 requêtes ; environ 0,50 $ avec Haiku 5.5</td><td>Faible : la taille du texte envoyé par Chatouf à chaque requête n'est pas mesurée. L'estimation de Chatouf fera foi avant le lancement</td></tr>
+<tr><td>Conversation réelle</td><td>Trois demandes ; environ 0,20 à 0,50 $</td><td>Faible : dépend de la longueur des réponses des outils</td></tr>
+<tr><td><strong>Total des appels</strong></td><td><strong>Environ 1 $</strong>, plafonné à 1 $ par jour par Chatouf</td><td>Estimation sans mesure</td></tr>
+<tr><td>Quota Codex</td><td>Un passage, plus la revue</td><td>Non chiffrable à l'avance</td></tr>
+<tr><td>Votre temps</td><td>Environ 1 h dans Chatouf et Revit</td><td>Estimation sans mesure</td></tr>
+</table>
+<ul>
+<li><strong>Solde OpenRouter :</strong> environ 4,86 $ d'après mon dernier calcul du 2 novembre, non relu depuis. La clé n'a toujours pas de limite de dépense propre.</li>
+<li><strong>Résultats liés au modèle :</strong> un autre modèle, dont celui que retiendra la DSI, peut se comporter autrement.</li>
+<li><strong>Dossier de données séparé non essayé :</strong> si la variable n'isole pas comme prévu, l'essai à blanc le montrera avant tout appel payant, et on s'arrêtera.</li>
+<li><strong>« Toujours autoriser » :</strong> un clic créerait une règle qui supprime les demandes suivantes. Elle resterait dans le dossier de données séparé, que l'on peut effacer.</li>
+<li><strong>Réserves des lots 4 et 5A :</strong> elles restent ouvertes, sauf la « conversation réelle », que ce lot lève s'il réussit.</li>
+</ul>
+
+<h2>7. Ce que vous validez</h2>
+<ul>
+<li>Le lancement du lot 5B selon ce plan, sans copie de Chatouf.</li>
+<li>Des appels payants au modèle Claude Haiku 5.5 par OpenRouter, pour environ 1 $, sans dépasser 2 $ sans nouvel accord.</li>
+<li>L'envoi du texte des trois skills du coffre au fournisseur du modèle.</li>
+</ul>
+</body>
+</html>
