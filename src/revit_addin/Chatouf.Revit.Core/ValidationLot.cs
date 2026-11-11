@@ -38,8 +38,8 @@ public static class ValidationLot
     public static void Document(string titre)
     {
         if (titre.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase)) titre = titre[..^4];
-        if (!string.Equals(titre, "ESSAI_LOT4", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Écriture refusée : le document doit s'appeler ESSAI_LOT4.rvt.");
+        if (!string.Equals(titre, "ESSAI_LOT4", StringComparison.OrdinalIgnoreCase) && !string.Equals(titre, "ESSAI_LOT5", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Écriture refusée : le document doit s'appeler ESSAI_LOT4.rvt ou ESSAI_LOT5.rvt.");
     }
 
     public static void Objet(JsonElement objet, params string[] noms)

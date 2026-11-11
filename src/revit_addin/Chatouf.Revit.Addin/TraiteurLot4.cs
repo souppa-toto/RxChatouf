@@ -49,7 +49,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             // Refus des fichiers encore sans chemin : le contrôle de provenance serait ambigu.
             if (string.IsNullOrEmpty(doc.PathName)) return ResultatLecture.Erreur("Enregistrez vous-même la copie ESSAI_LOT4 avant cet essai.");
             Func<Element> creer = voile is not null ? PreparerVoile(doc, voile) : PreparerSol(doc, sol!);
-            return Creer(doc, id, appel.Nom, creer);
+            return Creer(doc, id, appel.Nom, creer, appel.Arguments);
         }
         catch (ArgumentException e) { return ResultatLecture.Erreur(e.Message); }
         catch (Exception e)
@@ -127,7 +127,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         };
     }
 
-    private ResultatLecture Creer(Document doc, string id, string nom, Func<Element> creer)
+    private ResultatLecture Creer(Document doc, string id, string nom, Func<Element> creer, System.Text.Json.JsonElement demande)
     {
         using var transaction = new Transaction(doc, "Chatouf " + nom + " " + id);
         var echecs = Demarrer(transaction); var tracePreparee = false;
@@ -135,7 +135,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         {
             var element = creer(); doc.Regenerate();
             var releve = RelevesLot4.Lire(doc, element, []);
-            var trace = new TraceLot(id, "en_attente", doc.PathName, [releve]);
+            var trace = new TraceLot(id, "en_attente", doc.PathName, [releve], demande.Clone());
             depot.Ecrire(trace, nouveau: true); tracePreparee = true;
             var etat = transaction.Commit();
             if (etat != TransactionStatus.Committed)

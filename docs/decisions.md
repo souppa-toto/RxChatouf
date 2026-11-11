@@ -283,3 +283,26 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
   - Réserve 4 : aucun modèle n'a piloté ces outils dans une vraie conversation Chatouf (D-032, réserve 1, toujours ouverte).
 - **Raison :** création, refus, second envoi et annulation démontrés par script ; l'annulation du sol, dernier point bloquant, a réussi le 2026-11-10 sur Revit 2027.3 après la correction 3 (D-035).
 - **Conséquence :** rapport `docs/runs/2026-11-08-lot4-ecriture/rapport-lot4.pdf`, validé par l'utilisateur le 2026-11-10. Les réserves 2 et 3 du lot 3 sont levées (D-032). Le lot 5 demande sa propre autorisation, ainsi qu'un accord pour la copie de Chatouf. Code du lot 4 non commité à cette date ; compilation d'essai encore installée dans `Addins\2027`.
+
+## D-038 — Autorisation du lot 5A, contrôles par script (2026-11-10)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-10-lot5-controles/plan.pdf` et autorise le lot 5A : outils `controler_lot` et `creer_vue_controle` dans la compilation d'essai, coffre BIM limité aux voiles et aux sols, essai par script sur ce PC avec Revit 2027 et `ESSAI_LOT5.rvt`. Trois choix validés : découpage du lot 5 en 5A puis 5B ; coffre dans `00 - WIP\Coffre BIM`, dépôt Git local sans dépôt distant ; demande conservée dans la trace du lot comme référence du contrôle. Autorisés aussi : la création de ce dossier et l'installation de la nouvelle compilation d'essai dans Revit 2027, le moment venu.
+- **Raison :** recommandation de Claude. Même logique que D-033 : prouver le calcul sans appel payant et sans mêler ce risque à une modification de Chatouf. ES-4 interdit d'envoyer les règles d'Eiffage sur un dépôt distant sans accord.
+- **Conséquence :** le critère « skill déclenché au bon moment » relève de 5B, qui demandera ses propres autorisations (copie de Chatouf, appels payants) ; le lot 5 ne sera clos qu'après 5B ou avec une réserve décidée par l'utilisateur. Trois règles (haut des voiles, dalle au nu intérieur, sols disjoints séparés) ne sont pas calculées à ce lot. Coût : 0 $ d'API, quota Codex inconnu, environ 1 h pour l'utilisateur, sans mesure. Détail : `plan-implementation.md`.
+
+## D-039 — Réponses sur les règles du coffre BIM (2026-11-10)
+
+- **Décision :** en réponse aux trois questions de `docs/runs/2026-11-10-lot5-controles/regles-a-relire.pdf`, l'utilisateur : (1) confirme les règles « voile structurel », « sol structurel » et « aucune attache », issues de D-011 et d'EF-9 ; (2) maintient hors du coffre les trois passages en rouge des pages 3 et 4 (murs multicouches autorisés pour la structure, attache avec les calculs du Bandeau Revit, note interne sur `086EC_Clef ModeConstructif`) ; (3) décide que **les prémurs n'échappent pas à la modélisation niveau par niveau**, contrairement à la parenthèse « hormis prémurs » du document (p. 3).
+- **Raison :** choix de l'utilisateur. Sa décision passe avant le document (priorités de D-012).
+- **Conséquence :** fiche `BIM-VOI-003` en version 2 ; un prémur toute hauteur est une erreur, ce que `controler_lot` calcule déjà. Coffre : `00 - WIP\Coffre BIM`, commit local `ec29ef6`. La relecture ligne à ligne des 19 fiches n'a pas été confirmée par l'utilisateur.
+
+## D-040 — Validation du lot 5A avec cinq réserves (2026-11-11)
+
+- **Décision :** l'utilisateur valide le rapport `docs/runs/2026-11-10-lot5-controles/rapport-lot5a.pdf` et le lot 5A, avec ces réserves :
+  - Réserve 1 : la version corrigée (correction 1) n'a été essayée qu'en partie dans Revit ; les gestes E1 à E5 et les vues en couleur datent de la version précédente ; le décalage qui traverse un niveau et le contour de forme différente ne sont prouvés que par les tests sans Revit.
+  - Réserve 2 : règles jamais essayées dans Revit : type à plusieurs couches, attache, trémie supprimée de l'esquisse, avertissement Revit, élément illisible, nombreux éléments hors lot.
+  - Réserve 3 : trois règles non calculées (haut des voiles, dalle au nu intérieur, sols disjoints séparés), reportées au lot 7 avec la fiche.
+  - Réserve 4 : les 19 fiches du coffre BIM n'ont pas été relues ligne à ligne par l'utilisateur.
+  - Réserve 5 : résultat valable pour Revit 2027 seulement (D-036) ; les réserves du lot 4 restent ouvertes (D-037).
+- **Raison :** cinq erreurs introduites sur cinq détectées, aucune fausse alarme, vue en couleur confirmée à l'écran par l'utilisateur ; quatre constats de la revue Codex corrigés, revue limitée `approve`.
+- **Conséquence :** **le lot 5 reste ouvert** : le critère « skill déclenché au bon moment » relève de 5B, qui demande son plan et ses autorisations (copie de Chatouf, appels payants). Code du lot 5A non commité à cette date. Coffre BIM hors de GitHub.

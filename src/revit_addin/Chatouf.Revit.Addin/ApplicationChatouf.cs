@@ -28,7 +28,7 @@ public sealed class ApplicationChatouf : IExternalApplication
             abonne = true;
             serveur = new ServeurHttp(reglages.Port, jeton, file, journal
 #if ECRITURE
-                , CatalogueLot4.Outils
+                , CatalogueLot4.Outils.Concat(CatalogueLot5.Outils).ToArray()
 #endif
             );
             if (!serveur.Demarrer()) Nettoyer(application);
@@ -86,7 +86,7 @@ public sealed class ApplicationChatouf : IExternalApplication
             {
                 file.ExecuterEnAttente(new LecteurContexte(application, journal)
 #if ECRITURE
-                    , new TraiteurLot4(application, journal)
+                    , new TraiteurEssai(new TraiteurLot4(application, journal), new TraiteurLot5(application, journal))
 #endif
                 );
             }

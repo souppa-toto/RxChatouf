@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 5A — Rapport</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 5A — Rapport</h1>
+<p class="sous">Contrôles par calcul, vue en couleur et coffre BIM · Essais des 10 et 11 novembre 2026 · Revit 2027.3, compilation d'essai .NET 10 · <code>ESSAI_LOT5.rvt</code></p>
+
+<div class="verdict">
+<strong>Proposition : valider le lot 5A avec cinq réserves.</strong> Le contrôle détecte toutes les erreurs introduites volontairement, sans fausse alarme, et la vue en couleur fonctionne. Le lot 5 lui-même reste ouvert : le critère « skill déclenché au bon moment » relève de 5B.
+</div>
+
+<h2>Ce qui est démontré dans Revit 2027</h2>
+<table>
+<tr><th>Point</th><th>Résultat</th><th>Preuve</th></tr>
+<tr><td>Contrôle d'éléments intacts</td><td class="ok">Aucune erreur, aucun élément hors lot, sur trois passages</td><td>Scénario 3, deux essais</td></tr>
+<tr><td>Type changé</td><td class="ok">Erreur de type</td><td>Geste E1</td></tr>
+<tr><td>Voile déplacé de 5 cm</td><td class="ok">Erreur de position</td><td>Geste E2</td></tr>
+<tr><td>Voile supprimé</td><td class="ok">Erreur, élément manquant</td><td>Geste E3</td></tr>
+<tr><td>Contrainte supérieure sur R+2</td><td class="ok">Erreur de niveau et erreur « niveau par niveau »</td><td>Geste E4</td></tr>
+<tr><td>Sol rendu non structurel</td><td class="ok">Erreur de règle</td><td>Geste E5</td></tr>
+<tr><td>Voile dessiné à la main</td><td class="ok">Signalé hors lot, à vérifier</td><td>Geste E6, deux essais</td></tr>
+<tr><td>Voile déplacé de 5 mm</td><td class="ok">Conforme, sous la tolérance de 1 cm</td><td>Geste T1</td></tr>
+<tr><td>Voile demandé non structurel</td><td class="ok">Créé, puis erreur de règle sans geste manuel</td><td>Scénario 7, deux essais</td></tr>
+<tr><td>Écart voulu</td><td class="ok"><code>086EC_Clef ModeConstructif</code> vide classé « à reprendre », jamais en erreur</td><td>Tous les contrôles</td></tr>
+<tr><td>Vues de contrôle</td><td class="ok">Cinq vues créées ; rouge, bleu et orange confirmés par vous à l'écran</td><td>Scénario 6, votre constat</td></tr>
+</table>
+<p>Seuil du plan atteint : cinq erreurs introduites sur cinq détectées, aucune fausse alarme. Hors Revit : six compilations sans avertissement et 130 tests sur 130, relancés par Claude.</p>
+
+<h2>Ce que le lot a livré</h2>
+<ul>
+<li><strong>Deux outils</strong> dans la compilation d'essai : <code>controler_lot</code> (lecture) et <code>creer_vue_controle</code>. La compilation normale reste en lecture seule.</li>
+<li><strong>La demande conservée</strong> dans la trace de chaque lot, qui sert de référence au contrôle.</li>
+<li><strong>Le coffre BIM</strong> dans <code>00 - WIP\Coffre BIM</code> : 19 fiches de règles, 3 skills, dépôt Git local sans dépôt distant. Vos trois réponses y sont reportées, dont « les prémurs n'échappent pas à la règle niveau par niveau » (D-039).</li>
+<li><strong>Un script</strong> qui vérifie que les huit règles calculées portent le même identifiant dans l'outil et dans le coffre.</li>
+</ul>
+
+<h2>La revue, et sa correction</h2>
+<p>La revue de Codex a d'abord échoué faute de quota, puis a rendu quatre constats exacts : la règle « niveau par niveau » ignorait les décalages ; le contour d'un sol était comparé sans tenir compte de l'ordre des sommets ; un élément hors lot pouvait être masqué par une ancienne trace ; une trace abîmée bloquait les deux outils. Les quatre sont corrigés, avec 23 tests ; la revue limitée qui a suivi approuve. Aucun de ces cas ne s'était présenté pendant l'essai.</p>
+
+<h2>Réserves</h2>
+<ul>
+<li><strong>1. Version corrigée essayée en partie seulement.</strong> Après la correction, seuls la création, le contrôle d'éléments intacts, le voile non structurel et le voile dessiné à la main ont été rejoués. Les gestes E1 à E5 et les vues en couleur datent de la version précédente ; les deux cas corrigés les plus importants (décalage qui traverse un niveau, contour de forme différente) ne sont prouvés que par les tests sans Revit.</li>
+<li><strong>2. Règles non essayées dans Revit :</strong> type à plusieurs couches, attache, trémie supprimée de l'esquisse, avertissement Revit, élément illisible, maquette contenant de nombreux éléments hors lot.</li>
+<li><strong>3. Trois règles non calculées :</strong> haut des voiles extérieurs et intérieurs, dalle au nu intérieur, sols disjoints séparés. Elles attendent la fiche, au lot 7.</li>
+<li><strong>4. Fiches du coffre non relues ligne à ligne.</strong> Vous avez répondu aux trois questions, pas confirmé les 19 fiches.</li>
+<li><strong>5. Revit 2027 seulement</strong> (D-036). S'y ajoutent les réserves du lot 4 toujours ouvertes : contrôle sur Revit 2026, face peinte, rejeu sans vérification, conversation réelle.</li>
+</ul>
+
+<h2>Limites connues</h2>
+<ul>
+<li>Le contrôle compare la maquette à la demande, pas au plan : une demande fausse passe le contrôle.</li>
+<li>« Hors lot » signale tout mur ou sol absent des traces : dans une vraie maquette, tous les éléments existants seraient signalés. La liste est bornée à 50, avec le total.</li>
+<li>Les boucles d'un sol sont appariées par leur rang ; un autre ordre dans Revit donnerait une fausse erreur, pas un faux « conforme ».</li>
+<li>Les vues de contrôle restent dans la maquette si elle est enregistrée ; leur sort est à décider au lot 7.</li>
+<li>Aucune capture d'écran : les couleurs reposent sur votre constat.</li>
+</ul>
+
+<h2>Suite proposée</h2>
+<ul>
+<li>Commit du code et des documents du lot 5A sur la branche <code>etude/chatouf-revit</code>, sur votre demande. Le coffre BIM reste hors de GitHub.</li>
+<li>Plan de 5B : skills chargés dans une copie de Chatouf, déclenchement par un modèle. Il demandera ses autorisations (copie de Chatouf, appels payants, avec le coût annoncé).</li>
+</ul>
+<p>Détail : <code>essai.md</code>, <code>verdict.md</code>, <code>revue.md</code>, <code>plan-implementation.md</code>.</p>
+</body>
+</html>

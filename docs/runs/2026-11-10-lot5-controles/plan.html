@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 5 — Plan</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  .ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+  .res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+  .non { color: #52606d; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 5 — Plan</h1>
+<p class="sous">Contrôles par calcul, vue en couleur et coffre BIM · Plan et chiffrage à valider · 10 novembre 2026</p>
+
+<div class="verdict">
+<strong>En bref.</strong> Ce lot vérifie que Chatouf sait contrôler ce qu'il a créé : des erreurs introduites volontairement dans la maquette doivent être détectées et classées. Je propose de le couper en deux : <strong>5A</strong>, les contrôles et le coffre BIM, essayés par script sur ce PC avec Revit 2027, pour 0 $ d'API ; <strong>5B</strong>, les skills dans une copie de Chatouf avec un vrai modèle, qui demandera ses propres autorisations. Ce plan ne détaille que 5A. Rien n'est lancé ni installé par ce plan.
+</div>
+
+<h2>1. Ce que 5A livre, et ce qu'il exclut</h2>
+<table>
+<tr><th style="width:50%">Livré</th><th>Exclu</th></tr>
+<tr><td>
+<ul>
+<li>Outil <code>controler_lot</code> : relit Revit, compare à ce qui a été demandé et aux règles, classe chaque constat en <em>erreur</em>, <em>à vérifier</em>, <em>à reprendre</em> ou <em>conforme</em>. Il ne modifie rien.</li>
+<li>Outil <code>creer_vue_controle</code> : crée une vue 3D dédiée où les éléments ressortent en rouge, orange ou bleu.</li>
+<li>Coffre BIM : un dossier de fiches de règles (voiles et sols) et le texte de trois skills, suivi par Git sur ce PC.</li>
+<li>Essai dans Revit 2027 avec sept gestes introduits à la main.</li>
+</ul>
+</td><td>
+<ul>
+<li>5B : chargement des skills dans Chatouf, déclenchement par un modèle, liste des constats affichée dans Chatouf.</li>
+<li>Correction automatique d'une erreur, préfixe <code>AI_</code> (lot 7).</li>
+<li>Comparaison au plan DXF et à la fiche du lot 1 (lot 7).</li>
+<li>Contrôle sur Revit 2026 et les deux défauts connus du lot 4 (face peinte, rejeu).</li>
+</ul>
+</td></tr>
+</table>
+
+<h2>2. Ce que le contrôle vérifie</h2>
+<table>
+<tr><th>Famille</th><th>Vérification</th><th>Si écart</th></tr>
+<tr><td>Conformité à la demande</td><td>Élément présent, type, niveaux, décalage, position à ± 1 cm, contour du sol</td><td class="res">Erreur</td></tr>
+<tr><td>Règles des voiles</td><td>Une seule couche, structurel, niveau par niveau, aucune attache</td><td class="res">Erreur</td></tr>
+<tr><td>Règles des sols</td><td>Une seule couche, structurel, trémies dans l'esquisse</td><td class="res">Erreur</td></tr>
+<tr><td>Écart voulu</td><td><code>086EC_Clef ModeConstructif</code> encore vide</td><td class="non">À reprendre</td></tr>
+<tr><td>Cohérence</td><td>Avertissements de Revit sur l'élément ; murs et sols n'appartenant à aucun lot</td><td class="non">À vérifier</td></tr>
+</table>
+<p>Chaque règle porte un identifiant stable, le même dans l'outil et dans le coffre (par exemple <code>BIM-VOI-002</code>). Un script vérifie que les deux restent accordés.</p>
+<p><strong>Limites.</strong> Le contrôle compare la maquette à la demande, pas au plan : une demande fausse passe le contrôle. Trois règles ne sont pas calculées à ce lot, faute de savoir si un voile est extérieur ou intérieur : haut des voiles, dalle au nu intérieur, sols disjoints séparés. Elles figurent dans le coffre et seront calculées au lot 7, avec la fiche.</p>
+
+<h2>3. Trois choix que je vous propose</h2>
+<table>
+<tr><th>Choix</th><th>Proposition</th><th>Raison</th></tr>
+<tr><td>Découpage</td><td>5A par script, puis 5B avec Chatouf</td><td>Même logique qu'au lot 4 : ne pas mêler le risque du contrôle à celui d'une modification de Chatouf, et éviter les appels payants tant que le calcul n'est pas prouvé</td></tr>
+<tr><td>Emplacement du coffre</td><td><code>00 - WIP\Coffre BIM</code>, dépôt Git local, sans envoi sur GitHub</td><td>Les règles d'Eiffage ne doivent pas partir sur un dépôt distant sans accord (ES-4) ; hors de <code>Feriak Cerveau</code> (D-012)</td></tr>
+<tr><td>Référence du contrôle</td><td>La demande est conservée dans la trace du lot au moment de la création</td><td>Le contrôle ne dépend pas de ce que l'appelant lui redit ; la fiche prendra ce rôle au lot 7</td></tr>
+</table>
+
+<h2>4. Déroulé</h2>
+<table>
+<tr><th>N°</th><th>Qui</th><th>Étape</th></tr>
+<tr><td>1</td><td>Codex, puis Claude</td><td>La trace conserve la demande ; le fichier d'essai <code>ESSAI_LOT5</code> est admis</td></tr>
+<tr><td>2</td><td>Codex, puis Claude</td><td>Règles calculables, avec leurs tests sans Revit</td></tr>
+<tr><td>3</td><td>Codex, puis Claude</td><td>Outil <code>controler_lot</code></td></tr>
+<tr><td>4</td><td>Codex, puis Claude</td><td>Outil <code>creer_vue_controle</code></td></tr>
+<tr><td>5</td><td>Codex, puis Claude</td><td>Scripts d'essai et de vérification</td></tr>
+<tr><td>6</td><td>Claude, puis vous</td><td>Coffre BIM : fiches de règles tirées des pages 3 à 5 des <em>Règles de modélisation TCE</em>, texte en noir seulement. <strong>Vous relisez la liste des règles</strong></td></tr>
+<tr><td>7</td><td>Claude et vous</td><td>Essai dans Revit 2027, puis rapport PDF à valider</td></tr>
+</table>
+<p>Chaque étape de développement passe par <code>/codex-workflow</code> : Codex écrit, je compile et lance les tests moi-même, puis revue. Deux corrections au plus par étape. Le détail technique est dans <code>plan-implementation.md</code>.</p>
+
+<h2>5. L'essai, et le seuil</h2>
+<table>
+<tr><th>N°</th><th>Qui</th><th>Scénario</th><th>Attendu</th></tr>
+<tr><td>1-2</td><td>Claude</td><td>Lecture de départ, puis création de cinq voiles et d'un sol avec trémie</td><td>Six lots créés</td></tr>
+<tr><td>3</td><td>Claude</td><td>Contrôle sans rien toucher</td><td>Aucune erreur : mesure des fausses alarmes</td></tr>
+<tr><td>4</td><td>Vous</td><td>Sept gestes dans Revit, guidés un à un : changer un type, déplacer un voile de 5 cm, supprimer un voile, changer un niveau haut, rendre le sol non structurel, dessiner un voile à la main, déplacer un voile de 5 mm</td><td>Gestes confirmés</td></tr>
+<tr><td>5</td><td>Claude</td><td>Nouveau contrôle</td><td>Les cinq premières erreurs classées <em>erreur</em> ; le voile dessiné à la main signalé hors lot ; le déplacement de 5 mm conforme (sous la tolérance)</td></tr>
+<tr><td>6</td><td>Claude, puis vous</td><td>Vues de contrôle</td><td>Vous constatez les couleurs à l'écran</td></tr>
+<tr><td>7</td><td>Claude</td><td>Voile demandé non structurel, puis contrôle</td><td>Erreur de règle détectée sans geste manuel</td></tr>
+</table>
+<p><strong>On continue si</strong> les erreurs introduites sont toutes détectées, sauf cas expliqués, et s'il n'y a aucune fausse alarme sur des éléments intacts. <strong>On revient vers vous si</strong> une erreur est manquée sans parade, ou au premier plantage de Revit. Seuils du cahier des charges, complétés par mes propositions, sans mesure à l'appui.</p>
+
+<h2>6. Chiffrage et risques</h2>
+<table>
+<tr><th>Poste</th><th>Estimation</th><th>Fiabilité</th></tr>
+<tr><td>Appels API</td><td>0 $ : aucun modèle</td><td>Certain pour 5A</td></tr>
+<tr><td>Quota Codex</td><td>Cinq passages, plus les corrections et la revue</td><td>Non chiffrable à l'avance</td></tr>
+<tr><td>Votre temps</td><td>Environ 1 h : relecture des règles, sept gestes dans Revit, constat des couleurs</td><td>Estimation sans mesure</td></tr>
+</table>
+<ul>
+<li><strong>Vue en couleur :</strong> les appels de l'API pour créer la vue et colorer n'ont jamais été essayés ; c'est le point le plus incertain.</li>
+<li><strong>Règles mal transcrites :</strong> plusieurs règles reposent sur des figures. Tant que vous ne l'avez pas relue, une règle reste « à reconfirmer ».</li>
+<li><strong>Résultat valable pour Revit 2027 seulement</strong> (D-036). Le contrôle sur 2026 reste dû.</li>
+<li><strong>Vue laissée dans la maquette :</strong> l'essai se termine sans enregistrer. Au lot 7, il faudra décider du sort de ces vues.</li>
+<li><strong>Le critère « skill déclenché au bon moment » ne sera pas mesuré par 5A.</strong> Le lot 5 ne sera clos qu'après 5B, ou avec une réserve que vous déciderez.</li>
+</ul>
+
+<h2>7. Ce que vous validez</h2>
+<ul>
+<li>Le lancement du lot 5A selon ce plan, avec ses trois choix.</li>
+<li>La création du dossier <code>00 - WIP\Coffre BIM</code> sur ce PC.</li>
+<li>L'installation de la nouvelle compilation d'essai dans Revit 2027, le moment venu.</li>
+</ul>
+<p>La copie de Chatouf et tout appel payant restent soumis à une autorisation distincte, avec le plan de 5B.</p>
+</body>
+</html>

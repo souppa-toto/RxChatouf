@@ -15,3 +15,6 @@ sorties/
 # Compilation .NET
 bin/
 obj/
+
+# Texte des règles d'Eiffage : jamais sur un dépôt distant (ES-4, D-040)
+docs/runs/2026-11-10-lot5-controles/regles-a-relire.*

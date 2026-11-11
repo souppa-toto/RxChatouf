@@ -5,7 +5,7 @@ namespace Chatouf.Revit.Core;
 public sealed record PointReleve(double X, double Y, double Z);
 public sealed record ReleveElement(long Id, string UniqueId, string Categorie, string Type,
     Dictionary<string, string> Valeurs, Dictionary<string, double> Mesures, PointReleve[][] Boucles, string[] Avertissements);
-public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements);
+public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null);
 
 public sealed class DepotLots
 {
@@ -26,6 +26,21 @@ public sealed class DepotLots
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
+    }
+    public IReadOnlyList<TraceLot> Lister()
+    {
+        var traces = new List<TraceLot>();
+        if (!Directory.Exists(dossier)) return traces;
+        foreach (var fichier in Directory.EnumerateFiles(dossier, "*.json"))
+        {
+            try
+            {
+                var trace = Lire(Path.GetFileNameWithoutExtension(fichier));
+                if (trace is not null) traces.Add(trace);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { }
+        }
+        return traces;
     }
     public void Ecrire(TraceLot trace, bool nouveau = false)
     {
@@ -48,6 +63,9 @@ public sealed class DepotLots
         ValidationLot.Identifiant(trace.IdLot);
         if (trace.Etat is not ("en_attente" or "cree" or "annule")) throw new ArgumentException("État de trace inconnu.");
         if (trace.Elements is null || trace.CheminDocument is null) throw new ArgumentException("Trace incomplète.");
+        if (trace.Elements.Any(e => e is null || e.UniqueId is null || e.Categorie is null || e.Type is null ||
+            e.Valeurs is null || e.Mesures is null || e.Boucles is null || e.Avertissements is null))
+            throw new ArgumentException("Élément de trace incomplet.");
     }
 }
 
