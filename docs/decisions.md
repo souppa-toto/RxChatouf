@@ -330,3 +330,31 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
   - Réserve 4 : réserves des lots 4 (D-037) et 5A (D-040) ouvertes, sauf la « conversation réelle », levée ; résultat valable pour Revit 2027 seulement (D-036).
 - **Raison :** skills chargés pour créer et pour les questions de modélisation, aucun déclenchement à tort sur 36 demandes, constats rapportés sans reclassement, écriture seulement après accord ; coût de 0,47 $.
 - **Conséquence :** commit et envoi sur GitHub à la demande de l'utilisateur. Le coffre (commit local `221c172`) et `sorties/` restent hors de GitHub. Suite : relecture des 19 fiches, réadaptation à Revit 2026, puis lot suivant sur autorisation.
+
+## D-044 — Relecture des 19 fiches du coffre BIM (2026-11-11)
+
+- **Décision :** l'utilisateur relit le document `sorties/relecture-fiches/fiches-a-relire.pdf` (19 fiches, état du coffre au commit local `221c172`, décisions D-039 intégrées) et **valide les 19 fiches sans correction**.
+- **Raison :** relecture demandée par la réserve 4 du lot 5A (D-040).
+- **Conséquence :** **réserve 4 du lot 5A levée.** Les fiches restent telles quelles, y compris `BIM-COM-001` au statut « à reconfirmer » (note interne en rouge, classement `a_reprendre` voulu, D-013). Le document de relecture reste hors de GitHub (`sorties/`), comme le coffre.
+
+## D-045 — Autorisation du lot 6 (2026-11-11)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-11-lot6-reference/plan.pdf` et autorise le lot 6 : RDC du bâtiment A modélisé à la main et chronométré, questions à l'architecte, fichier de départ commun avec le lot 7.
+- **Raison :** référence nécessaire aux critères « temps gagné » et « exactitude » du lot 7 ; points ouverts bloquants (EF-6).
+- **Conséquence :** aucun développement, aucun appel payant, aucune tâche Codex. Essai sur Revit 2027 (D-036). Fichiers de référence dans `sorties/lot6-reference`, hors Git. Prochaine étape : fiche de questions à l'architecte, par Claude.
+
+## D-046 — Réponses aux quatre questions du RDC (2026-11-11)
+
+- **Décision :** réponses rapportées par l'utilisateur à la fiche `docs/runs/2026-11-11-lot6-reference/questions-architecte.pdf` :
+  1. Façade Est pignon, RDC coté à −0,35 : **erreur de cote**. Le RDC est à −0,95.
+  2. Partie à −0,65 : **la zone entourée sur la fiche est exacte** (extrémité de l'aile, autour du logement A007).
+  3. Dalle du RDC : **béton armé coulé en place, 23 cm** (type `EC_DALLE_BA_23` ; `EC_DALLE_DAP_16+5+2` écarté).
+  4. Dalle à +1,75 : **20 cm confirmés**.
+- **Raison :** points ouverts depuis la brique 2 (2026-11-02), bloquants pour les lots 6 et 7 (EF-6).
+- **Conséquence :** le sol du RDC et les voiles intérieurs peuvent être modélisés : dessus du sol du RDC à −0,95 (48,80 NGF), 23 cm ; haut des voiles intérieurs sous la dalle à +1,75, soit 20 cm sous le niveau R+1 (51,50 NGF). La partie à −0,65 (30 cm plus haut que le RDC) forme un sol distinct, arrêté à sa limite, avec un pli de dalle posé à la main (`BIM-SOL-009`, D-011). Limite exacte de cette partie : celle de la zone entourée, à relever sur le DXF lors de la préparation ; un doute sur ce tracé reste à signaler. Le point « architecte » du cahier des charges (section 7) est levé.
+
+## D-047 — Validation du lot 6, référence du RDC figée (2026-11-12)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-11-lot6-reference/rapport-lot6.pdf` et le lot 6, avec six réserves : temps auto-déclaré (blocs de 15 min, heures d'horloge incohérentes avec les horodatages des fichiers) ; géométrie non contrôlée par Claude (fichier Revit et DXF non ouverts, relecture M4 non consignée) ; altitudes de `R+1 Archi - PH RDC` et du niveau suivant non rapportées (seul le RDC à 48,80 m est confirmé) ; portes et fenêtres présentes dans la référence, à exclure de la comparaison du lot 7 ; pli de dalle de la zone −0,65 non posé ; réserves antérieures (D-037, D-040, D-043) ouvertes, résultat valable pour Revit 2027 (D-036).
+- **Raison :** la référence existe, est figée (lecture seule, SHA-256 consignés dans `sorties/lot6-reference/empreinte-reference.md`) et répond au besoin des critères « temps gagné » et « exactitude » du lot 7 ; les points ouverts auprès de l'architecte sont levés (D-046).
+- **Conséquence :** **temps de référence du gros œuvre : 1 h 00** (sol du RDC, voiles intérieurs, voiles extérieurs, dalle du R+1 ; quatre séances de 15 min déclarées par l'utilisateur ; portes et fenêtres, 30 min, exclues). Référence : 95 murs (506,37 m), 4 sols `EC_DALLE_BA_23` au RDC dont 45,98 m² à +0,30, 20 sols `EC_DALLE_BA_20` au R+1 ; voiles de 18 cm = joints de dilatation. Périmètre du lot 7 : murs et sols du RDC **et dalle du R+1**, sans portes ni fenêtres ; comparaison par géométrie (type, niveaux, décalages, longueur, épaisseur, surface), pas par identifiant ; départ depuis une nouvelle copie de `DEPART_RDC.rvt` (SHA-256 `6b0117b5…126c42`), empreinte vérifiée avant l'essai. Prochaine étape : plan du lot 7, à valider avant autorisation.

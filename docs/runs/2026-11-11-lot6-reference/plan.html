@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 6 — Plan</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 12pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 14pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul, ol { margin: 4pt 0; padding-left: 16pt; }
+  li { margin: 2.5pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+  code { font-family: Consolas, monospace; font-size: 9.2pt; }
+</style>
+</head>
+<body>
+<h1>Lot 6 — Plan</h1>
+<p class="sous">Votre RDC modélisé à la main, chronométré · Bâtiment A, voiles et sol du RDC · Revit 2027 sur ce PC · 11 novembre 2026 · à valider</p>
+
+<div class="verdict"><strong>Ce que je vous demande :</strong> valider ce plan et autoriser le lot 6. Il ne contient <strong>aucun développement</strong>, aucun appel payant et aucune tâche Codex. Le travail est le vôtre : obtenir les réponses de l'architecte, puis modéliser le RDC à la main en notant votre temps. Je prépare les documents, je vérifie et je fige la référence.</div>
+
+<h2>1. Pourquoi ce lot</h2>
+<p>Le lot 7 mesurera les quatre critères du cahier des charges. Deux d'entre eux ont besoin de ce lot :</p>
+<ul>
+<li><strong>Temps gagné :</strong> Chatouf doit faire le RDC au moins deux fois plus vite que vous, relecture et corrections comprises. Il faut donc votre temps à la main, mesuré de la même façon.</li>
+<li><strong>Exactitude :</strong> au moins 90 % des éléments justes à ± 1 cm. Votre maquette sert de référence, à côté des plans.</li>
+</ul>
+<p>Les points encore ouverts avec l'architecte bloquent aussi bien votre modélisation que celle de Chatouf (EF-6 : aucun sol sans épaisseur confirmée).</p>
+
+<h2>2. Les étapes</h2>
+<table>
+<tr><th style="width:5%">N°</th><th style="width:15%">Qui</th><th>Étape</th><th style="width:22%">Résultat</th></tr>
+<tr><td>1</td><td>Claude</td><td>Rédiger la <strong>fiche de questions à l'architecte</strong>, avec un extrait du plan pour chaque point (section 3).</td><td>Fiche PDF à envoyer</td></tr>
+<tr><td>2</td><td>Vous</td><td>Envoyer la fiche et rapporter les réponses. Je les consigne en décision.</td><td>Quatre réponses</td></tr>
+<tr><td>3</td><td>Vous, avec Claude</td><td><strong>Préparer le fichier de départ</strong>, hors chronomètre : copie du gabarit, niveaux NGF confirmés (RDC 48,80 ; R+1 51,50 ; R+2 54,20), DXF du RDC importé. Fichier <code>REFERENCE_RDC.rvt</code> dans <code>sorties\lot6-reference</code>. Le même fichier de départ servira à Chatouf au lot 7.</td><td>Fichier de départ, figé par une empreinte</td></tr>
+<tr><td>4</td><td>Vous</td><td><strong>Modéliser à la main</strong> les voiles et le sol du RDC selon les 19 fiches, avec les types <code>EC_</code> du gabarit, en remplissant le <strong>carnet de temps</strong> (section 4).</td><td>Maquette et carnet</td></tr>
+<tr><td>5</td><td>Vous</td><td>Relire et corriger votre propre maquette ; ce temps est compté.</td><td>Maquette terminée</td></tr>
+<tr><td>6</td><td>Vous, puis Claude</td><td>Exporter deux nomenclatures de Revit (murs et sols : type, niveaux, décalages, longueur, épaisseur, identifiant) en texte. Je calcule l'empreinte du <code>.rvt</code> et des exports, et je rédige le rapport du lot.</td><td>Référence figée, rapport à valider</td></tr>
+</table>
+
+<h2>3. Les questions à l'architecte</h2>
+<table>
+<tr><th style="width:28%">Point</th><th>Question</th><th style="width:22%">Ce qu'il bloque</th></tr>
+<tr><td>Écart de 60 cm, <code>EST-PIGNION</code></td><td>Le décalage de 60 cm relevé au lot 1 est-il voulu, ou une erreur du plan ?</td><td>Position d'un voile de façade</td></tr>
+<tr><td>Partie à −0,65</td><td>Où se trouve exactement la partie du RDC à −0,65, et quelle est sa limite ?</td><td>Découpage du sol, pli de dalle</td></tr>
+<tr><td>Sol du RDC</td><td>Épaisseur et nature : 23 cm lus sur la coupe ; <code>EC_DALLE_BA_23</code> ou <code>EC_DALLE_DAP_16+5+2</code> ? Le second, à trois couches, est refusé par la règle <code>BIM-SOL-001</code>.</td><td>Création du sol (EF-6)</td></tr>
+<tr><td>Dalle à +1,75</td><td>Épaisseur de la dalle à +1,75.</td><td>Haut des voiles intérieurs (EF-6, <code>BIM-VOI-007</code>)</td></tr>
+</table>
+
+<h2>4. Le chronométrage</h2>
+<ul>
+<li><strong>Compté :</strong> lecture du plan, modélisation, relecture et corrections, jusqu'à ce que vous jugiez la maquette livrable.</li>
+<li><strong>Non compté :</strong> préparation du fichier de départ (étape 3), attente des réponses de l'architecte, pauses. C'est la même règle que pour Chatouf : sa mise en place n'est pas comptée.</li>
+<li><strong>Carnet :</strong> une ligne par séance, avec l'heure de début, l'heure de fin et ce qui a été fait. Je vous fournis un modèle à remplir.</li>
+<li>Les réponses de l'architecte arrivent <strong>avant</strong> la modélisation, pour qu'aucune attente ne coupe le chronomètre.</li>
+</ul>
+
+<h2>5. Conditions pour continuer</h2>
+<p><strong>On passe au lot 7 si :</strong> les quatre points sont tranchés par l'architecte, la maquette de référence est terminée et figée, et le carnet de temps est complet. <strong>On revient vers vous si :</strong> une réponse de l'architecte manque (le lot 7 ne pourrait pas créer l'élément concerné), ou si le carnet est interrompu sans possibilité de reconstituer le temps.</p>
+
+<h2>6. Coût, limites et risques</h2>
+<ul>
+<li><strong>Coût :</strong> 0 $ d'appel à un modèle, pas de quota Codex. Votre temps est justement ce que l'on mesure ; je ne l'estime pas.</li>
+<li><strong>Version :</strong> le cahier des charges prévoit Revit 2026 ; la référence est faite sur Revit 2027, comme vous l'avez décidé (D-036). Le temps et la géométrie ne devraient pas en dépendre.</li>
+<li><strong>Biais connu :</strong> vous connaissez déjà ce plan, par les lots 1 à 5. Votre temps sera sans doute un peu plus court qu'un premier passage, ce qui rend le critère « deux fois moins » plus exigeant pour Chatouf, pas moins.</li>
+<li><strong>Mesure d'un seul passage :</strong> un seul chronométrage, un seul RDC. Le résultat vaudra pour ce cas.</li>
+<li><strong>Hors du lot :</strong> le calcul de comparaison entre votre maquette et celle de Chatouf. Le cahier des charges le fixe au lot 7.</li>
+</ul>
+</body>
+</html>

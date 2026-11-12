@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 6 — Guide</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; line-height: 1.42; color: #1f2933; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2pt; color: #12344d; }
+  .sous { color: #52606d; margin: 0 0 10pt; }
+  h2 { font-size: 12.5pt; color: #12344d; margin: 13pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul { margin: 4pt 0; padding-left: 16pt; } li { margin: 2.5pt 0; }
+  .step { display: flex; gap: 8pt; border-top: 1px solid #e4e7eb; padding: 5pt 0; break-inside: avoid; }
+  .id { font-weight: 700; color: #12344d; min-width: 26pt; }
+  .see { color: #1a7f4b; }
+  .stop { background: #fdecea; border-left: 4px solid #c53030; padding: 7pt 10pt; margin: 6pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+  th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+  td { border: 1px solid #cbd2d9; padding: 7pt 6pt; }
+  code { font-family: Consolas, monospace; font-size: 9.2pt; }
+</style>
+</head>
+<body>
+<h1>Lot 6 — Guide</h1>
+<p class="sous">Fichier de départ, modélisation à la main et carnet de temps · Revit 2027 · réponses de l'architecte intégrées (D-046)</p>
+
+<div class="stop"><b>Trois règles.</b> Le chronomètre ne tourne qu'à partir de l'étape M1. Le fichier <code>DEPART_RDC.rvt</code> n'est plus jamais modifié une fois l'étape D6 faite : vous travaillez sur sa copie. Gardez Chatouf fermé pendant tout le lot.</div>
+
+<h2>Partie D — Fichier de départ (non chronométré)</h2>
+<p>Dossier de travail : <code>Revit chatouf\sorties\lot6-reference</code>. Il est déjà créé, avec le carnet <code>carnet-temps.csv</code>.</p>
+<div class="step"><div class="id">D1</div><div><p>Dans Revit 2027 : <i>Fichier › Nouveau › Projet</i>, gabarit <code>00 - WIP\Exemple plans\Gabarit.rte</code>. Enregistrez sous <code>sorties\lot6-reference\DEPART_RDC.rvt</code>.</p></div></div>
+<div class="step"><div class="id">D2</div><div><p>Vue d'élévation : relevez l'altitude des niveaux <code>RDC Archi - PH SS1</code>, <code>R+1 Archi - PH RDC</code> et du niveau suivant. Ils doivent valoir <b>48,80</b>, <b>51,50</b> et <b>54,20</b> NGF (EF-8). Corrigez-les dans ce fichier seulement s'ils diffèrent, jamais dans <code>Gabarit.rte</code>.</p><p class="see">Notez les trois valeurs lues, avant correction.</p></div></div>
+<div class="step"><div class="id">D3</div><div><p>Ouvrez la vue en plan <code>RDC Archi - PH SS1</code>. <i>Insérer › Importer CAO</i>, fichier <code>Exemple plans\DXF\2026.10.30_BON-A-RDC.dxf</code>, avec : <b>Vue courante uniquement</b> coché, unités d'import <b>mètres</b>, positionnement <b>Automatique – origine à origine</b>.</p><p class="see">Le plan du RDC apparaît, à la bonne échelle (un voile de façade mesure 20 cm).</p></div></div>
+<div class="step"><div class="id">D4</div><div><p>Ne déplacez pas le DXF importé, et ne créez aucun mur ni sol.</p></div></div>
+<div class="step"><div class="id">D5</div><div><p>Enregistrez, puis fermez <code>DEPART_RDC.rvt</code>.</p></div></div>
+<div class="step"><div class="id">D6</div><div><p>Dites-moi « départ prêt ». Je calcule l'empreinte de <code>DEPART_RDC.rvt</code> et j'en fais la copie <code>REFERENCE_RDC.rvt</code>, sur laquelle vous travaillerez. Le lot 7 partira d'une autre copie du même départ.</p></div></div>
+
+<h2>Partie M — Modélisation à la main (chronométrée)</h2>
+<div class="step"><div class="id">M1</div><div><p>Ouvrez <code>REFERENCE_RDC.rvt</code>. Notez l'heure de début dans le carnet. Le chronomètre tourne.</p></div></div>
+<div class="step"><div class="id">M2</div><div><p>Modélisez les <b>voiles</b> et le <b>sol</b> du RDC selon les 19 fiches, avec les types <code>EC_</code> du gabarit (pas de <code>AI_</code>). Points tranchés par l'architecte :</p>
+<ul>
+<li>Façade Est pignon : RDC à <b>−0,95</b>, comme les autres façades (le −0,35 est une erreur).</li>
+<li>Sol du RDC : <code>EC_DALLE_BA_23</code>, dessus à −0,95.</li>
+<li>Partie à <b>−0,65</b>, autour de A007 : un sol distinct, arrêté à sa limite ; le pli de dalle n'est pas à poser dans ce lot.</li>
+<li>Voiles intérieurs : arrêtés sous la dalle à +1,75 (20 cm), soit <b>−0,20 m</b> sous <code>R+1 Archi - PH RDC</code>. Voiles extérieurs : jusqu'au dessus de cette dalle.</li>
+</ul></div></div>
+<div class="step"><div class="id">M3</div><div><p>À chaque pause, notez l'heure de fin de séance ; à la reprise, une nouvelle ligne. Enregistrez avant chaque pause.</p></div></div>
+<div class="step"><div class="id">M4</div><div><p>Relisez et corrigez votre maquette. Ce temps compte. Quand vous la jugez livrable, notez l'heure de fin. Le chronomètre s'arrête.</p></div></div>
+<div class="step"><div class="id">M5</div><div><p>Exportez deux nomenclatures en texte (<i>Fichier › Exporter › Rapports › Nomenclature</i>) dans <code>sorties\lot6-reference</code> : <b>murs</b> (identifiant, type, contrainte inférieure, décalage inférieur, contrainte supérieure, décalage supérieur, longueur, épaisseur) et <b>sols</b> (identifiant, type, niveau, décalage, surface, épaisseur). Enregistrez et fermez. Dites-moi « référence prête ».</p></div></div>
+
+<h2>Carnet de temps</h2>
+<p>Une ligne par séance. Les pauses et toute interruption ne sont pas comptées. Vous pouvez aussi remplir <code>sorties\lot6-reference\carnet-temps.csv</code>, au même format.</p>
+<table>
+<tr><th style="width:8%">Séance</th><th style="width:14%">Date</th><th style="width:11%">Début</th><th style="width:11%">Fin</th><th>Ce qui a été fait</th><th style="width:22%">Remarque (interruption…)</th></tr>
+<tr><td>1</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>3</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>4</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>5</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>6</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+</body>
+</html>

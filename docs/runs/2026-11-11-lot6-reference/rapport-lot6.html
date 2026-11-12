@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 6 — Rapport</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1f2933; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+.sous { color: #52606d; margin: 0 0 12pt; }
+h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+p { margin: 4pt 0; }
+ul { margin: 4pt 0; padding-left: 16pt; }
+li { margin: 2.5pt 0; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+tr { break-inside: avoid; }
+.verdict { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 8pt 10pt; margin: 8pt 0; }
+code { font-family: Consolas, monospace; font-size: 9.3pt; }
+.ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+.res { color: #b7791f; font-weight: 600; white-space: nowrap; }
+.non { color: #52606d; font-weight: 600; white-space: nowrap; }
+.sha { font-family: Consolas, monospace; font-size: 8.4pt; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Lot 6 — Rapport</h1>
+<p class="sous">Référence du RDC modélisée à la main et chronométrée · Bâtiment A, gros œuvre · Revit 2027 · 12 novembre 2026 · Aucun développement, aucun appel payant, 0 $</p>
+
+<div class="verdict">
+<strong>Proposition : valider le lot 6 avec six réserves.</strong> La référence existe, elle est figée et son empreinte est consignée. Le temps de modélisation du gros œuvre retenu est de <strong>1 h 00</strong>, déclaré par vous en quatre séances de 15 minutes. Les quatre points ouverts auprès de l'architecte sont levés (D-046). Le fichier de départ commun au lot 7 est prêt. Ce que Claude n'a pas pu contrôler est dit en clair : il n'a ouvert ni le fichier Revit ni le plan, et le temps repose sur votre déclaration.
+</div>
+
+<h2>Ce que le lot devait produire</h2>
+<ul>
+<li>Un <strong>fichier de départ</strong> identique pour la référence à la main et pour l'essai du lot 7 : gabarit, niveaux, plan du RDC importé, aucun élément construit.</li>
+<li>Une <strong>référence</strong> : le RDC du bâtiment A modélisé à la main selon les 19 fiches du coffre, avec un carnet de temps.</li>
+<li>Les <strong>réponses de l'architecte</strong> aux points restés ouverts depuis la brique 2.</li>
+</ul>
+
+<h2>Comment le lot s'est déroulé</h2>
+<table>
+<tr><th style="width:22%">Étape</th><th>Fait</th><th style="width:12%">État</th></tr>
+<tr><td>Questions à l'architecte</td><td>Fiche <code>questions-architecte.pdf</code>, quatre réponses rapportées par vous le 11 novembre : pignon Est à −0,95 (le −0,35 est une erreur de cote), zone à −0,65 confirmée autour de A007, sol du RDC en béton armé de 23 cm, dalle à +1,75 de 20 cm (D-046).</td><td class="ok">Fait</td></tr>
+<tr><td>Fichier de départ (D1 à D5)</td><td>Fait par vous le 12 novembre : nouveau projet depuis <code>Gabarit.rte</code>, DXF du RDC importé, enregistré à 19:46 sous <code>DEPART_RDC.rvt</code>. Niveau <code>RDC Archi - PH SS1</code> lu à 48,80 m, conforme. Les deux niveaux supérieurs n'ont pas été rapportés.</td><td class="ok">Fait</td></tr>
+<tr><td>Empreinte et copie (D6)</td><td>Fait par Claude : SHA-256 du départ consigné, copie <code>REFERENCE_RDC.rvt</code> à empreinte identique, départ passé en lecture seule.</td><td class="ok">Vérifié</td></tr>
+<tr><td>Modélisation (M1 à M4)</td><td>Faite par vous le 12 novembre : sol du RDC, voiles intérieurs, voiles extérieurs, dalle du R+1, puis fenêtres et portes. Référence enregistrée à 21:11.</td><td class="ok">Fait</td></tr>
+<tr><td>Nomenclatures (M5)</td><td>Deux exports CSV : murs (95 lignes) et sols (24 lignes), sans colonne identifiant (champ indisponible dans la nomenclature ; la comparaison du lot 7 se fera par géométrie).</td><td class="ok">Vérifié</td></tr>
+<tr><td>Référence figée</td><td>Fichier et exports en lecture seule, empreintes dans <code>sorties\lot6-reference\empreinte-reference.md</code>.</td><td class="ok">Vérifié</td></tr>
+</table>
+
+<h2>Temps de référence</h2>
+<p>Carnet déclaré par vous, six séances de 15 minutes, de 17:00 à 18:30 :</p>
+<table>
+<tr><th>Séance</th><th>Contenu</th><th style="width:12%">Durée</th><th style="width:22%">Compte pour le gros œuvre</th></tr>
+<tr><td>1</td><td>Sol du RDC, 23 cm</td><td>15 min</td><td class="ok">Oui</td></tr>
+<tr><td>2</td><td>Tous les voiles intérieurs</td><td>15 min</td><td class="ok">Oui</td></tr>
+<tr><td>3</td><td>Tous les voiles extérieurs</td><td>15 min</td><td class="ok">Oui</td></tr>
+<tr><td>4</td><td>Dalle du R+1, 20 cm</td><td>15 min</td><td class="ok">Oui</td></tr>
+<tr><td>5</td><td>Fenêtres sur voiles extérieurs</td><td>15 min</td><td class="non">Non, hors gros œuvre</td></tr>
+<tr><td>6</td><td>Portes du RDC</td><td>15 min</td><td class="non">Non, hors gros œuvre</td></tr>
+<tr><td colspan="2"><strong>Temps de référence du gros œuvre</strong></td><td><strong>1 h 00</strong></td><td></td></tr>
+</table>
+<p>Vous avez confirmé que ces durées sont réelles. Les heures d'horloge du carnet (17:00 à 18:30) ne correspondent pas aux horodatages des fichiers (départ enregistré à 19:46, référence à 21:11) : elles sont prises comme indicatives, seules les durées sont retenues. Le temps de relecture (M4) n'apparaît pas comme séance distincte ; il est considéré inclus dans les séances. C'est le temps que le lot 7 devra battre pour le critère « temps gagné ».</p>
+
+<h2>Contenu de la référence</h2>
+<p>Lecture des deux nomenclatures par Claude. Le fichier Revit n'a pas été ouvert.</p>
+<table>
+<tr><th>Élément</th><th style="width:14%">Nombre</th><th>Détail</th></tr>
+<tr><td>Murs</td><td>95</td><td>506,37 m cumulés. Tous de <code>RDC Archi - PH SS1</code> jusqu'à <code>R+1 Archi - PH RDC</code>.</td></tr>
+<tr><td>dont voiles montant au dessus de la dalle +1,75</td><td>52</td><td><code>EC_VOILE_BA_20</code>, décalage haut 0,00. Vous confirmez que seuls les voiles de façade montent au-dessus de la dalle.</td></tr>
+<tr><td>dont voiles arrêtés sous la dalle</td><td>37</td><td><code>EC_VOILE_BA_20</code>, décalage haut −0,20, conforme à la règle de l'architecte.</td></tr>
+<tr><td>dont voiles de la zone à −0,65</td><td>3</td><td><code>EC_VOILE_BA_20</code>, base relevée de +0,30.</td></tr>
+<tr><td>dont voiles de joint de dilatation</td><td>3</td><td><code>EC_VOILE_BA_18</code>, 15,54 m chacun. Cohérent avec les trois joints relevés au lot 1.</td></tr>
+<tr><td>Murs courts</td><td>8</td><td>0,60 m ou moins, dont six de 0,50 m.</td></tr>
+<tr><td>Sols du RDC</td><td>4</td><td><code>EC_DALLE_BA_23</code> sur <code>RDC Archi - PH SS1</code> : 163,46 + 451,18 + 474,09 m² à 0,00 et 45,98 m² à +0,30 (zone à −0,65, sol distinct comme prévu). Pli de dalle non posé.</td></tr>
+<tr><td>Dalle du R+1</td><td>20</td><td><code>EC_DALLE_BA_20</code> sur <code>R+1 Archi - PH RDC</code> à 0,00 : cinq grandes (6,30 à 475,45 m²) et quinze petites d'environ 5,3 m².</td></tr>
+<tr><td>Portes et fenêtres</td><td>non comptées</td><td>Présentes dans le fichier, hors gros œuvre, non exportées.</td></tr>
+</table>
+<p>Pour mémoire, la lecture automatique du DXF au lot 1 donnait 147 voiles et 425,6 m d'axes. La main en trace moins (95) et plus long (506 m) : des voiles continus là où la lecture coupait aux intersections, et des murs de joint comptés en 18 cm. Ce n'est pas un défaut, c'est une différence de découpage dont la comparaison du lot 7 devra tenir compte.</p>
+
+<h2>Décisions de périmètre prises pendant le lot</h2>
+<ul>
+<li><strong>Dalle du R+1 conservée</strong> dans la référence et ajoutée au périmètre du lot 7 : elle fait partie du gros œuvre du RDC (plancher haut).</li>
+<li><strong>Portes et fenêtres</strong> laissées dans le fichier, exclues du temps de référence ; le lot 7 ne les modélise pas et la comparaison les ignore.</li>
+<li><strong>Colonne identifiant</strong> abandonnée dans les nomenclatures : les identifiants ne sont pas comparables d'un fichier à l'autre.</li>
+</ul>
+
+<h2>Fichiers de référence (hors Git, dossier <code>sorties\lot6-reference</code>)</h2>
+<table>
+<tr><th style="width:26%">Fichier</th><th style="width:12%">Taille</th><th>SHA-256</th></tr>
+<tr><td><code>DEPART_RDC.rvt</code> (lecture seule)</td><td>106 504 192</td><td class="sha">6b0117b5e188f30ff73e54f31c1fd5ef2207b096379b0d8561253526ea126c42</td></tr>
+<tr><td><code>REFERENCE_RDC.rvt</code> (lecture seule)</td><td>108 933 120</td><td class="sha">edb8380d724d2a12c876958344a9f5e86a034fe84c02762b6eebcc74bff96c23</td></tr>
+<tr><td><code>Nomenclature - murs.csv</code> (lecture seule)</td><td>9 599</td><td class="sha">0fa31f7ba1c2017459f62dfc07cfaf8d3f6af64b45fd6f78fe4ccdb67aedddd7</td></tr>
+<tr><td><code>Nomenclature - sols.csv</code> (lecture seule)</td><td>1 516</td><td class="sha">7826284c739c98637aba4469ff7d8a2d39cdbec7fb75a3bbd37f550a69ecc6bd</td></tr>
+<tr><td><code>carnet-temps.csv</code></td><td>409</td><td class="sha">a05e36ff651e958b724c81abcb53fce1fe9b5bede0ca89b03b404dbcfa65b0b8</td></tr>
+</table>
+<p>Le lot 7 partira d'une nouvelle copie de <code>DEPART_RDC.rvt</code>, dont l'empreinte sera vérifiée avant l'essai.</p>
+
+<h2>Ce qui n'a pas été vérifié</h2>
+<ul>
+<li>Claude n'a ouvert ni <code>REFERENCE_RDC.rvt</code> ni le DXF : la position des voiles, leurs jonctions et le contour des sols ne sont pas contrôlés par rapport au plan. Seules les nomenclatures ont été lues.</li>
+<li>Le temps est auto-déclaré, par blocs de 15 minutes, sans mesure indépendante.</li>
+<li>Les altitudes de <code>R+1 Archi - PH RDC</code> et du niveau suivant n'ont pas été rapportées ; les nomenclatures montrent que les voiles et la dalle du R+1 s'y rattachent, sans donner leur valeur.</li>
+<li>Rien n'a été essayé sur Revit 2026 (D-036).</li>
+</ul>
+
+<h2>Réserves proposées</h2>
+<table>
+<tr><th style="width:5%">N°</th><th>Réserve</th></tr>
+<tr><td>1</td><td><strong>Temps auto-déclaré.</strong> 1 h 00 pour le gros œuvre, en blocs de 15 minutes, heures d'horloge incohérentes avec les horodatages des fichiers. La valeur est retenue sur votre confirmation ; elle sert de référence au critère « temps gagné » avec cette incertitude.</td></tr>
+<tr><td>2</td><td><strong>Géométrie non contrôlée.</strong> Aucune comparaison au plan n'a été faite par Claude. L'exactitude de la référence repose sur votre relecture (M4), non consignée comme séance distincte.</td></tr>
+<tr><td>3</td><td><strong>Niveaux supérieurs non rapportés.</strong> Seul le niveau RDC (48,80 m) est confirmé. À relever au premier essai du lot 7, sur la copie du départ.</td></tr>
+<tr><td>4</td><td><strong>Portes et fenêtres dans la référence.</strong> À exclure de la comparaison du lot 7, qui porte sur les murs et les sols seulement.</td></tr>
+<tr><td>5</td><td><strong>Pli de dalle non posé</strong> dans la zone à −0,65 (prévu par le guide, règle <code>BIM-SOL-009</code>). Le lot 7 ne le modélise pas non plus ; la règle reste à traiter plus tard.</td></tr>
+<tr><td>6</td><td><strong>Réserves antérieures.</strong> Celles du lot 4 (D-037), du lot 5A (D-040) et du lot 5B (D-043) restent ouvertes ; résultat valable pour Revit 2027 seulement (D-036).</td></tr>
+</table>
+
+<h2>Suite proposée</h2>
+<ul>
+<li>Acter la décision de validation du lot 6 dans <code>docs/decisions.md</code> (D-047), avec le temps de référence et l'ajout de la dalle du R+1 au périmètre du lot 7.</li>
+<li>Commiter, à votre demande, <code>STATUS.md</code>, <code>docs/decisions.md</code> et le dossier <code>docs/runs/2026-11-11-lot6-reference/</code> (plan, questions, guide, rapport). Les fichiers Revit et les exports restent hors Git.</li>
+<li>Écrire le plan du lot 7 : essai complet de Chatouf sur une copie de <code>DEPART_RDC.rvt</code>, même périmètre que la référence, comparaison par nomenclatures et par <code>controler_lot</code>, mesure du temps et du coût. Lot non autorisé tant que le plan n'est pas validé.</li>
+</ul>
+</body>
+</html>
