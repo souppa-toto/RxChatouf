@@ -358,3 +358,24 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** l'utilisateur valide `docs/runs/2026-11-11-lot6-reference/rapport-lot6.pdf` et le lot 6, avec six réserves : temps auto-déclaré (blocs de 15 min, heures d'horloge incohérentes avec les horodatages des fichiers) ; géométrie non contrôlée par Claude (fichier Revit et DXF non ouverts, relecture M4 non consignée) ; altitudes de `R+1 Archi - PH RDC` et du niveau suivant non rapportées (seul le RDC à 48,80 m est confirmé) ; portes et fenêtres présentes dans la référence, à exclure de la comparaison du lot 7 ; pli de dalle de la zone −0,65 non posé ; réserves antérieures (D-037, D-040, D-043) ouvertes, résultat valable pour Revit 2027 (D-036).
 - **Raison :** la référence existe, est figée (lecture seule, SHA-256 consignés dans `sorties/lot6-reference/empreinte-reference.md`) et répond au besoin des critères « temps gagné » et « exactitude » du lot 7 ; les points ouverts auprès de l'architecte sont levés (D-046).
 - **Conséquence :** **temps de référence du gros œuvre : 1 h 00** (sol du RDC, voiles intérieurs, voiles extérieurs, dalle du R+1 ; quatre séances de 15 min déclarées par l'utilisateur ; portes et fenêtres, 30 min, exclues). Référence : 95 murs (506,37 m), 4 sols `EC_DALLE_BA_23` au RDC dont 45,98 m² à +0,30, 20 sols `EC_DALLE_BA_20` au R+1 ; voiles de 18 cm = joints de dilatation. Périmètre du lot 7 : murs et sols du RDC **et dalle du R+1**, sans portes ni fenêtres ; comparaison par géométrie (type, niveaux, décalages, longueur, épaisseur, surface), pas par identifiant ; départ depuis une nouvelle copie de `DEPART_RDC.rvt` (SHA-256 `6b0117b5…126c42`), empreinte vérifiée avant l'essai. Prochaine étape : plan du lot 7, à valider avant autorisation.
+
+## D-048 — Validation du plan du lot 7, découpé en 7A, 7B, 7C (2026-11-13)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-12-lot7-essai-complet/plan.pdf` : découpage en 7A (outils restants, Codex, 0 $), 7B (fiche validée par l'utilisateur, chronométrée), 7C (essai complet avec Chatouf, appels payants) ; définition de l'exactitude (éléments de la référence retrouvés sur 119, ± 1 cm, découpage non pénalisé, `EC_` et `AI_EC_` équivalents, joints acceptés sous les deux formes) ; mesure du temps du lancement de la lecture du DXF à la maquette acceptée, 30 min au plus ; principe « la fiche validée est lue par l'add-in, jamais recopiée par le modèle » ; `ajuster_niveaux` reporté.
+- **Raison :** la chaîne n'est pas prête pour un RDC complet (un élément par appel, fiche en brouillon, sols non lus, réserves dues) ; le cahier des charges laissait le calcul de l'exactitude au lot 7.
+- **Conséquence :** **aucune partie n'est autorisée.** Prochaine étape : plan d'implémentation de 7A pour `/codex-workflow`, puis autorisation de 7A. 7B et 7C demanderont chacune leur autorisation, 7C avec le plafond de dépense (5 $ proposé) et l'envoi du texte de la fiche et des skills au fournisseur.
+
+## D-049 — Trois points tranchés avant 7A (2026-11-13)
+
+- **Décision :** réponses de l'utilisateur aux questions du plan d'implémentation de 7A :
+  1. Les quinze petits sols du R+1 (environ 5,3 m², balcons probables) sont **retirés du dénominateur** de l'exactitude : 119 → **104 éléments** (95 murs, 4 sols du RDC, 5 sols du R+1). Réserve à porter au rapport du lot 7.
+  2. La référence **ne contient aucune trémie** au RDC. La détection reste prévue dans la lecture du DXF, mais n'est pas un critère.
+  3. Les **voiles du R+1 sont hors périmètre** : la fiche du R+1 ne sert qu'à sa dalle.
+- **Raison :** la lecture du DXF ne détecte pas les balcons de façon sûre ; les laisser dans le compte plafonnerait l'exactitude à 87 %, sous le seuil.
+- **Conséquence :** `comparer_reference.py` reçoit une liste d'exclusions actée (sols du R+1 de moins de 10 m²) et l'écrit dans son rapport ; les cinq grands sols du R+1 restent comptés. 7A reste à autoriser.
+
+## D-050 — Autorisation de 7A, outils restants (2026-11-13)
+
+- **Décision :** l'utilisateur autorise 7A selon `docs/runs/2026-11-12-lot7-essai-complet/plan-implementation-7a.md` (huit tâches), par `/codex-workflow`, une tâche à la fois.
+- **Raison :** plan du lot 7 validé (D-048), trois points tranchés (D-049) ; 7A ne coûte aucun appel payant et précède toute conversation Chatouf.
+- **Conséquence :** Codex écrit, Claude vérifie (tests Python, six compilations, tests console, scripts), revue Codex à la fin. Restent à autoriser séparément : l'installation de l'add-in de 7A dans Revit 2027 et l'essai par script sur la fiche réelle (tâche 8), 7B, 7C.

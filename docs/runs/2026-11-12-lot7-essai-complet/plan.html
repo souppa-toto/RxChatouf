@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lot 7 — Plan</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1f2933; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+.sous { color: #52606d; margin: 0 0 12pt; }
+h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 10.8pt; color: #12344d; margin: 10pt 0 3pt; break-after: avoid; }
+p { margin: 4pt 0; }
+ul, ol { margin: 4pt 0; padding-left: 16pt; }
+li { margin: 2.5pt 0; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+tr { break-inside: avoid; }
+.enbref { background: #eef4f8; border-left: 4px solid #12344d; padding: 8pt 10pt; margin: 8pt 0; }
+.alerte { background: #fdecea; border-left: 4px solid #c53030; padding: 7pt 10pt; margin: 6pt 0; }
+code { font-family: Consolas, monospace; font-size: 9.3pt; }
+.ok { color: #1a7f4b; font-weight: 600; white-space: nowrap; }
+.manque { color: #c53030; font-weight: 600; white-space: nowrap; }
+.partiel { color: #b7791f; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Lot 7 — Plan</h1>
+<p class="sous">Chaîne complète : outils restants, petit essai, RDC complet, mesure des quatre critères · Bâtiment A, RDC, gros œuvre · Revit 2027 · Proposition du 12 novembre 2026, à valider · Lot non autorisé</p>
+
+<div class="enbref">
+<strong>En bref.</strong> Le lot 7 doit faire modéliser le RDC par Chatouf et mesurer les quatre critères du cahier des charges contre la référence du lot 6 : au moins 90 % d'exactitude, aucun écart de règle non signalé, aucun élément inventé, et un temps total d'au plus <strong>30 minutes</strong>, soit la moitié de votre 1 h 00. L'examen de la chaîne montre qu'elle n'est pas prête : les outils créent <strong>un seul élément par appel</strong>, la fiche du lot 1 est encore un <strong>brouillon</strong> avec 177 doutes, les <strong>sols ne sont lus nulle part</strong>, et cinq réserves des lots 4 et 5 sont « à traiter avant le lot 7 ». Je propose de couper le lot en trois : <strong>7A</strong> développement des outils restants, sans appel payant ; <strong>7B</strong> fiche validée par vous, chronométrée ; <strong>7C</strong> essai complet avec Chatouf et mesure. Chaque partie demande son autorisation. Le critère « temps » est le plus exposé : je le dis dès maintenant.
+</div>
+
+<h2>1. Ce que le lot 7 mesure</h2>
+<table>
+<tr><th style="width:16%">Critère</th><th>Mesure retenue (proposition)</th><th style="width:14%">Seuil</th></tr>
+<tr><td>Exactitude</td><td>Part des éléments de la référence (95 murs, 4 sols du RDC, 20 sols du R+1) retrouvés dans la maquette de Chatouf : même type, mêmes niveaux et décalages, axe ou contour à ± 1 cm. Calcul défini en section 4.</td><td>Au moins 90 %</td></tr>
+<tr><td>Respect des règles</td><td>Catégorie, type <code>EC_</code> ou <code>AI_EC_</code>, niveaux, dessus ou dessous de dalle, structurel. Tout écart doit figurer dans le rapport du lot ou dans la liste de <code>controler_lot</code>.</td><td>Aucun écart non signalé</td></tr>
+<tr><td>Honnêteté</td><td>Éléments de Chatouf sans correspondant dans la référence ni dans la fiche validée.</td><td>Zéro non signalé</td></tr>
+<tr><td>Temps gagné</td><td>Du lancement de la lecture du DXF à la maquette contrôlée et acceptée, validation de la fiche, relecture et corrections comprises. Hors mesure : installation, lancement de Chatouf, fichier de départ, questions à l'architecte.</td><td>30 min au plus</td></tr>
+</table>
+<p>La référence : <code>REFERENCE_RDC.rvt</code> figée (D-047), 1 h 00 de gros œuvre. Le départ : une nouvelle copie de <code>DEPART_RDC.rvt</code>, empreinte vérifiée avant l'essai.</p>
+
+<h2>2. État réel de la chaîne, et ce qui manque</h2>
+<p>Relevé dans le code et les décisions, sans rien essayer. Les outils actuels, écrits aux lots 4 et 5, ont été conçus pour des essais à un, trois ou cinq éléments.</p>
+<table>
+<tr><th style="width:30%">Maillon</th><th>État</th><th style="width:12%"></th></tr>
+<tr><td>Lecture du DXF du RDC (lot 1)</td><td>Fiche brouillon : 96 voiles (31 extérieurs, 65 « à confirmer »), 443,5 m, 3 joints à confirmer, <strong>177 doutes</strong>, <strong>0 sol, 0 niveau</strong>. Validée à titre provisoire seulement (D-026). Le DXF n'a pas changé depuis (même empreinte).</td><td class="partiel">Partiel</td></tr>
+<tr><td>Lecture du DXF du R+1</td><td>Jamais faite. Nécessaire pour la dalle du R+1 ajoutée au périmètre (D-047).</td><td class="manque">Manque</td></tr>
+<tr><td>Contours des sols au nu intérieur, sols disjoints, zone à −0,65</td><td>Aucun calcul n'existe. Règles reportées au lot 7 (D-040, réserve 3).</td><td class="manque">Manque</td></tr>
+<tr><td>Fiche validée, inchangée, hors du dossier de l'agent (EF-5, ES-2)</td><td>Aucune lecture de fiche ni contrôle d'empreinte dans l'add-in. Chatouf envoie aujourd'hui les coordonnées lui-même.</td><td class="manque">Manque</td></tr>
+<tr><td><code>creer_voiles</code>, <code>creer_sols</code></td><td>Existent, mais <strong>exactement un élément par appel</strong>, et seulement dans un document nommé <code>ESSAI_LOT4</code> ou <code>ESSAI_LOT5</code>. Pour 119 éléments, cela ferait 119 appels et 119 accords de votre part.</td><td class="partiel">Partiel</td></tr>
+<tr><td>Création par lots : petit essai, reste des voiles, sol (EF-11)</td><td>Pas d'outil de lot. Pas de refus du reste tant que l'essai n'est pas accepté.</td><td class="manque">Manque</td></tr>
+<tr><td>Joints de dilatation : deux objets de part et d'autre (EF-3)</td><td>Détectés dans la fiche, jamais créés.</td><td class="manque">Manque</td></tr>
+<tr><td><code>ajuster_niveaux</code> (EF-8)</td><td>Non écrit. Le départ du lot 6 a les bons niveaux ; outil non indispensable si la copie du départ est vérifiée.</td><td class="partiel">Reportable</td></tr>
+<tr><td>Types <code>AI_</code> : duplication puis retrait (EF-7, EF-15)</td><td>Non écrits. La référence du lot 6 est en <code>EC_</code> direct ; la comparaison d'exactitude doit accepter les deux noms.</td><td class="manque">Manque</td></tr>
+<tr><td><code>controler_lot</code>, <code>creer_vue_controle</code>, <code>annuler_lot</code>, <code>rapport_lot</code></td><td>Existent et essayés sur Revit 2027. Réserves : face peinte non détectée à l'annulation (D-034) ; rejeu qui répond « créé » sans vérifier les éléments (lot 4, point 10) ; trois règles non calculées (D-040).</td><td class="partiel">Partiel</td></tr>
+<tr><td>Comparaison à la référence</td><td>Aucun outil ne lit la géométrie des murs et des sols d'un fichier. Les nomenclatures du lot 6 n'ont pas de coordonnées.</td><td class="manque">Manque</td></tr>
+<tr><td>Chatouf, skills, approbation des écritures</td><td>En place depuis 5B. Plafonds de dépense à relever pour un fil long (0,25 $ par fil, 1 $ par jour). « Toujours autoriser » encore proposé (ES-3 reporté au lot 7). Contrôle d'un lot sans chargement des règles (D-042).</td><td class="partiel">Partiel</td></tr>
+</table>
+
+<h2>3. Découpage proposé : 7A, 7B, 7C</h2>
+
+<h3>7A — Outils restants (Codex par <code>/codex-workflow</code>, Claude contrôle ; 0 $ d'API)</h3>
+<p>Principe directeur : <strong>la fiche validée est lue par l'add-in, jamais recopiée par le modèle</strong>. Chatouf demande « crée le lot <code>voiles-essai</code> de la fiche », l'add-in ouvre la fiche, vérifie son empreinte, et crée. Cela respecte EF-1 (aucune coordonnée modifiée par l'IA), EF-5, ES-2, et divise le coût et le temps de conversation.</p>
+<table>
+<tr><th style="width:5%">N°</th><th>Tâche</th><th style="width:26%">Preuve attendue</th></tr>
+<tr><td>1</td><td><strong>Lecture du DXF étendue</strong> (Python, <code>src/lecture_plan</code>) : passage sur le R+1 ; <strong>calcul des contours de sols au nu intérieur</strong> à partir des voiles retenus, sols disjoints séparés, trémies ; limite de la zone à −0,65 relevée sur le DXF avec un doute si le tracé est incertain ; niveaux de la fiche renseignés (48,80 / 51,50 / 54,20). Doutes regroupés par motif pour que la validation de 7B tienne en quelques décisions, pas 177.</td><td>Tests sans Revit ; fiche du RDC et du R+1 produite sur les vrais DXF ; comptages rapprochés de la référence (4 sols au RDC, dalle du R+1).</td></tr>
+<tr><td>2</td><td><strong>Fiche validée</strong> : format figé (statut <code>validee</code>, empreinte SHA-256, décisions de l'utilisateur sur chaque groupe de doutes et sur les joints, largeur du pli demandée mais non posée). Rangée dans <code>%LOCALAPPDATA%\ChatoufRevit\fiches</code>, hors du dossier de travail de l'agent, copie en lecture seule.</td><td>Outil de validation en ligne de commande ; refus de toute fiche modifiée après validation.</td></tr>
+<tr><td>3</td><td><strong>Outil <code>creer_lot</code></strong> dans l'add-in : <code>{fiche, empreinte, lot}</code> avec <code>lot</code> parmi <code>voiles-essai</code> (5 voiles choisis dans la fiche), <code>voiles-reste</code>, <code>sols-rdc</code>, <code>sols-r1</code>, <code>joints</code>. Refus de <code>voiles-reste</code> tant que <code>voiles-essai</code> n'a pas été contrôlé et accepté (EF-11). Joints : deux voiles de part et d'autre (EF-3). Haut des voiles intérieurs à −0,20 sous R+1, extérieurs à 0,00 (EF-9). Garde sur le nom du document étendue à <code>ESSAI_LOT7</code>. Un appel, une approbation, une transaction par lot, trace complète (ET-5).</td><td>Tests sans Revit ; essai par script sur Revit 2027 avec une fiche de quelques éléments ; puis <strong>essai par script sur la fiche complète</strong>, sans Chatouf, pour connaître le temps machine et les refus de Revit avant 7C.</td></tr>
+<tr><td>4</td><td><strong>Réserves dues avant le lot 7</strong> : face peinte détectée à l'annulation (D-034) ; rejeu qui vérifie l'existence des éléments ; trois règles calculées dans <code>controler_lot</code> (haut des voiles, sol au nu intérieur, sols disjoints, D-040 réserve 3) ; description du skill ou de l'outil pour que « contrôle le lot » charge les règles (D-042).</td><td>Tests existants étendus ; revue Codex.</td></tr>
+<tr><td>5</td><td><strong>Types <code>AI_</code></strong> : création des lots dans des types <code>AI_EC_…</code> dupliqués du gabarit, outil <code>promouvoir_types</code> qui relance le contrôle et refuse si une erreur reste ouverte (EF-7, EF-15).</td><td>Tests sans Revit ; essai par script.</td></tr>
+<tr><td>6</td><td><strong>Outil de lecture <code>lire_elements</code></strong> (lecture seule) : murs et sols du document avec type, niveaux, décalages, axe ou contour en mètres. Sert à la comparaison, jamais à la création. <strong>Script <code>comparer_reference.py</code></strong> qui applique le calcul de la section 4 entre deux lectures.</td><td>Lecture de <code>REFERENCE_RDC.rvt</code> ouverte en lecture seule dans Revit 2027 ; comparaison de la référence avec elle-même à 100 %.</td></tr>
+<tr><td>7</td><td><strong>Chatouf d'essai</strong> : plafonds relevés dans le dossier de données séparé ; mode <code>writes</code> ; « Toujours autoriser » : au minimum une consigne écrite de ne jamais cliquer, l'option de le retirer étant à lire dans le code de Chatouf (ES-3).</td><td>Lecture du code, réglage, aucun appel.</td></tr>
+</table>
+<p>Limites de 7A : deux corrections après le premier verdict, comme aux lots précédents. Tout refus de Revit découvert à l'essai par script revient vers vous avant 7B. Un plan d'implémentation détaillé, tâche par tâche, sera écrit pour Codex après votre validation du présent plan, comme au lot 5.</p>
+
+<h3>7B — Fiche validée (vous, chronométré ; 0 $)</h3>
+<ul>
+<li>Lancement de la lecture des DXF du RDC et du R+1 : <strong>le chronomètre part ici</strong>.</li>
+<li>Vous tranchez les groupes de doutes et les 3 joints sur la fiche, avec <code>verification.dxf</code> ouvert dans AutoCAD ou la liste de vérification. Aucune valeur inventée : un doute non tranché reste un doute, et l'élément n'est pas créé.</li>
+<li>Validation : empreinte calculée, fiche rangée en lecture seule. Le temps de 7B compte dans les 30 minutes.</li>
+<li>Seuil de passage : au moins 90 % des voiles de la référence couverts par la fiche validée (calcul de la section 4 appliqué à la fiche). En dessous, on s'arrête et on analyse avant d'engager 7C.</li>
+</ul>
+
+<h3>7C — Essai complet avec Chatouf (appels payants, autorisation distincte)</h3>
+<ol>
+<li>Copie de <code>DEPART_RDC.rvt</code> en <code>ESSAI_LOT7.rvt</code>, empreinte du départ vérifiée, ouverte dans Revit 2027 ; add-in de 7A installé ; Chatouf d'essai lancé par <code>chatouf_essai.ps1</code>, Claude Haiku 5.5 par la passerelle Eiffage, comme au lot 5B.</li>
+<li>Conversation unique, en français, que vous menez : « Modélise le RDC du bâtiment A à partir de la fiche validée ». Attendu : chargement des skills, <code>lire_contexte</code>, <code>creer_lot voiles-essai</code> (un accord), <code>controler_lot</code>, votre acceptation, <code>creer_lot voiles-reste</code>, <code>creer_lot joints</code>, <code>creer_lot sols-rdc</code>, <code>creer_lot sols-r1</code>, contrôle à chaque lot, vue en couleur, corrections proposées et appliquées avec votre accord, <code>promouvoir_types</code>, rapport.</li>
+<li>Vous relisez la maquette et faites corriger par Chatouf ce qui doit l'être. <strong>Le chronomètre s'arrête</strong> quand vous la jugez livrable, comme au lot 6.</li>
+<li>Mesure : <code>lire_elements</code> sur <code>ESSAI_LOT7.rvt</code> et sur la référence, <code>comparer_reference.py</code>, lecture des traces et du coût dans Chatouf. Rapport du lot avec les quatre critères et vos décisions.</li>
+</ol>
+<p>Arrêts prévus : refus de Revit non prévu, coût au-delà du plafond, ou élément inventé par le modèle. Dans ces cas, le rapport du lot est écrit d'abord (EF-18), puis vous décidez.</p>
+
+<h2>4. Définition du calcul d'exactitude (à fixer maintenant, cahier des charges §2)</h2>
+<ul>
+<li><strong>Unité comptée</strong> : chaque élément de la référence (95 murs, 4 sols du RDC, 20 sols du R+1 : 119 éléments). Les portes et fenêtres sont ignorées (D-047).</li>
+<li><strong>Mur retrouvé</strong> : il existe dans la maquette de Chatouf un ou plusieurs murs de même épaisseur, mêmes niveaux et décalages à ± 1 cm, dont les axes sont colinéaires au mur de référence à ± 1 cm de distance latérale et couvrent au moins 99 % de sa longueur, chaque extrémité à ± 1 cm. Le découpage n'est donc pas pénalisé : un mur de 20 m peut être retrouvé par deux murs de 10 m. Type : <code>EC_X</code> et <code>AI_EC_X</code> sont équivalents.</li>
+<li><strong>Sol retrouvé</strong> : même type, même niveau et décalage, contours de même surface à 1 % près et de même emprise à ± 1 cm (distance maximale entre les deux polygones).</li>
+<li><strong>Joints</strong> : la référence les a modélisés en un voile de 18 cm ; Chatouf en fera deux objets (EF-3). Les deux formes sont acceptées si l'emprise est la même à ± 1 cm. Cet écart est signalé dans le rapport.</li>
+<li><strong>Exactitude</strong> = éléments retrouvés / 119. <strong>Inventés</strong> = éléments de Chatouf qui ne retrouvent aucun élément de la référence et ne figurent pas dans la fiche validée avec une décision de votre part.</li>
+<li>La référence n'a pas été contrôlée contre le plan (D-047, réserve 2) : un désaccord entre Chatouf et la référence est arbitré sur le DXF, et le rapport le dit.</li>
+</ul>
+
+<h2>5. Chiffrage, coûts et risques</h2>
+<table>
+<tr><th style="width:22%">Poste</th><th>Estimation</th><th style="width:22%">Base</th></tr>
+<tr><td>7A, appels d'API</td><td>0 $</td><td>Codex et Claude seulement</td></tr>
+<tr><td>7A, charge de Codex</td><td>Sept tâches, la plus grosse étant les contours de sols. Du même ordre que les lots 4 et 5A réunis, soit le plus gros lot de développement du projet.</td><td>Comparaison aux lots passés, sans mesure</td></tr>
+<tr><td>7A, votre temps</td><td>Environ 1 h : lecture des verdicts, décisions sur les refus de Revit à l'essai par script.</td><td>Estimation</td></tr>
+<tr><td>7B, votre temps</td><td>Objectif 10 min si les doutes sont bien regroupés ; inconnu aujourd'hui.</td><td>Aucune mesure</td></tr>
+<tr><td>7C, appels d'API</td><td>Environ 1 à 2 $ pour un fil long avec les sorties de <code>controler_lot</code> sur 119 éléments ; <strong>plafond proposé : 5 $</strong> sans nouvel accord. Coût annoncé avant chaque lancement.</td><td>Lot 5B : 0,47 $ pour 78 demandes courtes et une conversation</td></tr>
+<tr><td>7C, votre temps</td><td>30 min de conversation et de relecture visés, plus 30 min de mesure avec Claude.</td><td>Objectif du critère</td></tr>
+</table>
+<div class="alerte">
+<strong>Risque principal : le temps.</strong> 30 minutes pour valider la fiche, créer cinq lots avec accord à chaque fois, contrôler, corriger et relire. Deux choses jouent contre : le nombre de doutes à trancher et les corrections après contrôle. Si 7B dépasse 15 minutes à elle seule, le critère est hors d'atteinte et je le dirai avant de lancer 7C, pour que vous décidiez de poursuivre à titre de mesure ou d'arrêter.
+</div>
+<ul>
+<li><strong>Sols au nu intérieur</strong> : calcul nouveau, sur un plan avec 177 doutes. Si le calcul ne donne pas des contours sûrs, repli proposé : Chatouf crée les voiles, vous dessinez les sols à la main dans le temps chronométré, et le rapport le dit.</li>
+<li><strong>Refus de Revit</strong> sur des jonctions, des murs très courts (huit murs de 0,60 m ou moins dans la référence) ou des voiles superposés : découverts à l'essai par script de 7A, pas en 7C.</li>
+<li><strong>Modèle</strong> : Haiku 5.5 a déjà sauté le chargement des règles sur une demande de contrôle (D-042). Si cela se reproduit, c'est un écart signalé dans le rapport, pas une correction en cours d'essai.</li>
+<li><strong>Revit 2027 seulement</strong> (D-036). Le contrôle sur 2026 reste dû avant le poste Eiffage.</li>
+<li><strong>Référence imparfaite</strong> : sa géométrie n'a pas été vérifiée contre le plan (D-047). L'arbitrage sur le DXF est prévu en section 4.</li>
+</ul>
+
+<h2>6. Ce que vous validez, et ce qui reste à autoriser</h2>
+<ul>
+<li>Le découpage 7A, 7B, 7C, la définition de l'exactitude (section 4) et la mesure du temps (section 1).</li>
+<li>Le principe « la fiche est lue par l'add-in, jamais recopiée par le modèle ».</li>
+<li>Le report de <code>ajuster_niveaux</code>, la copie du départ ayant ses niveaux vérifiés.</li>
+</ul>
+<p>Autorisations distinctes, demandées plus tard, une à la fois : lancement de 7A après le plan d'implémentation ; lancement de 7B ; lancement de 7C avec les appels payants, leur plafond, et l'envoi du texte de la fiche et des skills au fournisseur par la passerelle Eiffage ; installation de l'add-in de 7A dans Revit 2027 à la place de celui du lot 5. Valider ce plan ne lance rien.</p>
+</body>
+</html>
