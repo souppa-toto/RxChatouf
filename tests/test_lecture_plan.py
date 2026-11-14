@@ -1,6 +1,7 @@
 """Tests synthétiques sans donnée réelle."""
 import contextlib
 import csv
+import hashlib
 import io
 import itertools
 import json
@@ -65,6 +66,11 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(sum(s['calque']=='LOT1_VOILE_AXE' for s in checked['segments']),1)
         self.assertEqual(sum(s['calque']=='LOT1_VOILE_RETENU' for s in checked['segments']),4)
         self.assertTrue(files['liste_verification.csv'].startswith(b'\xef\xbb\xbf'))
+        rows=list(csv.DictReader(io.StringIO(files['liste_verification.csv'].decode('utf-8-sig')),delimiter=';'))
+        self.assertEqual(rows[-1]['type'],'empreinte_brouillon')
+        self.assertEqual(rows[-1]['id'],hashlib.sha256(files['fiche_brouillon.json']).hexdigest())
+        self.assertTrue(all(not v for k,v in rows[-1].items() if k not in ('type','id')))
+        self.assertEqual(bilan(self.output/'liste_verification.csv')['voiles_retenus'],1)
         self.assertNotIn('sols',result); self.assertNotIn('niveaux',result)
 
     def test_mur_20_3_11(self):
@@ -83,7 +89,7 @@ class LecturePlanTests(unittest.TestCase):
             expected_walls,expected_joints,_,_=geometrie(lire_dxf(dxf(entities)),configuration(self.cfg))
             result=self.analyze(entities)
             self.assertEqual(result['voiles'],arrondir(expected_walls))
-            self.assertEqual([{k:v for k,v in j.items() if k not in ('trace','voiles_coupes')}
+            self.assertEqual([{k:v for k,v in j.items() if k not in ('trace','voiles_coupes','voiles_joint_proposes','trace_non_bornee','reperes')}
                               for j in result['joints']],arrondir(expected_joints))
 
     def test_v2_determinisme_quatre_fichiers(self):
@@ -185,7 +191,9 @@ class LecturePlanTests(unittest.TestCase):
         entities=self.wall()+entity('TEXT','J',[(10,2),(20,.1),(1,'JD')])+entity('MTEXT','K',[(10,1),(20,1),(3,'note '),(1,'JD ici')])
         entities+=entity('TEXT','L',[(10,20),(20,20),(1,'ADJDX')])
         r=self.analyze(entities)
-        self.assertEqual(len(r['joints']),2); self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
+        self.assertEqual(len(r['joints']),1); self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
+        self.assertEqual(len(r['joints'][0]['reperes']),2)
+        self.assertEqual(r['joints'][0]['handles_sources'],['J','K'])
         self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
 
     def test_configuration_zone(self):
@@ -270,7 +278,7 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(len(r['joints']),1)
         self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
         self.assertEqual(r['resume']['types_ignores']['MTEXT'],1)
-        self.assertEqual(sum(d['motif']=='Tracé du joint non déduit' for d in r['doutes']),1)
+        self.assertEqual(sum(d['motif']=='Tracé du joint non borné' for d in r['doutes']),1)
         self.assertFalse(any('extrusion' in d['motif'] for d in r['doutes']))
 
     def test_autres_calques_uniquement_compteurs(self):

@@ -415,3 +415,27 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** l'utilisateur choisit de **tracer lui-même la limite** d'une zone décalée (ici la zone à −0,65) dans le DXF de vérification sous AutoCAD, pendant la validation de la fiche, sur le calque dédié `LIMITE_NIVEAU`, avec sa cote en texte à côté. La validation de la fiche lit ce tracé.
 - **Raison :** le DXF du RDC ne contient aucun texte de cote ; la zone venait des coupes et de l'architecte. Le tracé par l'utilisateur vaut pour tout projet.
 - **Conséquence :** la tâche 1 garde la proposition automatique quand un texte de cote existe et crée le calque `LIMITE_NIVEAU`, vide ou avec les propositions ; la tâche 2 (`valider`) lit les polylignes de ce calque dans le DXF rendu par l'utilisateur et leur texte de cote. La lecture des coupes et façades reste le chantier d'après le lot 7.
+
+## D-057 — Joints de dilatation sur les plans et dans la maquette (2026-11-14)
+
+- **Décision :** réponse de l'utilisateur : **le trait du joint n'est pas dessiné** sur les plans, seul le repère `JD` l'indique. Là où il y a des murs le long du joint, l'utilisateur modélise **deux voiles, de part et d'autre du JD**. Leur hauteur est celle des voiles extérieurs (dessus de dalle à dessus de dalle).
+- **Raison :** l'hypothèse de Claude du 2026-11-13 (deux voiles de 20 cm séparés de quelques centimètres) était fausse et n'avait pas été vérifiée sur le plan (`verdict-2.md`, passage 2).
+- **Conséquence :** la lecture déduit le joint des voiles situés le long du repère `JD`, proposés en classe `joint`, confirmés sur la fiche ; deux repères le long des mêmes voiles forment un seul joint ; la trace locale suit l'axe de ces voiles ; les voiles qui la croisent sont coupés (EF-3). La règle de la paire séparée de 0,5 à 8 cm est retirée.
+
+## D-058 — Voiles de joint désignés par l'utilisateur, troisième correction de la tâche 2 (2026-11-14)
+
+- **Décision :** l'utilisateur autorise une troisième correction de la tâche 2, au-delà de la limite du workflow. Les voiles de joint sont **désignés par l'utilisateur sur la fiche** (verdict `joint` sur la ligne du voile) ; les propositions automatiques ne sont qu'une aide ; la validation calcule la trace et les coupes à partir des voiles **confirmés**.
+- **Raison :** après deux corrections, la règle de proximité rattache chaque repère `JD` à une façade voisine et coupe des façades à tort (`verdict-2.md`, passage 3).
+- **Conséquence :** quelques lignes de plus à remplir en 7B. Le test `test_joints_prudence` du lot 1 est adapté à la réunion des repères (D-057).
+
+## D-059 — Quatrième correction de la tâche 2 (2026-11-14)
+
+- **Décision :** l'utilisateur autorise une quatrième correction de la tâche 2, sur les deux constats de la revue Codex (`revue-t2.md`) : la liste de décisions est liée à l'empreinte de l'analyse dont elle vient, toute discordance est refusée ; une zone dessinée dans un bloc AutoCAD est refusée clairement.
+- **Raison :** une liste remplie sur une ancienne analyse appliquerait ses verdicts à d'autres voiles sans alerte ; une zone dans un bloc serait ignorée sans refus.
+- **Conséquence :** correction courte, puis revue limitée.
+
+## D-060 — Hauteur des voiles de cage et relevé du contrôle en tâche 3 (2026-11-14)
+
+- **Décision :** réponses de l'utilisateur avant le brief de la tâche 3 : les **voiles de cage montent jusqu'au niveau supérieur, décalage haut 0**, comme les voiles extérieurs et de joint ; le relevé `DernierControle` écrit par `controler_lot`, nécessaire à EF-11, est **avancé de la tâche 5 à la tâche 3**.
+- **Raison :** choix métier de l'utilisateur pour les cages ; sans le relevé, `voiles-reste`, `joints` et `cages` resteraient refusés jusqu'à la tâche 5.
+- **Conséquence :** avec la trémie au nu intérieur des voiles de cage (D-053), la dalle recouvre l'épaisseur de ces voiles : recouvrement à surveiller au calcul des sols (tâche 4) et à l'essai. La tâche 5 garde le rejeu vérifié, la face peinte et les règles BIM.

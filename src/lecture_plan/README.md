@@ -34,6 +34,7 @@ Les noms ci-dessous sont fictifs ; les autres réglages sont facultatifs :
   "recouvrement_minimal": 0.30,
   "longueur_minimale_segment": 0.30,
   "longueur_max_baie": 3.50,
+  "distance_joint": 1.50,
   "aire_min_cage": 2,
   "aire_max_cage": 30,
   "ouverture_max_cage": 1.30,
@@ -242,14 +243,37 @@ le DXF, le nombre de voiles et la longueur cumulée décrivent ces voiles fusion
 Les mesures de couverture des faces sources restent celles de l'appariement :
 une baie supposée n'ajoute aucune longueur à la couverture réellement lue.
 
-Les joints gardent `trace` et `voiles_coupes`. Le tracé est déduit en priorité
-près du texte JD de deux murs parallèles dont les faces en regard sont espacées
-de 0,5 à 8 cm. Le repli utilise un voile voisin, sinon un autre repère JD.
-La droite médiane est prolongée entre les intersections extrêmes avec les faces
-lues des voiles ; aucune enveloppe de sol n'est reconstruite. Après fusion,
-les listes d'identifiants proches et traversés sont recalculées sur les nouveaux
-voiles, sans déplacer la trace. Un joint indéterminé porte le doute fixe
-« Tracé du joint non déduit ».
+Le trait du joint n'est pas dessiné : sa proposition part du texte `JD` (D-057).
+Cette proximité peut désigner une façade voisine. Le champ
+`voiles_joint_proposes` est une aide à la revue, jamais une décision (D-058).
+Les voiles retenus d'au moins 1 m, dont le segment d'axe est à au plus
+`distance_joint` du repère (1,50 m par défaut, seuil strictement positif), sont
+examinés. Le plus long donne la direction dominante ; les voiles parallèles
+à cette direction à 2° près forment `voiles_joint_proposes`. Les égalités de longueur
+sont départagées par identifiant. Le nombre de voiles proposés n'est pas limité
+à deux ; aucune épaisseur ni distance entre murs n'est imposée.
+
+Les repères partageant un voile proposé sont réunis, transitivement, en un joint
+qui garde le plus petit identifiant. `reperes` contient leurs positions et
+`handles_sources` ; les handles du joint sont réunis. Tous ces repères restent
+actifs pour la garde de fusion des baies et visibles dans le DXF, avec le même
+identifiant. Le CSV contient une seule ligne par joint réuni. Après fusion des
+baies, les identifiants de voiles sont réaffectés et les joints partageant un
+voile fusionné sont également réunis.
+
+`trace` suit l'axe du plus long voile proposé. Chaque bout est prolongé jusqu'au
+premier axe de voile retenu non parallèle traversé, avec au plus 30 m de
+prolongement par bout. Un bout pénétrant déjà dans l'épaisseur du voile terminal
+est raccordé à son axe. Les axes non parallèles traversés à l'intérieur de la
+trace, bornes comprises, forment `voiles_coupes`, hors `voiles_joint_proposes`. Un simple
+contact avec un about n'est pas une traversée. Les éventuels morceaux de moins
+de 30 cm seront refusés à la validation. Aucune enveloppe de sol n'est calculée.
+Si un prolongement atteint 30 m, `trace_non_bornee` vaut `true` et le doute fixe
+est « Tracé du joint non borné ». Sans voile proche admissible, `voiles_joint_proposes`
+est vide, `trace` vaut `null`, `trace_non_bornee` vaut `false` et le doute fixe
+est « Tracé du joint non déduit » ; un autre texte JD ne suffit pas à déduire
+une direction. Ces traces et `voiles_coupes` sont affichés pour la revue ;
+la validation ne les utilise pas pour couper les voiles.
 
 `cages` contient des propositions C avec `contour` au nu intérieur de l'anneau,
 `surface_m2`, `voiles_bord`, `portions_bord`, `indices`, `ouvertures`, `classement`,
@@ -308,13 +332,15 @@ ne sont appliqués à ce stade.
 
 Le calque `LIMITE_NIVEAU` existe toujours dans le DXF de vérification, même sans
 proposition automatique. Pendant la validation sous AutoCAD, l'utilisateur y
-trace la limite en polyligne et ajoute sa cote signée en texte à côté, sur le
-même calque. La lecture du DXF ainsi annoté relève de la tâche 2 (`valider`) et
-n'est pas implémentée ici. Aucune limite n'est inventée en l'absence de cote.
+trace une polyligne fermée entourant la zone et place sa cote signée en texte
+à l'intérieur, sur le même calque. `valider` lit ces contours et ces textes.
+Aucune zone n'est inventée à partir d'une simple trace proposée par le lecteur.
 
 `groupes_doutes` regroupe les motifs exacts, triés par nombre décroissant puis
 par motif, avec `nombre`, `ids` et `decision_possible`. Le CSV conserve les lignes
-`voile`, `joint`, `doute` et `groupe` ; `bilan` ignore les groupes dans ses calculs.
+`voile`, `joint`, `doute` et `groupe`, puis une ligne finale `empreinte_brouillon`.
+Son `id` est le SHA-256 des octets du `fiche_brouillon.json` produit ; toutes ses
+autres colonnes sont vides. `bilan` ignore les groupes et cette ligne technique.
 Le DXF conserve les calques historiques et ajoute `JOINT_TRACE` (LINE), `CAGE`
 (anneaux POLYLINE fermés) et `LIMITE_NIVEAU` (LINE). Aucun calque de sol n'est émis.
 
@@ -337,3 +363,164 @@ Ce changement de périmètre ne modifie pas la règle de rejet des extrusions.
 Le calcul des sols et trémies sera réalisé à partir des voiles posés dans Revit,
 dans une tâche ultérieure. Aucun résultat réel de cette reprise n'a été exécuté
 par Codex ; tests et mesures restent à faire par Claude.
+
+## Fiche validée — tâche 2
+
+```text
+python -m lecture_plan valider <fiche_brouillon.json> <decisions.csv> --nom <nom> [--verification <verification.dxf>] [--sortie <dossier>]
+python -m lecture_plan verifier-fiche <fiche_validee.json>
+```
+
+Copier la liste de vérification sous le nom `decisions.csv`, conserver son en-tête
+et son séparateur `;`, remplir les verdicts et ajouter les lignes de paramètres.
+Conserver aussi l'unique ligne `empreinte_brouillon`, sans la modifier ; les
+lignes ajoutées peuvent la suivre. `valider` exige que son empreinte corresponde
+au fichier brouillon fourni. Une empreinte absente, dupliquée ou différente
+provoque un refus demandant de reprendre la liste de la dernière analyse.
+Après une nouvelle analyse, repartir de sa nouvelle liste : les identifiants
+de voiles peuvent avoir changé d'affectation.
+
+Conserver les colonnes `x1`, `y1`, `x2`, `y2` et `epaisseur` des lignes `voile`.
+Elles sont comparées à celles du brouillon, avec une tolérance de 1 mm par
+coordonnée et sur l'épaisseur ; les extrémités peuvent être inversées.
+Une valeur absente, non finie ou un écart est refusé avec l'identifiant du voile,
+y compris pour un voile marqué `non`. Ces contrôles lient les décisions à leur
+analyse avant toute publication.
+Les anciennes valeurs du bilan (`exact`, `faux`, `invente`) ne sont pas des
+verdicts de validation : employer ceux du tableau ci-dessous.
+
+| type | id | Colonnes à remplir | Effet |
+|---|---|---|---|
+| `voile` | identifiant du brouillon | `verdict` : `non`, `oui`, `exterieur`, `interieur`, `joint`, `cage` | Exclusion, conservation de la classe proposée, ou choix explicite de classe |
+| `cage` | identifiant proposé | `verdict` : `oui` ou `non` | Confirmation ou exclusion ; vide vaut exclusion |
+| `joint`, `doute`, `groupe` | identifiant existant | `verdict` | Décision conservée dans la fiche ; aucun voile n'est inventé par une décision de groupe |
+| `niveau` | `bas`, puis `haut` | `x1` : nom du niveau | Deux lignes obligatoires, sans altitude |
+| `dalle` | `superieure` | `x1` : épaisseur en mètres | Obligatoire si un voile intérieur est gardé |
+| `type` | `voile` | `x1` : épaisseur en mètres ; `y1` : nom du type Revit ; `x2` : classe facultative | Type correspondant à chaque épaisseur conservée, à 2 mm près ; priorité au type propre à la classe |
+| `sol` | nom distinct commençant par `sols-` | `x1` : niveau ; `y1` : type ; `x2` : décalage en mètres | Au moins un sol, sans contour |
+| `classe_defaut` | `a_confirmer` | `x1` : `interieur` ou `exterieur` | Classe des voiles à confirmer conservés par `oui` |
+| `voiles_sans_verdict` | `oui` ou `non` | — | Une seule règle ; défaut `non` |
+| `essai` | identifiant de voile | — | Choix facultatif du lot d'essai, au plus cinq voiles après coupe |
+
+Exemples de valeurs fictives : niveaux `Niveau A` et `Niveau B`, types
+`TYPE_MUR_20` et `TYPE_DALLE`, lot `sols-a`. Les noms de niveaux et de types sont
+des choix humains ; leur existence dans Revit sera vérifiée par l'add-in.
+Les nombres CSV acceptent le point ou la virgule décimale, sans unité écrite.
+Par exemple, dans les colonnes `type`, `id`, `x1`, `y1`, `x2`, inscrire
+`type`, `voile`, `0.16`, `TYPE_MUR_16`, puis une classe vide ; une autre ligne
+peut associer `0.20` à `TYPE_MUR_20`. La classe facultative est `exterieur`,
+`interieur`, `joint` ou `cage`. L'ancienne forme `type;voile_exterieur;…` est
+refusée avec un rappel de la nouvelle forme. Parmi les correspondances à 2 mm,
+une règle propre à la classe prime, puis l'épaisseur la plus proche est choisie.
+Deux noms différents à égale distance sont ambigus et refusés. Un doublon
+épaisseur/classe est refusé, même avec une écriture décimale différente.
+L'absence de type indique l'identifiant et l'épaisseur du voile concerné.
+Un voile `à confirmer` conservé sans classe explicite ni `classe_defaut` bloque
+la validation avec son identifiant. Les lignes inconnues, les identifiants
+inconnus et les doublons de décision sont refusés.
+
+Les lignes `limite` sont **refusées**. Les traces proposées par le brouillon
+restent des aides au dessin. Une zone ne provient que d'une polyligne **fermée**
+du calque `LIMITE_NIVEAU` dans le fichier fourni par `--verification`. Il faut
+exactement un TEXT ou MTEXT intérieur, sur ce calque, contenant un nombre signé,
+par exemple `+0.30` ou `+0,30` (décalage par rapport au niveau bas, en mètres).
+Une polyligne ouverte, croisée, sans texte ou avec plusieurs textes est refusée
+avec son identifiant. Les LWPOLYLINE et les anciennes POLYLINE 2D sont reconnues ;
+les courbes et les zones non planes doivent être corrigées. Toute entité sur
+`LIMITE_NIVEAU` dans la définition d'un bloc inséré, même via des blocs imbriqués
+et une insertion sur le calque `0` ou un autre calque, est explicitement refusée :
+« Zone dessinée dans un bloc : redessinez-la directement dans le dessin, sur le
+calque LIMITE_NIVEAU. » Les définitions de blocs non insérés ne créent pas de zone.
+L'unité DXF doit être explicitement le mètre. Les LINE du calque
+ne sont pas transformées en zones. Sans `--verification`, la liste des zones est
+vide. Un texte de cote ne peut pas servir à deux zones. Des décalages différents
+au même milieu de voile sont refusés.
+
+Pour confirmer un voile de joint, inscrire **`joint` dans la colonne `verdict`
+de sa ligne `type=voile`**, en conservant son identifiant. Lui seul autorise la
+classe `joint`. Un `oui` sur une ligne `type=joint`, une proposition automatique
+ou un verdict de voile vide ne la confirment pas. La ligne `type=joint` conserve
+une décision de revue informative ; elle n'annule pas le verdict explicite du
+voile. Si une ancienne fiche propose déjà la classe `joint`, un simple `oui`
+sur le voile est refusé : renseigner sa classe explicitement.
+
+La validation travaille ensuite sur les seuls voiles gardés. Les voiles marqués
+`joint` sont regroupés transitivement lorsqu'ils sont parallèles à 2° près,
+se recouvrent en projection et restent à moins de 1,50 m sur ce recouvrement.
+Les groupes reçoivent les identifiants déterministes `JC0001`, `JC0002`, etc.
+La direction du plus long axe (égalité départagée par identifiant) sert de
+référence ; la droite médiane est à mi-distance des positions transversales
+extrêmes des axes du groupe et couvre leur étendue projetée. Pour deux axes
+parallèles, c'est la droite à égale distance des deux axes.
+
+Chaque bout est prolongé jusqu'au premier voile gardé non parallèle traversé,
+avec au plus 30 m de prolongement par bout. Si une borne manque ou atteint
+30 m, la validation refuse avec l'identifiant du groupe. Elle coupe les voiles
+gardés traversés dans cette trace locale, bornes comprises, hors des membres
+du groupe. **Les `trace` et `voiles_coupes` du brouillon sont ignorés.**
+Les morceaux gardent leur classe et leur type et reçoivent les suffixes `a`,
+`b`, `c`, etc., dans l'ordre des intersections le long de leur axe. Leurs
+milieux déterminent ensuite `decalage_bas_m` dans les zones ; hors zone, il
+vaut 0. Tout morceau de moins de 0,30 m est refusé avec son identifiant.
+
+Un repère JD sans voile confirmé `joint` à moins de 3 m ajoute le doute ouvert
+« Repère JD sans voile de joint confirmé », sans bloquer. Tous les repères
+d'un joint réuni sont examinés ; si l'un reste sans confirmation proche, ce
+joint figure une fois dans `doutes_ouverts` sous son identifiant de brouillon.
+La classe `joint` correspond à la hauteur des voiles extérieurs, de dessus de
+dalle à dessus de dalle (D-057). Cette hauteur sera appliquée à la tâche 3 ;
+la validation Python n'ajoute ici ni hauteur ni altitude.
+
+Une confirmation de cage conserve son contour et ses portions de bord, avec
+réaffectation aux morceaux après coupe. Ses voiles de bord doivent être gardés.
+Les verdicts des voiles restent déterminants : confirmer une cage ne reclasse
+pas une façade partiellement bordée. Un voile simplement gardé par `oui`, dont
+la classe proposée est `cage`, est exclu si aucune cage correspondante n'est
+confirmée. Une classe `cage` explicitement choisie sur la ligne du voile reste
+une décision humaine indépendante.
+
+Les lots sont `voiles-essai`, `voiles-reste`, `joints`, `cages` et les lots
+`sols-…`. Sans lignes `essai`, les cinq plus longs morceaux extérieurs constituent
+l'essai (égalité départagée par identifiant). Un choix explicite peut inclure
+des voiles extérieurs ou intérieurs. Désigner un voile coupé sélectionne tous
+ses morceaux ; leurs identifiants suffixés peuvent aussi être désignés. Un essai
+de plus de cinq morceaux est refusé. Les autres voiles extérieurs et intérieurs
+vont dans `voiles-reste`. Les lots de sols ont une liste de voiles vide ; leur
+description se trouve dans `sols`. Les groupes sans décision sont conservés dans
+`doutes_ouverts` sans bloquer la validation.
+
+La sortie est par défaut `%LOCALAPPDATA%\ChatoufRevit\fiches` ; si cette variable
+est absente, préciser `--sortie`. Tout dossier situé sous le dépôt, y compris
+après résolution d'un lien, est refusé. Le nom comporte 1 à 64 lettres ASCII,
+chiffres, `-` ou `_`, sans extension ; les noms réservés de Windows sont refusés.
+`<nom>.json` et `<nom>.sha256` sont créés exclusivement : aucun des deux fichiers
+existants n'est remplacé. Le JSON est mis en lecture seule. En cas d'erreur de
+publication interceptée, seuls les fichiers créés par cet appel sont retirés.
+Les deux créations ne constituent pas une transaction contre une coupure du
+processus ; choisir un nouveau nom après une publication interrompue.
+
+La fiche contient `version_fiche: 2`, `statut: "validee"`, `nom`, une `date` ISO UTC,
+la `source` du DXF et son SHA-256, `fiche_brouillon_sha256`, `etage`, `niveaux`
+par noms, `dalle_superieure_m` (ou `null` si inutile), `types`, `voiles`, `cages`, `joints`,
+`zones`, `sols`, `lots`, `doutes_ouverts` et `decisions`. Les zones ont toujours
+`source: "trace"`. Aucun contour de sol ni altitude n'est ajouté. Les décisions
+conservent les champs utiles et les remarques, sans recopier les coordonnées
+des doutes écartés. À entrées identiques, seule la date peut varier.
+Chaque voile porte son nom de `type`. La table `types` est une liste triée de
+`{epaisseur, type, classe}` ; `classe` vaut `null` pour une règle commune.
+Le contrôle de format vérifie la concordance entre cette table et chaque voile.
+`joints` décrit les groupes confirmés : `{id, voiles, trace, voiles_coupes}`.
+Les références désignent les identifiants présents dans la fiche validée,
+après découpe : `voiles` contient les membres du groupe, `voiles_coupes` les
+morceaux adjacents aux intersections avec sa trace. Le contrôle vérifie les
+références, les bornes, les groupes et les verdicts explicites des voiles de joint.
+
+`verifier-fiche` compare les octets du JSON à son fichier `.sha256`, contrôle le
+format, les types requis, les géométries, les références et l'affectation unique
+des voiles aux lots, puis affiche les comptages de voiles par lot. Une erreur
+donne le code 2 ; un contrôle réussi donne 0. Le SHA-256 détecte une modification
+accidentelle ; il n'est pas une signature contre la modification des deux fichiers.
+La lecture seule est également une protection contre les modifications accidentelles.
+
+Les tests de validation sont synthétiques et écrits sans exécution de Python
+par Codex. Leur exécution et l'essai sur une fiche réelle restent à faire par Claude.

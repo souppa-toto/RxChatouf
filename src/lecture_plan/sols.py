@@ -58,8 +58,8 @@ def fusionner_baies(voiles,joints,config):
                 if end-start<=.01+EPS or end-start>maximum+EPS: continue
                 gap=[tuple(a[k]+t*u[k] for k in (0,1)) for t in (start,end)]
                 clearance=max(.50,first['epaisseur'],second['epaisseur'])
-                if any(joint.get('position') is not None and
-                       distance_segment(joint['position'],*gap)<clearance for joint in joints): continue
+                if any(rep['position'] is not None and distance_segment(rep['position'],*gap)<clearance
+                       for joint in joints for rep in reperes_joint(joint)): continue
                 if any(joint.get('trace') and croise(*gap,*joint['trace']) for joint in joints): continue
                 if any(croise(*gap,*w['axe']) for k,w in enumerate(pending) if k not in (i,j)): continue
                 ends=[tuple(a[k]+t*u[k] for k in (0,1)) for t in (min(0,lo),max(length,hi))]
@@ -92,19 +92,26 @@ def correspond(texte,motifs):
                          normaliser(texte),re.I) for m in motifs)
 
 
-def actualiser_joints(voiles,joints):
-    """Conserver les traces calculées avant fusion, réaffecter les nouveaux IDs."""
+def actualiser_joints(voiles,joints,voiles_origine):
+    """Réaffecter les voiles proposés après fusion puis réunir les repères."""
+    originals={w['id']:w for w in voiles_origine}
     result=[]
     for joint in joints:
-        cuts=[]
-        if joint.get('trace'):
-            for w in voiles:
-                a,b=w['axe']; p=intersection(*joint['trace'],a,b)
-                if p is not None and distance_segment(p,a,b)<=EPS and min(math.dist(p,a),math.dist(p,b))>.30+EPS:
-                    cuts.append(w['id'])
-        result.append(dict(joint,voiles_coupes=sorted(cuts),
-                           voiles_proches=[w['id'] for w in voiles if distance_segment(joint['position'],*w['axe'])<2]))
-    return result
+        proposed=[]
+        for ident in joint.get('voiles_joint_proposes',[]):
+            old=originals[ident]
+            matches=sorted(w['id'] for w in voiles
+                           if set(old['handles_sources'])<=set(w['handles_sources'])
+                           and all(distance_segment(p,*w['axe'])<=.011 for p in old['axe']))
+            if len(matches)!=1: raise ValueError('Voile du joint non réaffecté après fusion : '+ident)
+            proposed.append(matches[0])
+        result.append(dict(joint,voiles_joint_proposes=sorted(set(proposed))))
+    result=regrouper_joints(result)
+    for joint in result:
+        joint['voiles_proches']=[w['id'] for w in sorted(voiles,key=lambda w:w['id'])
+                                if any(distance_segment(r['position'],*w['axe'])<2
+                                       for r in reperes_joint(joint))]
+    return [localiser_joint(voiles,joint) for joint in result]
 
 
 def anneaux_voiles(voiles):
@@ -414,83 +421,98 @@ def dedans(p, poly):
     return inside
 
 
-def faces_voiles(voiles):
-    """Les deux faces longitudinales exactes, indépendamment du classement."""
+def reperes_joint(joint):
+    """Positions sources, y compris celles d'un joint déjà regroupé."""
+    return joint.get('reperes') or [{'position':joint.get('position'),
+                                   'handles_sources':joint.get('handles_sources',[])}]
+
+
+def regrouper_joints(joints):
+    """Composantes connexes des repères partageant au moins un voile."""
+    pending=sorted(copy.deepcopy(joints),key=lambda j:j['id'])
     result=[]
+    while pending:
+        group=[pending.pop(0)]; ids=set(group[0].get('voiles_joint_proposes',[]))
+        changed=True
+        while changed:
+            changed=False
+            for other in pending[:]:
+                if ids.intersection(other.get('voiles_joint_proposes',[])):
+                    ids.update(other['voiles_joint_proposes']); group.append(other)
+                    pending.remove(other); changed=True
+        base=min(group,key=lambda j:j['id'])
+        markers={(tuple(r['position']),tuple(sorted(r['handles_sources'])))
+                 for j in group for r in reperes_joint(j)}
+        result.append(dict(base,voiles_joint_proposes=sorted(ids),
+                           reperes=[{'position':p,'handles_sources':list(h)} for p,h in sorted(markers)],
+                           handles_sources=sorted({h for _,handles in markers for h in handles}),
+                           voiles_proches=sorted({v for j in group for v in j.get('voiles_proches',[])})))
+    return sorted(result,key=lambda j:j['id'])
+
+
+def paralleles_joint(first,second):
+    a,b=first['axe']; c,d=second['axe']
+    product=math.dist(a,b)*math.dist(c,d)
+    return product>EPS and abs(cross(sub(b,a),sub(d,c)))/product<=math.sin(math.radians(2))+EPS
+
+
+def localiser_joint(voiles,joint):
+    """Suivre le plus long axe proposé, avec au plus 30 m de prolongement par bout."""
+    ids=set(joint.get('voiles_joint_proposes',[]))
+    proposed=sorted((w for w in voiles if w['id'] in ids),
+                    key=lambda w:(-math.dist(*w['axe']),w['id']))
+    if not proposed:
+        return dict(joint,trace=None,voiles_coupes=[],voiles_joint_proposes=[],trace_non_bornee=False)
+    reference=proposed[0]
+    trace,cuts,unbounded=tracer_joint(voiles,reference['axe'],ids)
+    return dict(joint,trace=trace,voiles_coupes=cuts,voiles_joint_proposes=sorted(ids),trace_non_bornee=unbounded)
+
+
+def tracer_joint(voiles,axe,exclus):
+    """Borner un axe fourni aux seuls voiles de la liste, sans choisir sa provenance."""
+    reference={'axe':axe}
+    a,b=sorted(tuple(p) for p in axe)
+    length=math.dist(a,b)
+    if length<=EPS: raise ValueError('Axe de joint nul.')
+    u=tuple(v/length for v in sub(b,a))
+    crossings=[]
     for w in sorted(voiles,key=lambda w:w['id']):
-        a,b=w['axe']; length=math.dist(a,b)
-        if length<=EPS: continue
-        n=(-(b[1]-a[1])/length,(b[0]-a[0])/length)
-        for sign in (-1,1):
-            result.append((tuple(a[k]+sign*n[k]*w['epaisseur']/2 for k in (0,1)),
-                           tuple(b[k]+sign*n[k]*w['epaisseur']/2 for k in (0,1)),w['id']))
-    return result
+        if w['id'] in exclus or paralleles_joint(reference,w): continue
+        c,d=w['axe']; other_length=math.dist(c,d)
+        if other_length<=EPS: continue
+        hit=intersection(a,b,c,d)
+        if hit is None or distance_segment(hit,c,d)>EPS: continue
+        # Un contact avec un about n'est pas une traversée du voile.
+        if min(math.dist(hit,c),math.dist(hit,d))<=EPS: continue
+        t=sum(x*y for x,y in zip(sub(hit,a),u))
+        sine=abs(cross(u,sub(d,c)))/other_length
+        half=w['epaisseur']/(2*sine)
+        crossings.append((t,half,w['id']))
+    # Le bout de l'axe peut déjà pénétrer dans le voile terminal.
+    left=[c for c in crossings if -30-EPS<=c[0] and c[0]-c[1]<=EPS]
+    right=[c for c in crossings if c[0]<=length+30+EPS and c[0]+c[1]>=length-EPS]
+    first_left=min(left,key=lambda c:(abs(c[0]),c[2])) if left else None
+    first_right=min(right,key=lambda c:(abs(c[0]-length),c[2])) if right else None
+    lo=first_left[0] if first_left else -30.
+    hi=first_right[0] if first_right else length+30.
+    trace=[tuple(a[k]+t*u[k] for k in (0,1)) for t in (lo,hi)]
+    cuts=sorted(c[2] for c in crossings if lo-EPS<=c[0]<=hi+EPS)
+    return trace,cuts,(first_left is None or first_right is None
+                       or lo<=-30+EPS or hi>=length+30-EPS)
 
 
-def paire_joint(voiles,p):
-    """Choisir la paire de voiles qui délimite le joint près du repère."""
-    nearby=sorted((w for w in voiles if distance_segment(p,*w['axe'])<3),key=lambda w:w['id'])
-    options=[]
-    for i,w in enumerate(nearby):
-        a,b=w['axe']; length=math.dist(a,b)
-        if length<=EPS: continue
-        u=tuple(x/length for x in sub(b,a)); n=(-u[1],u[0])
-        for other in nearby[i+1:]:
-            c,d=other['axe']; other_length=math.dist(c,d)
-            if other_length<=EPS or abs(cross(u,sub(d,c)))/other_length>math.sin(math.radians(2)): continue
-            left,right=sorted(sum(x*y for x,y in zip(sub(q,a),u)) for q in (c,d))
-            lo,hi=max(0,left),min(length,right)
-            if hi-lo<.30: continue
-            def ordinate(t):
-                q=intersection(tuple(a[k]+t*u[k] for k in (0,1)),
-                               tuple(a[k]+t*u[k]+n[k] for k in (0,1)),c,d)
-                return sum(x*y for x,y in zip(sub(q,a),n))
-            offsets=[ordinate(t) for t in (lo,hi)]
-            gaps=[abs(v)-(w['epaisseur']+other['epaisseur'])/2 for v in offsets]
-            if offsets[0]*offsets[1]<=0 or not all(.005-EPS<=g<=.08+EPS for g in gaps): continue
-            sign=1 if offsets[0]>0 else -1
-            median=[tuple(a[k]+t*u[k]+n[k]*(v/2+sign*(w['epaisseur']-other['epaisseur'])/4)
-                          for k in (0,1)) for t,v in zip((lo,hi),offsets)]
-            options.append((distance_segment(p,*median),-(hi-lo),w['id'],other['id'],median))
-    if not options: return None
-    _,_,first,second,median=min(options)
-    return {'median':median,'ids':[first,second]}
-
-
-def enrichir_joints(voiles,joints):
-    """Paire de faces en regard, puis repli historique ; aucune mutation."""
-    border=[(a,b) for a,b,_ in faces_voiles(voiles)]
+def enrichir_joints(voiles,joints,config=None):
+    """D-057 : direction du plus long voile proche du JD, sans hypothèse de paire."""
+    maximum=(config or {}).get('distance_joint',1.50)
+    if not isinstance(maximum,(int,float)) or not math.isfinite(maximum) or maximum<=0:
+        raise ValueError('distance_joint doit être strictement positive et finie.')
     result=[]
-    for joint in joints:
-        p=joint['position']; origin=p; trace=None; direction=None
-        pair=paire_joint(voiles,p)
-        nearby=sorted((w for w in voiles if distance_segment(p,*w['axe'])<3),key=lambda w:w['id'])
-        if pair:
-            median=pair['median']; origin=median[0]; direction=sub(median[1],median[0])
-        else:
-            old=sorted((w for w in nearby if w['classement']!='extérieur' and distance_segment(p,*w['axe'])<2),
-                       key=lambda w:(distance_segment(p,*w['axe']),w['id']))
-            if old: direction=sub(old[0]['axe'][1],old[0]['axe'][0])
-            else:
-                others=sorted((j for j in joints if j['id']!=joint['id'] and math.dist(p,j['position'])>EPS),
-                              key=lambda j:(math.dist(p,j['position']),j['id']))
-                if others: direction=sub(others[0]['position'],p)
-        cuts=[]
-        if direction and math.hypot(*direction)>EPS:
-            q=tuple(origin[k]+direction[k] for k in (0,1)); hits=[]
-            for a,b in border:
-                hit=intersection(origin,q,a,b)
-                if hit is not None and distance_segment(hit,a,b)<=EPS:
-                    if all(math.dist(hit,h)>EPS for h in hits): hits.append(hit)
-            if len(hits)>=2:
-                hits.sort(key=lambda h:sum(x*y for x,y in zip(sub(h,origin),direction)))
-                trace=[hits[0],hits[-1]]
-            if trace:
-                for w in voiles:
-                    a,b=w['axe']; hit=intersection(*trace,a,b)
-                    if hit is not None and distance_segment(hit,a,b)<EPS and min(math.dist(hit,a),math.dist(hit,b))>.30+EPS:
-                        cuts.append(w['id'])
-        result.append(dict(joint,trace=trace,voiles_coupes=sorted(cuts)))
-    return result
+    for joint in sorted(joints,key=lambda j:j['id']):
+        nearby=sorted((w for w in voiles if math.dist(*w['axe'])>=1-EPS
+                       and distance_segment(joint['position'],*w['axe'])<=maximum+EPS),
+                      key=lambda w:(-math.dist(*w['axe']),w['id']))
+        ids=sorted(w['id'] for w in nearby if paralleles_joint(nearby[0],w)) if nearby else []
+        result.append(dict(joint,voiles_joint_proposes=ids))
+    return [localiser_joint(voiles,joint) for joint in regrouper_joints(result)]
 
 

@@ -64,7 +64,9 @@ class RepriseTests(unittest.TestCase):
 
     def test_jd_sans_trace_empeche_fusion(self):
         walls=[voile('A',(0,0),(3,0)),voile('B',(5,0),(8,0))]
-        joints=enrichir_joints(walls,[{'id':'J0001','position':(4,0),'handles_sources':['JD']}])
+        for w in walls: w['classement']='extérieur'
+        joints=enrichir_joints(walls,[{'id':'J0001','position':(4,0),'handles_sources':['JD']}],
+                              {**self.config,'distance_joint':.5})
         self.assertIsNone(joints[0]['trace'])
         self.assertEqual(joints[0]['voiles_coupes'],[])
         result,doubts=fusionner_baies(walls,joints,self.config)
@@ -309,22 +311,142 @@ class RepriseTests(unittest.TestCase):
         self.assertEqual(proposer_limites([],[],[],self.config),([],[]))
         self.assertEqual(enrichir_joints([],[]),[])
 
-    def test_joint_double_mur_et_identifiants_apres_fusion(self):
-        walls=anneau(10,6)+[voile('P',(5,0),(5,6)),voile('Q',(5.23,0),(5.23,6))]
-        joint={'id':'J0001','position':(5.115,3),'handles_sources':['JD']}
+    def test_joint_voiles_paralleles_et_identifiants_apres_fusion(self):
+        walls=anneau(10,6)+[voile('P',(4,0),(4,6)),voile('Q',(6,0),(6,6))]
+        walls[-1]['epaisseur']=.16
+        joint={'id':'J0001','position':(5,3),'handles_sources':['JD']}
         joints=enrichir_joints(walls,[joint])
         self.assertIsNotNone(joints[0]['trace'])
-        for p in joints[0]['trace']: self.assertAlmostEqual(p[0],5.115)
+        self.assertEqual(joints[0]['voiles_joint_proposes'],['P','Q'])
+        for p in joints[0]['trace']: self.assertAlmostEqual(p[0],4)
+        penetrating=copy.deepcopy(walls)
+        for w in penetrating[-2:]:
+            w['axe']=[(w['axe'][0][0],-.05),(w['axe'][1][0],6.05)]
+        bounded=enrichir_joints(penetrating,[joint])[0]
+        self.assertFalse(bounded['trace_non_bornee'])
+        self.assertEqual(bounded['voiles_coupes'],['V0','V2'])
         # Une fusion indépendante change le numéro de plusieurs voiles.
         walls+=[voile('X',(-8,9),(-6,9)),voile('Y',(-4,9),(-2,9))]
         merged,_=fusionner_baies(walls,joints,self.config)
-        updated=actualiser_joints(merged,joints)
+        updated=actualiser_joints(merged,joints,walls)
         expected=[w['id'] for w in merged if w['handles_sources'] in (['V0'],['V2'])]
         self.assertEqual(updated[0]['voiles_coupes'],sorted(expected))
         self.assertEqual(updated[0]['trace'],joints[0]['trace'])
+        self.assertEqual(updated[0]['voiles_joint_proposes'],sorted(w['id'] for w in merged if w['handles_sources'] in (['P'],['Q'])))
         self.assertEqual([w['id'] for w in merged],[f'V{i:04d}' for i in range(1,len(merged)+1)])
         unresolved=enrichir_joints([],[joint])
         self.assertIsNone(unresolved[0]['trace'])
+
+    def test_joint_local_dans_batiment_en_u(self):
+        # Deux ailes verticales reliées en bas ; le JD traverse l'aile gauche.
+        axes=[((0,0),(12,0)),((12,0),(12,12)),((12,12),(8,12)),((8,12),(8,4)),
+              ((8,4),(4,4)),((4,4),(4,12)),((4,12),(0,12)),((0,12),(0,0))]
+        walls=[voile(f'U{i}',a,b) for i,(a,b) in enumerate(axes)]
+        walls += [voile('P',(0,6),(4,6)),voile('Q',(0,7.4),(4,7.4))]
+        joint=enrichir_joints(walls,[{'id':'J','position':(2,6.7),'handles_sources':['JD']}])[0]
+        self.assertEqual(joint['voiles_joint_proposes'],['P','Q'])
+        self.assertEqual(joint['voiles_coupes'],['U5','U7'])
+        self.assertFalse(joint['trace_non_bornee'])
+        self.assertLess(max(p[0] for p in joint['trace']),4.2)
+        self.assertNotIn('U1',joint['voiles_coupes']); self.assertNotIn('U3',joint['voiles_coupes'])
+        self.assertEqual(joint,enrichir_joints(list(reversed(walls)),
+                         [{'id':'J','position':(2,6.7),'handles_sources':['JD']}])[0])
+
+    def test_joint_un_cote_non_borne_et_about_non_traverse(self):
+        walls=[voile('P',(0,0),(0,5)),voile('Q',(2,0),(2,5)),
+               voile('B',(-2,0),(2,0)),voile('T',(0,5),(2,5)),
+               voile('LOIN',(-2,40),(2,40))]
+        joint=enrichir_joints(walls,[{'id':'J','position':(1,2),'handles_sources':['JD']}])[0]
+        self.assertTrue(joint['trace_non_bornee'])
+        self.assertEqual(joint['voiles_coupes'],['B'])
+        self.assertAlmostEqual(max(p[1] for p in joint['trace']),35)
+
+    def test_joint_voile_unique_long_et_facades(self):
+        walls=[voile('LONG',(0,0),(15,0)),voile('GAUCHE',(-1,-4),(-1,4)),
+               voile('DROITE',(16,-4),(16,4))]
+        joint=enrichir_joints(walls,[{'id':'J','position':(7.5,1),'handles_sources':['JD']}])[0]
+        self.assertEqual(joint['voiles_joint_proposes'],['LONG'])
+        self.assertEqual(joint['trace'],[(-1,0),(16,0)])
+        self.assertEqual(joint['voiles_coupes'],['DROITE','GAUCHE'])
+        self.assertFalse(joint['trace_non_bornee'])
+
+    def test_joint_reperes_reunis_et_garde_baie(self):
+        walls=[voile('LONG',(0,3),(15,3)),voile('A',(0,2),(3,2)),voile('B',(5,2),(8,2))]
+        markers=[{'id':'J0002','position':(4,2),'handles_sources':['T2']},
+                 {'id':'J0001','position':(14,3.5),'handles_sources':['T1']}]
+        original=copy.deepcopy((walls,markers))
+        joints=enrichir_joints(walls,markers)
+        self.assertEqual(len(joints),1); joint=joints[0]
+        self.assertEqual(joint['id'],'J0001')
+        self.assertEqual(joint['handles_sources'],['T1','T2'])
+        self.assertEqual(joint['reperes'],[
+            {'position':(4,2),'handles_sources':['T2']},
+            {'position':(14,3.5),'handles_sources':['T1']}])
+        self.assertEqual(joints,enrichir_joints(list(reversed(walls)),list(reversed(markers))))
+        self.assertEqual((walls,markers),original)
+        merged,_=fusionner_baies(walls,joints,self.config)
+        self.assertEqual(len(merged),3)
+
+    def test_joint_reperes_aux_bouts_et_fusion_transitive(self):
+        walls=[voile('W',(0,0),(15,0))]
+        markers=[{'id':'J2','position':(15,1),'handles_sources':['T2']},
+                 {'id':'J1','position':(0,1),'handles_sources':['T1']}]
+        joint=enrichir_joints(walls,markers)[0]
+        self.assertEqual(joint['id'],'J1'); self.assertEqual(len(joint['reperes']),2)
+        self.assertEqual(joint['voiles_joint_proposes'],['W'])
+        walls=[voile('A',(0,0),(2,0)),voile('B',(4,0),(6,0)),voile('C',(8,0),(10,0))]
+        markers=[{'id':f'J{i}','position':(x,0),'handles_sources':[f'T{i}']} for i,x in enumerate((1,3,7,9),1)]
+        joints=enrichir_joints(walls,markers)
+        self.assertEqual(len(joints),1)
+        self.assertEqual(joints[0]['voiles_joint_proposes'],['A','B','C'])
+        self.assertEqual(len(joints[0]['reperes']),4)
+
+    def test_joint_distance_longueur_et_angle(self):
+        walls=[voile('LONG',(0,0),(15,0)),voile('COURT',(2,1),(2.9,1)),
+               voile('OBLIQUE',(4,.3),(7,.3+3*math.tan(math.radians(1.9)))),
+               voile('AUTRE',(4,.2),(7,.2+3*math.tan(math.radians(2.1))))]
+        marker={'id':'J','position':(5,1.5),'handles_sources':['JD']}
+        joint=enrichir_joints(walls,[marker])[0]
+        self.assertEqual(joint['voiles_joint_proposes'],['LONG','OBLIQUE'])
+        distant={'id':'J','position':(5,1.51),'handles_sources':['JD']}
+        self.assertEqual(enrichir_joints(walls[:1],[distant])[0]['voiles_joint_proposes'],[])
+        self.assertIsNone(enrichir_joints(walls[:1],[distant])[0]['trace'])
+        self.assertEqual(enrichir_joints(walls[:1],[distant],{'distance_joint':2})[0]['voiles_joint_proposes'],['LONG'])
+        self.assertEqual(enrichir_joints([walls[1]],[{'id':'J','position':(2,1),'handles_sources':['JD']}])[0]['voiles_joint_proposes'],[])
+        self.assertEqual(enrichir_joints([voile('M',(0,0),(1,0))],
+                         [{'id':'J','position':(.5,1),'handles_sources':['JD']}])[0]['voiles_joint_proposes'],['M'])
+
+    def test_joints_reunis_exports_et_absence_voile_proche(self):
+        entities=line('A',(0,0),(15,0))+line('B',(0,.2),(15,.2))
+        entities+=entity('TEXT','T1',[(10,0),(20,1.1),(1,'JD')])
+        entities+=entity('TEXT','T2',[(10,15),(20,1.1),(1,'JD')])
+        self.source.write_bytes(dxf(entities))
+        fiche=analyser(self.source,self.output,self.cfg)
+        self.assertEqual(len(fiche['voiles']),1)
+        self.assertEqual(fiche['voiles'][0]['longueur'],15)
+        self.assertEqual(len(fiche['joints']),1)
+        self.assertEqual(fiche['joints'][0]['voiles_joint_proposes'],['V0001'])
+        self.assertEqual(len(fiche['joints'][0]['reperes']),2)
+        with (self.output/'liste_verification.csv').open(encoding='utf-8-sig',newline='') as stream:
+            rows=list(csv.DictReader(stream,delimiter=';'))
+        self.assertEqual([r['id'] for r in rows if r['type']=='joint'],['J0001'])
+        checked=lire_dxf(self.output/'verification.dxf')
+        self.assertEqual(sum(t['texte']=='J0001' for t in checked['textes']),2)
+        self.assertEqual(sum(s['calque']=='JOINT_TRACE' for s in checked['segments']),1)
+        before={p.name:p.read_bytes() for p in self.output.iterdir()}
+        analyser(self.source,self.output,self.cfg)
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
+        self.source.write_bytes(dxf(line('A',(0,0),(15,0))+line('B',(0,.2),(15,.2))+
+                                   entity('TEXT','T',[(10,5),(20,2),(1,'JD')])))
+        fiche=analyser(self.source,self.output,self.cfg)
+        self.assertIsNone(fiche['joints'][0]['trace'])
+        self.assertEqual(fiche['joints'][0]['voiles_joint_proposes'],[])
+        self.assertEqual(sum(d['motif']=='Tracé du joint non déduit' for d in fiche['doutes']),1)
+        self.cfg.write_text(json.dumps({**TEST_CONFIG,'distance_joint':2}),encoding='utf-8')
+        self.assertEqual(analyser(self.source,self.output,self.cfg)['joints'][0]['voiles_joint_proposes'],['V0001'])
+        for value in (-1,0,float('nan')):
+            self.cfg.write_text(json.dumps({**TEST_CONFIG,'distance_joint':value}),encoding='utf-8')
+            with self.assertRaises(ValueError): configuration(self.cfg)
 
     def test_exports_cage_et_limite(self):
         entities=[]

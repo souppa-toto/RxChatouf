@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites
+from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites, reperes_joint
 
 
 def grouper_doutes(doutes):
@@ -36,6 +36,7 @@ DEFAULT = {
     "recouvrement_minimal": 0.30, "longueur_minimale_segment": 0.30,
     "zone_utile": [-1e9, 1e9, -1e9, 1e9],
     "longueur_max_baie": 3.50,
+    "distance_joint": 1.50,
     "aire_min_cage": 2., "aire_max_cage": 30.,
     "ouverture_max_cage": 1.30,
     "motifs_texte_cage": ["ASC", "ESC", "ESCALIER", "ASCENSEUR"],
@@ -69,7 +70,7 @@ def configuration(path=None):
     layers = config["calques_complementaires"]
     if not isinstance(layers, list) or not all(isinstance(s, str) and s for s in layers):
         raise ValueError("Liste des calques complémentaires invalide.")
-    for key in ("tolerance_epaisseur", "tolerance_parallelisme_deg", "tolerance_superposition", "tolerance_fusion", "recouvrement_minimal", "longueur_minimale_segment", "aire_min_cage", "aire_max_cage"):
+    for key in ("tolerance_epaisseur", "tolerance_parallelisme_deg", "tolerance_superposition", "tolerance_fusion", "recouvrement_minimal", "longueur_minimale_segment", "aire_min_cage", "aire_max_cage", "distance_joint"):
         config[key] = nombre(config[key])
         if config[key] <= 0:
             raise ValueError("Les seuils doivent être strictement positifs.")
@@ -1083,10 +1084,12 @@ def verification_dxf(structure,walls,doubts,joints,unite=6,cages=(),limites=()):
         line("VOILE_AXE",a,b); label(a,w["id"])
     for items,layer in ((doubts,"DOUTE"),(joints,"JOINT")):
         for item in items:
-            p = item["position"]
-            if p is None: continue
-            line(layer,(p[0]-.1,p[1]-.1),(p[0]+.1,p[1]+.1))
-            line(layer,(p[0]-.1,p[1]+.1),(p[0]+.1,p[1]-.1)); label(p,item["id"])
+            markers=reperes_joint(item) if layer=='JOINT' else [item]
+            for marker in markers:
+                p = marker['position']
+                if p is None: continue
+                line(layer,(p[0]-.1,p[1]-.1),(p[0]+.1,p[1]+.1))
+                line(layer,(p[0]-.1,p[1]+.1),(p[0]+.1,p[1]-.1)); label(p,item["id"])
     for cage in cages:
         points=cage['contour']
         entity('POLYLINE','CAGE',[(66,1),(70,1),(10,0),(20,0),(30,0)])
@@ -1103,7 +1106,7 @@ def verification_dxf(structure,walls,doubts,joints,unite=6,cages=(),limites=()):
 COLUMNS = ["type","id","x1","y1","x2","y2","longueur","epaisseur","classement","confiance","motif","verdict","remarque"]
 
 
-def liste_csv(walls,doubts,joints,groupes=()):
+def liste_csv(walls,doubts,joints,groupes=(),*,empreinte_brouillon):
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream,fieldnames=COLUMNS,delimiter=";",lineterminator="\r\n")
     writer.writeheader()
@@ -1117,6 +1120,7 @@ def liste_csv(walls,doubts,joints,groupes=()):
             writer.writerow(row)
     for i,groupe in enumerate(groupes,1):
         writer.writerow({'type':'groupe','id':f'G{i:04d}','motif':groupe['motif'],'confiance':groupe['decision_possible']})
+    writer.writerow({'type':'empreinte_brouillon','id':empreinte_brouillon})
     return stream.getvalue().encode("utf-8-sig")
 
 
@@ -1213,15 +1217,17 @@ def analyser(source,sortie,config=None,etage=None):
     data = source.read_bytes()
     plan = lire_dxf(data,cfg)
     walls,joints,doubts,structure = geometrie(plan,cfg)
-    joints = enrichir_joints(walls,joints)
+    joints = enrichir_joints(walls,joints,cfg)
+    walls_before_fusion = walls
     walls,extra = fusionner_baies(walls,joints,cfg)
-    joints = actualiser_joints(walls,joints)
+    joints = actualiser_joints(walls,joints,walls_before_fusion)
     cages,cage_doubts = proposer_cages(walls,plan['textes'],structure,plan['blocs'],cfg)
     classer_bords_cages(walls,cages)
     limites,limit_doubts = proposer_limites(walls,plan['textes'],structure,cfg)
     doubts = [d for d in doubts if d['motif'] != 'Repère JD : tracé du joint à confirmer sur la fiche.']
     extra += cage_doubts+limit_doubts
     extra += [doute('Tracé du joint non déduit',j['position'],j['handles_sources']) for j in joints if j['trace'] is None]
+    extra += [doute('Tracé du joint non borné',j['position'],j['handles_sources']) for j in joints if j.get('trace_non_bornee')]
     doubts.extend(extra)
     doubts.sort(key=lambda d:(d['position'] is None,tuple(d['position'] or ()),d['motif'],d['handles_sources']))
     for i,d in enumerate(doubts,1): d['id']=f'D{i:04d}'
@@ -1249,8 +1255,10 @@ def analyser(source,sortie,config=None,etage=None):
     unite_export = plan["unite"] if plan["unite"] is not None else (6 if walls else 0)
     dxf = verification_dxf(structure,walls,doubts,joints,unite_export,cages,limites)
     report = "Brouillon — rien n'a été vérifié par un humain.\n"+json.dumps(summary,ensure_ascii=False,indent=2,sort_keys=True)+"\nBaies, cages et limites à confirmer.\n"
-    contents = [(json.dumps(fiche,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+"\n").encode("utf-8"),
-                dxf,liste_csv(fiche["voiles"],fiche["doutes"],fiche["joints"],fiche['groupes_doutes']),report.encode("utf-8")]
+    fiche_bytes = (json.dumps(fiche,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+"\n").encode("utf-8")
+    contents = [fiche_bytes,dxf,
+                liste_csv(fiche["voiles"],fiche["doutes"],fiche["joints"],fiche['groupes_doutes'],
+                          empreinte_brouillon=hashlib.sha256(fiche_bytes).hexdigest()),report.encode("utf-8")]
     output.mkdir(parents=True,exist_ok=True)
     publier_sorties(targets,contents,len(walls),validate_targets)
     return fiche
@@ -1268,6 +1276,7 @@ def bilan(path):
                 raise ValueError("CSV invalide : nombre de colonnes incohérent.")
             kind, verdict, ident = (row[k].strip().lower() for k in ("type","verdict","id"))
             if not kind and not ident and not verdict: continue
+            if kind == 'empreinte_brouillon': continue
             if kind not in ("voile","doute","joint","groupe"):
                 raise ValueError("Type de ligne CSV inconnu.")
             if not ident or ident in ids:
@@ -1299,6 +1308,11 @@ def main(argv=None):
     analyze.add_argument('--etage',help='Étiquette libre facultative, sans choix de niveau.')
     review = commands.add_parser("bilan",help="Calculer le bilan d'une liste remplie.")
     review.add_argument("liste")
+    validate = commands.add_parser('valider',help='Appliquer les décisions humaines et publier une fiche immuable.')
+    validate.add_argument('fiche'); validate.add_argument('decisions'); validate.add_argument('--nom',required=True)
+    validate.add_argument('--verification'); validate.add_argument('--sortie')
+    check = commands.add_parser('verifier-fiche',help='Vérifier le format, les lots et le SHA-256.')
+    check.add_argument('fiche')
     args = parser.parse_args(argv)
     try:
         if args.commande == "analyser":
@@ -1306,7 +1320,16 @@ def main(argv=None):
             print(json.dumps(fiche["resume"],ensure_ascii=False,indent=2))
             print("Brouillon produit. Rien n'a été vérifié par un humain.")
             return 2 if any(d["gravite"]=="bloquant" for d in fiche["doutes"]) else 0
-        print(json.dumps(bilan(args.liste),ensure_ascii=False,indent=2))
+        if args.commande in ('valider','verifier-fiche'):
+            from .validation import valider, verifier_fiche
+            if args.commande=='valider':
+                fiche=valider(args.fiche,args.decisions,args.nom,verification=args.verification,sortie=args.sortie)
+                result={'nom':fiche['nom'],'comptages':{lot:len(ids) for lot,ids in sorted(fiche['lots'].items())}}
+            else:
+                result=verifier_fiche(args.fiche)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+        else:
+            print(json.dumps(bilan(args.liste),ensure_ascii=False,indent=2))
         return 0
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError,csv.Error) as exc:
         print(f"Erreur : {exc}",file=sys.stderr)
