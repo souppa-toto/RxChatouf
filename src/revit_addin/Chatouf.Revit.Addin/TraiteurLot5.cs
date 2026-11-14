@@ -1,4 +1,4 @@
-﻿#if ECRITURE
+#if ECRITURE
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Chatouf.Revit.Core;
@@ -22,13 +22,13 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
             {
                 if (doc.IsFamilyDocument) return ResultatLecture.Erreur("Écriture refusée dans un document de famille.");
                 if (doc.IsReadOnly) return ResultatLecture.Erreur("Document en lecture seule.");
-                ValidationLot.Document(doc.Title);
+                ValidationLot.Document(doc.Title, Reglages.Charger(Reglages.DossierParDefaut).DocumentsEcriture);
             }
             ValidationLot.Objet(appel.Arguments, "id_lot");
             var id = ValidationLot.Chaine(appel.Arguments, "id_lot"); ValidationLot.Identifiant(id);
             var trace = depot.Lire(id) ?? throw new ArgumentException("Aucune trace pour ce lot.");
             if (!MemeDocument(doc, trace)) throw new ArgumentException("Chemin du document différent de celui de la trace.");
-            if (trace.Etat != "cree") throw new ArgumentException(trace.Etat == "annule" ? "Lot annulé." : "État indéterminé.");
+            if (trace.Etat is not ("cree" or "cree_partiel")) throw new ArgumentException(trace.Etat == "annule" ? "Lot annulé." : "État indéterminé.");
             if (trace.Demande is null) throw new ArgumentException("Lot créé avant le lot 5 : recréez-le.");
             var resultat = Controler(doc, trace);
             if (vue)
@@ -36,6 +36,10 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
                 if (doc.IsModifiable) return ResultatLecture.Erreur(FileRevit.Occupe);
                 return CreerVue(doc, resultat);
             }
+            depot.Ecrire(trace with { DernierControle = new(DateTimeOffset.UtcNow.ToString("O"), resultat.Bilan,
+                resultat.Constats.Count(c => c.Classement == "erreur"),
+                resultat.Constats.Count(c => c.Classement == "a_verifier"),
+                resultat.Constats.Count(c => c.Classement == "a_reprendre")) });
             return Reponse(new { id_lot = id, resultat.Bilan, resultat.Constats,
                 hors_lot = new { total = resultat.TotalHorsLot, identifiants = resultat.HorsLot, classement = ControleLot.AVerifier }, tolerance_m = ControleLot.ToleranceM });
         }
@@ -45,13 +49,19 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
     internal ResultatControle Controler(Document doc, TraceLot trace)
     {
         VoileLot? voile = null; SolLot? sol = null;
+        Dictionary<string, VoileLot>? voilesFiche = null;
         try
         {
             var demande = trace.Demande!.Value;
-            if (demande.TryGetProperty("voiles", out _)) voile = ValidationLot.Voile(demande);
+            if (trace.Fiche is not null) {
+                voilesFiche = demande.GetProperty("voiles").EnumerateArray().ToDictionary(
+                    v => ValidationLot.Chaine(v,"id_fiche"),
+                    v => v.GetProperty("voile").Deserialize<VoileLot>(DepotLots.Options) ?? throw new ArgumentException("Voile absent."));
+            }
+            else if (demande.TryGetProperty("voiles", out _)) voile = ValidationLot.Voile(demande);
             else if (demande.TryGetProperty("sols", out _)) sol = ValidationLot.Sol(demande);
             else throw new ArgumentException();
-            if (trace.Elements.Length != 1) throw new ArgumentException();
+            if (trace.Fiche is null && trace.Elements.Length != 1) throw new ArgumentException();
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or JsonException)
         { throw new ArgumentException("Demande conservée illisible : recréez le lot."); }
@@ -59,10 +69,14 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
         var altitudes = niveaux.OfClass(typeof(Level)).Cast<Level>().Select(n => RelevesLot4.Metres(n.ProjectElevation)).ToArray();
         var avertissements = doc.GetWarnings();
         var constats = new List<Constat>();
+        if (voilesFiche is not null)
+            constats.AddRange(ControleLot.Manquants(voilesFiche.Keys, trace.Elements.Select(e => e.IdFiche), trace.Refuses));
         foreach (var origine in trace.Elements)
         {
             try
             {
+                if (voilesFiche is not null)
+                    voile = voilesFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de fiche absent du relevé.")];
                 var element = doc.GetElement(new ElementId(origine.Id));
                 if (element?.UniqueId != origine.UniqueId) element = null;
                 using var structure = (element is Wall mur ? (HostObjAttributes)mur.WallType : element is Floor dalle ? dalle.FloorType : null)?.GetCompoundStructure();
@@ -74,7 +88,7 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
             }
             catch { constats.Add(ControleLot.Illisible(origine.Id, "Géométrie ou paramètres indisponibles.")); }
         }
-        var connus = depot.Lister().Where(t => t.Etat == "cree" && MemeDocument(doc, t)).SelectMany(t => t.Elements).ToArray();
+        var connus = ControleLot.ElementsConnus(depot.Lister(), doc.PathName);
         using var murs = new FilteredElementCollector(doc);
         using var sols = new FilteredElementCollector(doc);
         var horsLot = murs.OfClass(typeof(Wall)).WhereElementIsNotElementType().Concat(sols.OfClass(typeof(Floor)).WhereElementIsNotElementType())

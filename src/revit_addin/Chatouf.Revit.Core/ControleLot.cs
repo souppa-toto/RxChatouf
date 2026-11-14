@@ -8,6 +8,23 @@ public sealed record ContexteControle(double[] AltitudesNiveauxM, int CouchesDuT
 
 public static class ControleLot
 {
+    public static ReleveElement[] ElementsConnus(IEnumerable<TraceLot> traces, string cheminDocument) =>
+        traces.Where(t => t.Etat is "cree" or "cree_partiel")
+            .Where(t => string.Equals(t.CheminDocument, cheminDocument, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(t => t.Elements).ToArray();
+
+    public static Constat[] Manquants(IEnumerable<string> idsDemandes, IEnumerable<string?> idsCrees,
+        IEnumerable<RefusLot>? refus)
+    {
+        var crees = idsCrees.Where(id => id is not null).ToHashSet(StringComparer.Ordinal);
+        var motifs = (refus ?? []).GroupBy(r => r.IdFiche, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(r => r.Motif)), StringComparer.Ordinal);
+        return idsDemandes.Distinct(StringComparer.Ordinal).Where(id => !crees.Contains(id))
+            .Select(id => Faire(null, "DEM-PRESENCE", "Voile présent : " + id,
+                motifs.TryGetValue(id, out var motif) ? "Refusé : " + motif : "Absent",
+                false, "Recréer le voile demandé : " + id + ".")).ToArray();
+    }
+
     public static bool EstConnu(long id, string uniqueId, IEnumerable<ReleveElement> elementsDesTraces) =>
         elementsDesTraces.Any(e => e.Id == id && e.UniqueId == uniqueId);
 
@@ -82,6 +99,7 @@ public static class ControleLot
         c.Add(Faire(r.Id,"DEM-NIVEAU",niveaux,Valeur(r,"niveau_bas")+" / "+Valeur(r,"niveau_haut"),
             Valeur(r,"niveau_bas")==demande.NiveauBas&&Valeur(r,"niveau_haut")==demande.NiveauHaut,"Remettre les niveaux "+niveaux+"."));
         c.Add(Decalage(r,"decalage_haut_m",demande.DecalageHaut));
+        c.Add(Decalage(r,"decalage_bas_m",demande.DecalageBas));
         var position=r.Boucles.Length==1 && r.Boucles[0].Length==2 &&
             ((Proche(demande.Debut,r.Boucles[0][0])&&Proche(demande.Fin,r.Boucles[0][1])) ||
              (Proche(demande.Debut,r.Boucles[0][1])&&Proche(demande.Fin,r.Boucles[0][0])));

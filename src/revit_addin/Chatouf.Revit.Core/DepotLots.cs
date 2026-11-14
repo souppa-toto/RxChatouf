@@ -4,8 +4,13 @@ namespace Chatouf.Revit.Core;
 
 public sealed record PointReleve(double X, double Y, double Z);
 public sealed record ReleveElement(long Id, string UniqueId, string Categorie, string Type,
-    Dictionary<string, string> Valeurs, Dictionary<string, double> Mesures, PointReleve[][] Boucles, string[] Avertissements);
-public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null);
+    Dictionary<string, string> Valeurs, Dictionary<string, double> Mesures, PointReleve[][] Boucles, string[] Avertissements,
+    string? IdFiche = null);
+public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null,
+    string? Fiche = null, string? Empreinte = null, string? Lot = null, RefusLot[]? Refuses = null,
+    string? VersionCoffre = null, DernierControleLot? DernierControle = null);
+public sealed record RefusLot(string IdFiche, string Motif);
+public sealed record DernierControleLot(string Date, string Bilan, int NbErreur, int NbAVerifier, int NbAReprendre);
 
 public sealed class DepotLots
 {
@@ -61,7 +66,7 @@ public sealed class DepotLots
     private static void Verifier(TraceLot trace)
     {
         ValidationLot.Identifiant(trace.IdLot);
-        if (trace.Etat is not ("en_attente" or "cree" or "annule")) throw new ArgumentException("État de trace inconnu.");
+        if (trace.Etat is not ("en_attente" or "cree" or "cree_partiel" or "annule")) throw new ArgumentException("État de trace inconnu.");
         if (trace.Elements is null || trace.CheminDocument is null) throw new ArgumentException("Trace incomplète.");
         if (trace.Elements.Any(e => e is null || e.UniqueId is null || e.Categorie is null || e.Type is null ||
             e.Valeurs is null || e.Mesures is null || e.Boucles is null || e.Avertissements is null))

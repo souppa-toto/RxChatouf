@@ -205,7 +205,7 @@ static partial class Suite
                 ControleHttp(e, await Envoyer(e.Port, requete, lectureStricte: true), 401);
             }
         });
-        await TesterMcp(); await TesterFile(); await TesterLot4(); await TesterLot5();
+        await TesterMcp(); await TesterFile(); await TesterLot4(); await TesterLot5(); await TesterLot7();
         Console.WriteLine($"{total - echecs}/{total} contrôles réussis ; {echecs} échec(s). Aucun jeton affiché.");
         return echecs == 0 ? 0 : 1;
     }

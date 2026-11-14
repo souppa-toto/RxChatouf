@@ -5,7 +5,7 @@ namespace Chatouf.Revit.Core;
 
 public sealed record PointLot(double X, double Y);
 public sealed record VoileLot(string Type, string NiveauBas, string NiveauHaut, double DecalageHaut,
-    PointLot Debut, PointLot Fin, bool Structurel);
+    PointLot Debut, PointLot Fin, bool Structurel, double DecalageBas = 0);
 public sealed record SolLot(string Type, string Niveau, bool Structurel, PointLot[] Contour, PointLot[][] Tremies);
 
 /// <summary>Validation en mètres, sans dépendance à Revit. Les boucles sont explicitement fermées.</summary>
@@ -28,6 +28,7 @@ public static class ValidationLot
     }
     public static void Identifiant(string id)
     {
+        if (Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}-(voiles-essai|voiles-reste|joints|cages)\z", RegexOptions.CultureInvariant)) return;
         if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}\z", RegexOptions.CultureInvariant))
             throw new ArgumentException("Identifiant de lot invalide : 1 à 64 lettres ASCII, chiffres, tirets ou soulignements.");
         // Les noms réservés Windows ne sont pas des fichiers ordinaires, même suivis de .json.
@@ -35,13 +36,18 @@ public static class ValidationLot
             throw new ArgumentException("Identifiant de lot réservé par Windows.");
     }
 
-    public static void Document(string titre)
+    public static void NomFiche(string nom)
     {
-        if (titre.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase)) titre = titre[..^4];
-        if (!string.Equals(titre, "ESSAI_LOT4", StringComparison.OrdinalIgnoreCase) && !string.Equals(titre, "ESSAI_LOT5", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Écriture refusée : le document doit s'appeler ESSAI_LOT4.rvt ou ESSAI_LOT5.rvt.");
+        if (!Regex.IsMatch(nom, @"\A[A-Za-z0-9_-]{1,64}\z", RegexOptions.CultureInvariant)) throw new ArgumentException("Nom de fiche invalide.");
+        Identifiant(nom);
     }
-
+    public static void Document(string titre, IReadOnlyList<string>? motifs = null)
+    {
+        motifs ??= new[] { "ESSAI_*" };
+        titre = Path.GetFileNameWithoutExtension(titre);
+        if (!motifs.Any(m => Regex.IsMatch(titre, "\\A" + Regex.Escape(m).Replace("\\*", ".*") + "\\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+            throw new ArgumentException("Écriture refusée : document non autorisé par documents_ecriture.");
+    }
     public static void Objet(JsonElement objet, params string[] noms)
     {
         if (objet.ValueKind != JsonValueKind.Object) throw new ArgumentException("Objet JSON attendu.");

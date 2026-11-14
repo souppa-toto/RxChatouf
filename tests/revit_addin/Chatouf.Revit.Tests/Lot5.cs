@@ -78,7 +78,9 @@ static partial class Suite
             Verifier(depot.Lister().Count==2,"Liste incorrecte"); return Task.CompletedTask; });
         await Test("lot5 : garde de fichier", () => {
             foreach(var t in new[]{"ESSAI_LOT4","essai_lot5","ESSAI_LOT5.rvt"}) ValidationLot.Document(t);
-            foreach(var t in new[]{"ESSAI_LOT6","ESSAI_LOT50","Projet","ESSAI_LOT5 copie"}) RefusLot(()=>ValidationLot.Document(t));
+            foreach(var t in new[]{"Projet","ESSAI"}) RefusLot(()=>ValidationLot.Document(t));
+            ValidationLot.Document("ESSAI_LOT5", ["ESSAI_LOT5"]);
+            RefusLot(()=>ValidationLot.Document("ESSAI_LOT50", ["ESSAI_LOT5"]));
             return Task.CompletedTask; });
         await Test("lot5 : voile conforme, un seul écart voulu", () => {
             var c=Voile(Base()); Verifier(c.All(x=>x.Classement!=ControleLot.Erreur),"Fausse alarme");
@@ -100,7 +102,9 @@ static partial class Suite
             foreach(var d in new[]{.0101,double.NaN,double.PositiveInfinity}) Verifier(Position(Decale(Base(),d))==ControleLot.Erreur,"Écart");
             var r=AvecNiveauHaut(Base(),Demande().NiveauHaut,48.8+2.7000000000000015);
             r=r with {Mesures=new(r.Mesures){["decalage_haut_m"]=1.5e-15}};
-            var c=Voile(r); foreach(var regle in new[]{"DEM-NIVEAU","DEM-DECALAGE","BIM-VOI-003"}) Classe(c,regle,ControleLot.Conforme);
+            var c=Voile(r); foreach(var regle in new[]{"DEM-NIVEAU","BIM-VOI-003"}) Classe(c,regle,ControleLot.Conforme);
+            var decalages=c.Where(x=>x.Regle=="DEM-DECALAGE").ToArray();
+            Verifier(decalages.Length==2 && decalages.All(x=>x.Classement==ControleLot.Conforme),"Décalages bas et haut conformes");
             return Task.CompletedTask;});
         await Test("lot5 : sol conforme, trémie supprimée, sol non structurel, sommet déplacé de 5 cm",()=>{
             var d=new SolLot("EC_DALLE_BA_20",Demande().NiveauBas,true,

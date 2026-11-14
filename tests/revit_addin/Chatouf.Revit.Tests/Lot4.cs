@@ -106,10 +106,10 @@ static partial class Suite
             ValidationLot.Identifiant("lot4-TEST_01"); ValidationLot.Identifiant(new string('a', 64));
             return Task.CompletedTask;
         });
-        await Test("lot4 : garde exacte casse et extension", () =>
+        await Test("lot4 : garde par motif", () =>
         {
             foreach (var titre in new[] { "ESSAI_LOT4", "essai_lot4", "Essai_Lot4.RVT" }) ValidationLot.Document(titre);
-            foreach (var titre in new[] { "ESSAI_LOT40", "ESSAI_LOT4 copie", " ESSAI_LOT4", "ESSAI_LOT4.rvt.rvt" }) RefusLot(() => ValidationLot.Document(titre));
+            foreach (var titre in new[] { "PROJET", " ESSAI_LOT4", "XESSAI_LOT4" }) RefusLot(() => ValidationLot.Document(titre));
             return Task.CompletedTask;
         });
         var contour = new PointLot[] { new(0, 0), new(6, 0), new(6, 4), new(0, 4), new(0, 0) };

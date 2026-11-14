@@ -259,3 +259,18 @@ Un plantage de Revit arrête l’essai. Ces contrôles ne sont pas encore effect
 & "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" build src/revit_addin/Chatouf.Revit.Addin -c Release -p:AnneeRevit=2027 -p:CibleAddin=net10.0-windows -p:Ecriture=true --configfile tests/revit_addin/NuGet.hors-ligne.config -p:NuGetAudit=false
 ```
 Références locales dans `C:\Program Files\Autodesk\Revit 2027`, remplaçable avec `-p:DossierRevit=...`, sans Nice3point. Sorties et intermédiaires sous `bin/Revit2027` et `obj/Revit2027`. Pour le script de poste, `-AnneeRevit 2027` exige `-Variante net10` avec Installer.
+
+## Lot 7A : création des voiles depuis une fiche
+
+La compilation d'essai expose `creer_lot {fiche, empreinte, lot}`. La compilation normale ne l'expose pas.
+Les lots disponibles sont `voiles-essai`, `voiles-reste`, `joints`, `cages`. Les sols sont réservés à la tâche 4.
+Les fiches validées version 2 sont lues dans `dossier_fiches`, par défaut `%LOCALAPPDATA%\ChatoufRevit\fiches`.
+L'empreinte fournie est comparée au SHA-256 des octets du JSON avant utilisation.
+Le réglage `documents_ecriture` accepte une liste de motifs sans casse, avec `*` comme seul joker ;
+son défaut est `["ESSAI_*"]`. Une liste vide interdit toute écriture des lots 4, 5 et 7.
+Les niveaux et types doivent exister par leur nom exact. Les décalages bas viennent de la fiche ;
+les intérieurs s'arrêtent sous la dalle supérieure, les autres classes au niveau haut.
+Un lot vide ne crée ni trace ni transaction. Toute trace déjà présente interdit une nouvelle création.
+Avant les lots suivants, `controler_lot` doit avoir enregistré un contrôle sans erreur du lot d'essai créé.
+La réponse contient les comptages, au plus 50 refus, l'état, l'identifiant de trace et la durée en secondes.
+Les compilations, tests console, tests Python et essais Revit sont à exécuter par le vérificateur.

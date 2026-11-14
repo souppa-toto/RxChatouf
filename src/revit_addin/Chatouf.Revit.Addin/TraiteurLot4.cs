@@ -32,7 +32,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             if (doc is null) return ResultatLecture.Erreur("Aucun document ouvert.");
             if (doc.IsFamilyDocument) return ResultatLecture.Erreur("Écriture refusée dans un document de famille.");
             if (doc.IsReadOnly) return ResultatLecture.Erreur("Document en lecture seule.");
-            ValidationLot.Document(doc.Title);
+            ValidationLot.Document(doc.Title, Reglages.Charger(Reglages.DossierParDefaut).DocumentsEcriture);
             VoileLot? voile = null; SolLot? sol = null;
             switch (appel.Nom)
             {
@@ -74,14 +74,14 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         if (structure is null || structure.LayerCount != 1)
             throw new ArgumentException("Type refusé : une structure composée à exactement une couche est requise (EF-9, D-028).");
     }
-    private static Func<Element> PreparerVoile(Document doc, VoileLot v)
+    internal static Func<Element> PreparerVoile(Document doc, VoileLot v)
     {
         var type = Trouver<WallType>(doc, v.Type, "type de voile");
         if (type.Kind != WallKind.Basic) throw new ArgumentException("Type de voile refusé : WallType Basic requis.");
         Monocouche(type);
         var bas = Trouver<Level>(doc, v.NiveauBas, "niveau bas"); var haut = Trouver<Level>(doc, v.NiveauHaut, "niveau haut");
         if (haut.ProjectElevation <= bas.ProjectElevation) throw new ArgumentException("Le niveau haut doit être supérieur au niveau bas.");
-        var decalage = RelevesLot4.Interne(v.DecalageHaut); var hauteur = haut.ProjectElevation - bas.ProjectElevation + decalage;
+        var decalage = RelevesLot4.Interne(v.DecalageHaut); var decalageBas = RelevesLot4.Interne(v.DecalageBas); var hauteur = haut.ProjectElevation - bas.ProjectElevation + decalage - decalageBas;
         if (!double.IsFinite(hauteur) || hauteur <= 0) throw new ArgumentException("Hauteur résultante non positive ou non finie.");
         var debut = new XYZ(RelevesLot4.Interne(v.Debut.X), RelevesLot4.Interne(v.Debut.Y), bas.ProjectElevation);
         var fin = new XYZ(RelevesLot4.Interne(v.Fin.X), RelevesLot4.Interne(v.Fin.Y), bas.ProjectElevation);
@@ -89,10 +89,12 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         return () =>
         {
             using var ligne = Line.CreateBound(debut, fin);
-            var mur = Wall.Create(doc, ligne, type.Id, bas.Id, hauteur, 0, false, v.Structurel);
+            var mur = Wall.Create(doc, ligne, type.Id, bas.Id, hauteur, decalageBas, false, v.Structurel);
             var contrainte = RelevesLot4.Parametre(mur, BuiltInParameter.WALL_HEIGHT_TYPE);
             var offset = RelevesLot4.Parametre(mur, BuiltInParameter.WALL_TOP_OFFSET);
             contrainte.Set(haut.Id); offset.Set(decalage);
+            var baseOffset = RelevesLot4.Parametre(mur, BuiltInParameter.WALL_BASE_OFFSET); baseOffset.Set(decalageBas);
+            if (Math.Abs(baseOffset.AsDouble() - decalageBas) > 1e-9) throw new InvalidOperationException("Décalage bas non appliqué.");
             if (contrainte.AsElementId() != haut.Id || Math.Abs(offset.AsDouble() - decalage) > 1e-9)
                 throw new InvalidOperationException("Contraintes hautes du voile non appliquées.");
             return mur;

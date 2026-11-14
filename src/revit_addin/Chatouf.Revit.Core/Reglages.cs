@@ -10,6 +10,11 @@ public sealed class Reglages
     [JsonPropertyName("attente_revit_secondes")]
     public int AttenteRevitSecondes { get; init; } = 30;
 
+    [JsonPropertyName("documents_ecriture")]
+    public string[] DocumentsEcriture { get; init; } = ["ESSAI_*"];
+    [JsonPropertyName("dossier_fiches")]
+    public string DossierFiches { get; init; } = Path.Combine(DossierParDefaut, "fiches");
+
     public static string DossierParDefaut => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChatoufRevit");
 
@@ -22,6 +27,7 @@ public sealed class Reglages
             : new Reglages();
         if (valeur.Port is < 1 or > 65535 || valeur.AttenteRevitSecondes is < 1 or > 45)
             throw new IOException("Port ou délai Revit invalide (délai autorisé : 1 à 45 secondes).");
+        if (valeur.DocumentsEcriture is null || valeur.DocumentsEcriture.Any(m => m is null) || string.IsNullOrWhiteSpace(valeur.DossierFiches)) throw new IOException("Réglages des écritures invalides.");
         return valeur;
     }
 }
