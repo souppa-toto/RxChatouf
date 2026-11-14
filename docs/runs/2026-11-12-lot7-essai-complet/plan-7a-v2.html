@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lot 7A — Plan révisé</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; line-height: 1.45; color: #1f2933; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; } .sous { color: #52606d; margin: 0 0 12pt; }
+h2 { font-size: 12.5pt; color: #12344d; margin: 15pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+p { margin: 4pt 0; } ul, ol { margin: 4pt 0; padding-left: 17pt; } li { margin: 2.5pt 0; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; } td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+tr { break-inside: avoid; } code { font-family: Consolas, monospace; font-size: 9.2pt; }
+.enbref { background: #eef4f8; border-left: 4px solid #12344d; padding: 8pt 10pt; margin: 8pt 0; }
+.alerte { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 7pt 10pt; margin: 6pt 0; break-inside: avoid; }
+</style></head><body>
+<h1>Lot 7A — Plan révisé</h1>
+<p class="sous">Version 2, suite au point de direction validé (D-051, D-052) · 13 novembre 2026 · À valider · Rien n'est lancé</p>
+<div class="enbref"><strong>En bref.</strong> Chatouf crée d'abord les voiles depuis la fiche validée, puis il <strong>calcule les sols à partir des voiles posés dans Revit</strong> : contour au nu intérieur des voiles extérieurs, trémies depuis les cages. Le même calcul donne le sol du RDC et la dalle du R+1, sans lire le DXF du R+1. Le code ne contient plus aucune valeur propre au bâtiment A. Dix tâches, 0 $ d'appel payant, essai final sur Revit 2027.</div>
+
+<h2>1. Ce qui change</h2>
+<table>
+<tr><th style="width:38%">Avant</th><th>Maintenant</th></tr>
+<tr><td>Sols devinés dans le DXF</td><td>Sols calculés dans Revit à partir des voiles extérieurs posés</td></tr>
+<tr><td>DXF du R+1 lu pour sa dalle</td><td>Inutile : la dalle du R+1 s'appuie sur les mêmes voiles extérieurs</td></tr>
+<tr><td>Altitudes et calque écrits dans le code</td><td>Niveaux choisis par nom sur la fiche, calques dans une configuration du projet</td></tr>
+<tr><td>Écriture permise sur deux fichiers nommés</td><td>Réglage de l'add-in, par défaut tout fichier <code>ESSAI_*</code></td></tr>
+<tr><td>Façades coupées à chaque baie</td><td>Voiles alignés réunis à travers les baies, comme dans votre référence</td></tr>
+<tr><td>Pas de notion de cage</td><td>Classe « cage » proposée par Chatouf, confirmée par vous, pour les trémies</td></tr>
+</table>
+
+<h2>2. Les dix tâches</h2>
+<table>
+<tr><th style="width:5%">N°</th><th>Tâche</th><th style="width:16%">Qui</th></tr>
+<tr><td>1</td><td>Reprise du lecteur de DXF : retrait du calcul des sols et des valeurs du projet ; voiles réunis à travers les baies ; cages et limites de niveau proposées</td><td>Codex</td></tr>
+<tr><td>2</td><td>Fiche validée : niveaux par nom, classes extérieur, intérieur, joint, cage ; sols sans contour</td><td>Codex</td></tr>
+<tr><td>3</td><td>Création des voiles par lots : essai, reste, joints, cages</td><td>Codex</td></tr>
+<tr><td>4</td><td><strong>Nouveau :</strong> sols calculés à partir des voiles posés, avec trémies et zones décalées</td><td>Codex</td></tr>
+<tr><td>5</td><td>Réserves dues des lots 4 et 5</td><td>Codex</td></tr>
+<tr><td>6</td><td>Types <code>AI_</code> et retrait après contrôle</td><td>Codex</td></tr>
+<tr><td>7</td><td>Lecture de la maquette et calcul d'exactitude contre votre référence</td><td>Codex</td></tr>
+<tr><td>8</td><td>Skills du coffre BIM : méthode des sols et des cages</td><td>Claude</td></tr>
+<tr><td>9</td><td>Scripts d'essai et de vérification</td><td>Codex</td></tr>
+<tr><td>10</td><td>Essai par script dans Revit 2027, sur votre accord pour l'installation</td><td>Claude et vous</td></tr>
+</table>
+<p>Chaque tâche suit le workflow : Codex écrit, Claude exécute les tests et vérifie, deux corrections au plus, revue de Codex.</p>
+
+<h2>3. Limites assumées</h2>
+<ul>
+<li>La dalle du R+1 donnera trois grands sols, votre référence en compte cinq : environ 2 éléments sur 104 seront comptés manquants.</li>
+<li>Le calcul des sols est nouveau et Codex l'écrit sans pouvoir l'exécuter. La géométrie de Revit est nette, ce qui réduit le risque sans l'annuler.</li>
+<li>La lecture générale des plans (PDF, images, autres architectes) reste un chantier après le lot 7.</li>
+</ul>
+
+<h2>4. Trois questions, posées une à la fois</h2>
+<ol>
+<li>Le trou de la dalle d'une cage suit-il le nu intérieur des voiles de cage ?</li>
+<li>Les cages : Chatouf propose un petit anneau fermé de voiles, vous confirmez. Ou sont-elles repérables autrement sur vos plans ?</li>
+<li>La zone basse : limite proposée près du texte −0,65, confirmée par vous, et voiles de la zone avec un décalage bas de +0,30. Est-ce bien votre façon de faire ?</li>
+</ol>
+<div class="alerte">Valider ce plan ne lance rien : la tâche 1 reprise ne partira qu'après vos trois réponses.</div>
+</body></html>

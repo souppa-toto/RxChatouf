@@ -12,15 +12,34 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites
+
+
+def grouper_doutes(doutes):
+    groupes = {}
+    for d in doutes:
+        groupes.setdefault(d['motif'], []).append(d['id'])
+    result = []
+    for motif, ids in sorted(groupes.items(), key=lambda item: (-len(item[1]), item[0])):
+        decision = 'a_trancher_un_par_un'
+        if motif.startswith(('Face libre', 'Portion de structure', 'Voile potentiel', 'Écart non admis', 'Reliquat de voile', 'Baie supposée')):
+            decision = 'confirmer_voile'
+        elif 'écarté' in motif or 'écartée' in motif or 'projection' in motif:
+            decision = 'ignorer'
+        result.append({'motif': motif, 'nombre': len(ids), 'ids': sorted(ids), 'decision_possible': decision})
+    return result
 
 DEFAULT = {
-    "calque_structure": "BDA-Structure",
-    "calques_complementaires": ["BDA-Isolant", "BDA-Cloison", "BDA-cloisons", "02 - cloisons"],
     "epaisseurs": [0.16, 0.18, 0.20], "tolerance_epaisseur": 0.008,
     "tolerance_parallelisme_deg": 0.2,
     "tolerance_superposition": 0.012, "tolerance_fusion": 0.005,
     "recouvrement_minimal": 0.30, "longueur_minimale_segment": 0.30,
-    "zone_utile": [-50, 200, -50, 200],
+    "zone_utile": [-1e9, 1e9, -1e9, 1e9],
+    "longueur_max_baie": 3.50,
+    "aire_min_cage": 2., "aire_max_cage": 30.,
+    "ouverture_max_cage": 1.30,
+    "motifs_texte_cage": ["ASC", "ESC", "ESCALIER", "ASCENSEUR"],
+    "motifs_bloc_cage": ["ASC", "ESC", "ESCALIER", "ASCENSEUR"],
 }
 EPS = 1e-8
 IDENTITY = (1, 0, 0, 1, 0, 0)
@@ -35,21 +54,38 @@ def nombre(value):
 
 
 def configuration(path=None):
+    required={'calque_structure','calques_complementaires'}
+    if not path:
+        raise ValueError('Configuration obligatoire : --config doit désigner un JSON renseignant calque_structure et calques_complementaires (liste, éventuellement vide).')
     config = json.loads(json.dumps(DEFAULT))
-    if path:
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-        if not isinstance(data, dict) or set(data) - set(config):
-            raise ValueError("Configuration inconnue : utiliser les clés documentées.")
-        config.update(data)
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(data,dict) or not required.issubset(data):
+        raise ValueError('Renseigner calque_structure et calques_complementaires dans le fichier --config.')
+    if set(data)-(set(config)|required):
+        raise ValueError('Configuration inconnue : utiliser les clés documentées.')
+    config.update(data)
     if not isinstance(config["calque_structure"], str) or not config["calque_structure"]:
         raise ValueError("Calque de structure invalide.")
     layers = config["calques_complementaires"]
     if not isinstance(layers, list) or not all(isinstance(s, str) and s for s in layers):
         raise ValueError("Liste des calques complémentaires invalide.")
-    for key in ("tolerance_epaisseur", "tolerance_parallelisme_deg", "tolerance_superposition", "tolerance_fusion", "recouvrement_minimal", "longueur_minimale_segment"):
+    for key in ("tolerance_epaisseur", "tolerance_parallelisme_deg", "tolerance_superposition", "tolerance_fusion", "recouvrement_minimal", "longueur_minimale_segment", "aire_min_cage", "aire_max_cage"):
         config[key] = nombre(config[key])
         if config[key] <= 0:
             raise ValueError("Les seuils doivent être strictement positifs.")
+    config['longueur_max_baie']=nombre(config['longueur_max_baie'])
+    if config['longueur_max_baie']<0: raise ValueError('longueur_max_baie doit être positive ou nulle (fusion désactivée).')
+    config['ouverture_max_cage']=nombre(config['ouverture_max_cage'])
+    if config['ouverture_max_cage']<0: raise ValueError('ouverture_max_cage doit être positive ou nulle (fermeture désactivée).')
+    if config['aire_min_cage']>config['aire_max_cage']: raise ValueError('Bornes de surface des cages inversées.')
+    for key in ('motifs_texte_cage','motifs_bloc_cage'):
+        if not isinstance(config[key],list) or not all(isinstance(m,str) and m for m in config[key]):
+            raise ValueError('Motifs de cages : listes de chaînes attendues.')
+        if key=='motifs_texte_cage':
+            try:
+                for motif in config[key]: re.compile(motif,re.I)
+            except re.error as exc:
+                raise ValueError('Expression régulière de cage invalide.') from exc
     if config["tolerance_parallelisme_deg"] >= 90:
         raise ValueError("La tolérance de parallélisme doit être inférieure à 90 degrés.")
     if not isinstance(config["epaisseurs"], list) or not config["epaisseurs"]:
@@ -99,7 +135,7 @@ def doute(motif, p=None, handles=(), gravite="à vérifier"):
 
 def lire_dxf(data, config=None):
     """Lire un chemin ou des octets DXF ASCII et développer les INSERT en 2D."""
-    config = config or DEFAULT
+    config = config or {**DEFAULT,'calque_structure':None}
     xmin,xmax,ymin,ymax = config["zone_utile"]
     def in_zone(p):
         return xmin <= p[0] <= xmax and ymin <= p[1] <= ymax
@@ -182,7 +218,7 @@ def lire_dxf(data, config=None):
             blocks[active][1].append(entity)
     if active is not None:
         raise ValueError("Bloc DXF non terminé.")
-    result = {"unite": unit, "segments": [], "textes": [], "doutes": [],
+    result = {"unite": unit, "segments": [], "textes": [], "blocs": [], "doutes": [],
               "types": collections.Counter(), "ignores": collections.Counter(), "calques": set(),
               "evenements": collections.Counter(), "z_distincts": {}}
     def develop(entities, matrix=IDENTITY, inherited="0", stack=(), insert_handles=()):
@@ -257,6 +293,7 @@ def lire_dxf(data, config=None):
                 base, children = blocks[name]
                 x,y = position(entity)
                 transform = (a,b,c,d,x-a*base[0]-c*base[1],y-b*base[0]-d*base[1])
+                result['blocs'].append({'nom':name,'position':point(local_matrix,(x,y)),'handles_sources':handles})
                 develop(children,compose(local_matrix,transform),layer,stack+(name,),insert_handles+tuple(handles))
             elif kind in ("LINE","LWPOLYLINE"):
                 if kind == "LINE":
@@ -1018,18 +1055,20 @@ def arrondir(data):
     return data
 
 
-def verification_dxf(structure,walls,doubts,joints,unite=6):
+def verification_dxf(structure,walls,doubts,joints,unite=6,cages=(),limites=()):
     pairs = [(0,"SECTION"),(2,"HEADER"),(9,"$ACADVER"),(1,"AC1009"),(9,"$INSUNITS"),(70,unite),(0,"ENDSEC"),
-             (0,"SECTION"),(2,"TABLES"),(0,"TABLE"),(2,"LAYER"),(70,6)]
+             (0,"SECTION"),(2,"TABLES"),(0,"TABLE"),(2,"LAYER"),(70,9)]
     names = ["SOURCE_STRUCTURE","VOILE_RETENU","VOILE_AXE","DOUTE","JOINT","ID"]
     for i,name in enumerate(names,1):
         pairs.extend([(0,"LAYER"),(2,"LOT1_"+name),(70,0),(62,i),(6,"CONTINUOUS")])
+    for name in ('CAGE','JOINT_TRACE','LIMITE_NIVEAU'):
+        pairs.extend([(0,'LAYER'),(2,name),(70,0),(62,7),(6,'CONTINUOUS')])
     pairs.extend([(0,"ENDTAB"),(0,"ENDSEC"),(0,"SECTION"),(2,"ENTITIES")])
     counter = 0
     def entity(kind,layer,values):
         nonlocal counter
         counter += 1
-        pairs.extend([(0,kind),(5,format(counter,"X")),(8,"LOT1_"+layer)]+values)
+        pairs.extend([(0,kind),(5,format(counter,"X")),(8,layer if layer in ('CAGE','JOINT_TRACE','LIMITE_NIVEAU') else "LOT1_"+layer)]+values)
     def line(layer,a,b):
         entity("LINE",layer,[(10,a[0]),(20,a[1]),(30,0),(11,b[0]),(21,b[1]),(31,0)])
     def label(p,text):
@@ -1048,6 +1087,15 @@ def verification_dxf(structure,walls,doubts,joints,unite=6):
             if p is None: continue
             line(layer,(p[0]-.1,p[1]-.1),(p[0]+.1,p[1]+.1))
             line(layer,(p[0]-.1,p[1]+.1),(p[0]+.1,p[1]-.1)); label(p,item["id"])
+    for cage in cages:
+        points=cage['contour']
+        entity('POLYLINE','CAGE',[(66,1),(70,1),(10,0),(20,0),(30,0)])
+        for p in points:
+            entity('VERTEX','CAGE',[(10,p[0]),(20,p[1]),(30,0)])
+        entity('SEQEND','CAGE',[])
+    for joint in joints:
+        if joint.get('trace'): line('JOINT_TRACE',*joint['trace'])
+    for limite in limites: line('LIMITE_NIVEAU',*limite['trace'])
     pairs.extend([(0,"ENDSEC"),(0,"EOF")])
     return ("\n".join(str(arrondir(v)) for pair in pairs for v in pair)+"\n").encode("ascii")
 
@@ -1055,7 +1103,7 @@ def verification_dxf(structure,walls,doubts,joints,unite=6):
 COLUMNS = ["type","id","x1","y1","x2","y2","longueur","epaisseur","classement","confiance","motif","verdict","remarque"]
 
 
-def liste_csv(walls,doubts,joints):
+def liste_csv(walls,doubts,joints,groupes=()):
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream,fieldnames=COLUMNS,delimiter=";",lineterminator="\r\n")
     writer.writeheader()
@@ -1067,6 +1115,8 @@ def liste_csv(walls,doubts,joints):
                 row.update(zip(("x1","y1","x2","y2"),item["axe"][0]+item["axe"][1]))
             elif item["position"] is not None: row.update(zip(("x1","y1"),item["position"]))
             writer.writerow(row)
+    for i,groupe in enumerate(groupes,1):
+        writer.writerow({'type':'groupe','id':f'G{i:04d}','motif':groupe['motif'],'confiance':groupe['decision_possible']})
     return stream.getvalue().encode("utf-8-sig")
 
 
@@ -1118,8 +1168,34 @@ def publier_sorties(targets,contents,expected_axes,validate_targets):
             path.unlink(missing_ok=True)
 
 
-def analyser(source,sortie,config=None):
+def classer_bords_cages(walls,cages):
+    """Ne proposer une classe cage qu'à partir de la couverture réelle de l'axe."""
+    for wall in walls:
+        length=math.dist(*wall['axe'])
+        if length<=EPS: continue
+        origin=wall['axe'][0]
+        u=tuple((wall['axe'][1][k]-origin[k])/length for k in (0,1))
+        ids=[]; whole=False
+        for cage in sorted(cages,key=lambda c:c['id']):
+            intervals=[]
+            for p in cage['portions_bord']:
+                if p['id']!=wall['id']: continue
+                ends=sorted(dot((v[0]-origin[0],v[1]-origin[1]),u) for v in (p['debut'],p['fin']))
+                lo,hi=max(0,ends[0]),min(length,ends[1])
+                if hi-lo>EPS: intervals.append((lo,hi))
+            covered=sum(hi-lo for lo,hi in union_intervals(intervals))
+            if covered<=EPS: continue
+            ids.append(cage['id'])
+            if cage['classement']=='cage' and covered>=.90*length-EPS: whole=True
+        if whole:
+            wall['classement']='cage'
+        elif ids:
+            wall['borde_cage']=sorted(set(ids))
+
+
+def analyser(source,sortie,config=None,etage=None):
     """Analyser sans écrire dans le dossier source, y compris par lien existant."""
+    cfg = configuration(config)
     source = Path(source).resolve(strict=True)
     output = Path(sortie).resolve()
     if output == source or output == source.parent or source.parent in output.parents:
@@ -1134,10 +1210,22 @@ def analyser(source,sortie,config=None):
             if target.exists() and (not target.is_file() or os.path.samefile(source,target) or target.stat().st_nlink>1):
                 raise ValueError("Sortie refusée : fichier lié ou destination non régulière.")
     validate_targets()
-    cfg = configuration(config)
     data = source.read_bytes()
     plan = lire_dxf(data,cfg)
     walls,joints,doubts,structure = geometrie(plan,cfg)
+    joints = enrichir_joints(walls,joints)
+    walls,extra = fusionner_baies(walls,joints,cfg)
+    joints = actualiser_joints(walls,joints)
+    cages,cage_doubts = proposer_cages(walls,plan['textes'],structure,plan['blocs'],cfg)
+    classer_bords_cages(walls,cages)
+    limites,limit_doubts = proposer_limites(walls,plan['textes'],structure,cfg)
+    doubts = [d for d in doubts if d['motif'] != 'Repère JD : tracé du joint à confirmer sur la fiche.']
+    extra += cage_doubts+limit_doubts
+    extra += [doute('Tracé du joint non déduit',j['position'],j['handles_sources']) for j in joints if j['trace'] is None]
+    doubts.extend(extra)
+    doubts.sort(key=lambda d:(d['position'] is None,tuple(d['position'] or ()),d['motif'],d['handles_sources']))
+    for i,d in enumerate(doubts,1): d['id']=f'D{i:04d}'
+    groupes = grouper_doutes(doubts)
     counts = dict(sorted(collections.Counter(d["gravite"] for d in doubts).items()))
     summary = {"voiles":len(walls),"joints":len(joints),"doutes":counts,"segments_structure":len(structure),
                "types_lus":dict(sorted(plan["types"].items())),"types_ignores":dict(sorted(plan["ignores"].items())),
@@ -1152,16 +1240,17 @@ def analyser(source,sortie,config=None):
                "part_structure_expliquee_faces_3_11":plan["longueur_structure_expliquee_faces_3_11"]/plan["longueur_structure_zone"] if plan["longueur_structure_zone"] else 0,
                "longueur_axes_voiles":sum(w["longueur"] for w in walls),
                "doutes_par_motif":dict(sorted(collections.Counter(d["motif"] for d in doubts).items()))}
-    fiche = arrondir({"statut":"brouillon","source":{"fichier":source.name,"sha256":hashlib.sha256(data).hexdigest()},
+    fiche = arrondir({"version_fiche":2,"etage":etage,"statut":"brouillon","source":{"fichier":source.name,"sha256":hashlib.sha256(data).hexdigest()},
              "unites":{"insunits":plan["unite"],"coordonnees":"mètres" if plan["unite"]==6 or (plan["unite"] is None and walls) else "non confirmées",
                         "origine":"HEADER" if plan["unite"] is not None else "inférence par épaisseurs, à vérifier"},
              "configuration":cfg,"resume":summary,"voiles":walls,"joints":joints,"doutes":doubts,
-             "sols":[],"niveaux":[],"remarque":"Sols et niveaux non traités par ce lot. Rien n'a été vérifié par un humain."})
+             "cages":cages,"limites_niveau":limites,"groupes_doutes":groupes,
+             "remarque":"Rien n'a été vérifié par un humain. Baies, cages et limites sont des propositions à confirmer."})
     unite_export = plan["unite"] if plan["unite"] is not None else (6 if walls else 0)
-    dxf = verification_dxf(structure,walls,doubts,joints,unite_export)
-    report = "Brouillon — rien n'a été vérifié par un humain.\n"+json.dumps(summary,ensure_ascii=False,indent=2,sort_keys=True)+"\nSols et niveaux non traités.\n"
+    dxf = verification_dxf(structure,walls,doubts,joints,unite_export,cages,limites)
+    report = "Brouillon — rien n'a été vérifié par un humain.\n"+json.dumps(summary,ensure_ascii=False,indent=2,sort_keys=True)+"\nBaies, cages et limites à confirmer.\n"
     contents = [(json.dumps(fiche,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+"\n").encode("utf-8"),
-                dxf,liste_csv(fiche["voiles"],fiche["doutes"],fiche["joints"]),report.encode("utf-8")]
+                dxf,liste_csv(fiche["voiles"],fiche["doutes"],fiche["joints"],fiche['groupes_doutes']),report.encode("utf-8")]
     output.mkdir(parents=True,exist_ok=True)
     publier_sorties(targets,contents,len(walls),validate_targets)
     return fiche
@@ -1179,7 +1268,7 @@ def bilan(path):
                 raise ValueError("CSV invalide : nombre de colonnes incohérent.")
             kind, verdict, ident = (row[k].strip().lower() for k in ("type","verdict","id"))
             if not kind and not ident and not verdict: continue
-            if kind not in ("voile","doute","joint"):
+            if kind not in ("voile","doute","joint","groupe"):
                 raise ValueError("Type de ligne CSV inconnu.")
             if not ident or ident in ids:
                 raise ValueError("Identifiant CSV absent ou dupliqué.")
@@ -1207,12 +1296,13 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="commande",required=True)
     analyze = commands.add_parser("analyser",help="Produire les quatre fichiers de vérification.")
     analyze.add_argument("fichier"); analyze.add_argument("--sortie",required=True); analyze.add_argument("--config")
+    analyze.add_argument('--etage',help='Étiquette libre facultative, sans choix de niveau.')
     review = commands.add_parser("bilan",help="Calculer le bilan d'une liste remplie.")
     review.add_argument("liste")
     args = parser.parse_args(argv)
     try:
         if args.commande == "analyser":
-            fiche = analyser(args.fichier,args.sortie,args.config)
+            fiche = analyser(args.fichier,args.sortie,args.config,args.etage)
             print(json.dumps(fiche["resume"],ensure_ascii=False,indent=2))
             print("Brouillon produit. Rien n'a été vérifié par un humain.")
             return 2 if any(d["gravite"]=="bloquant" for d in fiche["doutes"]) else 0

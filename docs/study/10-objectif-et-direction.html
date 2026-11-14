@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Objectif et direction</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; line-height: 1.45; color: #1f2933; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 2pt; color: #12344d; }
+.sous { color: #52606d; margin: 0 0 12pt; }
+h2 { font-size: 12.8pt; color: #12344d; margin: 16pt 0 5pt; border-bottom: 1px solid #cbd2d9; padding-bottom: 2pt; break-after: avoid; }
+p { margin: 4pt 0; }
+ul, ol { margin: 4pt 0; padding-left: 17pt; }
+li { margin: 2.5pt 0; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 9.6pt; }
+th { background: #e4e7eb; text-align: left; padding: 4pt 6pt; }
+td { border-top: 1px solid #cbd2d9; padding: 4pt 6pt; vertical-align: top; }
+tr { break-inside: avoid; }
+.enbref { background: #eef4f8; border-left: 4px solid #12344d; padding: 8pt 10pt; margin: 8pt 0; }
+.alerte { background: #fff7e0; border-left: 4px solid #d69e2e; padding: 7pt 10pt; margin: 6pt 0; break-inside: avoid; }
+.chaine { display: flex; flex-wrap: wrap; gap: 4pt; align-items: center; margin: 8pt 0; font-size: 9.4pt; }
+.chaine span.e { background: #12344d; color: #fff; padding: 4pt 7pt; border-radius: 3pt; }
+.chaine span.h { background: #d69e2e; color: #fff; padding: 4pt 7pt; border-radius: 3pt; }
+.chaine span.f { color: #52606d; }
+code { font-family: Consolas, monospace; font-size: 9.2pt; }
+.ok { color: #1a7f4b; font-weight: 600; }
+.part { color: #b7791f; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Objectif du projet et direction suivie</h1>
+<p class="sous">Point de contrôle demandé par l'utilisateur le 13 novembre 2026, avant de poursuivre le lot 7 · À valider</p>
+
+<div class="enbref">
+<strong>En bref.</strong> L'objectif est que <strong>Chatouf modélise dans Revit n'importe quel projet</strong>, à partir de ses plans, en respectant le gabarit, le nommage et la charte BIM d'Eiffage, puis qu'il <strong>vérifie lui-même son travail</strong>, avec votre validation aux moments clés. Le chemin choisi : <strong>des outils sûrs qui calculent, des skills qui portent le savoir métier, un seul agent qui enchaîne</strong>, et une démonstration par étapes sur un cas réel, le RDC du bâtiment A. Nous sommes dans la bonne direction sur l'architecture. Deux dérives sont à corriger : du code devenu <strong>propre à ce projet</strong>, et une lecture des plans qui ne passe aujourd'hui que par un <strong>DXF exporté à la main</strong>.
+</div>
+
+<h2>1. Documents lus, et dans quel ordre</h2>
+<table>
+<tr><th style="width:4%">N°</th><th style="width:34%">Document</th><th>Pourquoi à ce rang</th></tr>
+<tr><td>1</td><td><code>docs/reference/lancement.md</code> et le schéma</td><td>La consigne d'origine : la méthode de travail, avec Claude qui cadre et vérifie et Codex qui exécute.</td></tr>
+<tr><td>2</td><td><code>Revit_Etude_Besoin.md</code></td><td>Votre vision : ce que Chatouf doit savoir faire. C'est la source de l'objectif.</td></tr>
+<tr><td>3</td><td><code>docs/study/00-diagnostic-initial.md</code></td><td>Ce qu'est Chatouf aujourd'hui, ses forces et ses manques.</td></tr>
+<tr><td>4</td><td><code>docs/study/01-cadrage.md</code></td><td>Le cas de référence, les quatre critères de réussite et vos premières règles.</td></tr>
+<tr><td>5</td><td>Briques 4, 3 et 6 : orchestration, connaissances, contrôle</td><td>La réponse à « comment y arriver » : qui fait quoi, où vit le savoir, comment on vérifie.</td></tr>
+<tr><td>6</td><td><code>docs/study/08-revue-globale.md</code></td><td>La cohérence de l'ensemble et les manques relevés avant le développement.</td></tr>
+<tr><td>7</td><td><code>docs/spec/cahier-des-charges</code> et <code>docs/decisions.md</code></td><td>Ce qui a été acté, du D-001 au D-051, et ce que chaque lot devait prouver.</td></tr>
+</table>
+
+<h2>2. L'objectif, tel que vous l'avez fixé</h2>
+<ul>
+<li><strong>Étendre Chatouf, sans le reconstruire</strong>, pour qu'il agisse dans Revit 2026 et au-delà, comme un assistant connecté à des outils.</li>
+<li><strong>Comprendre les documents du projet</strong> : plans de niveaux, façades, coupes, en DWG d'abord, puis PDF et images. Il doit aussi repérer les contradictions et les informations manquantes.</li>
+<li><strong>Modéliser selon vos règles</strong> : gabarit, familles et types existants, nommage, charte de modélisation BIM.</li>
+<li><strong>Raisonner comme un modeleur</strong> : comprendre la tâche, trouver les règles qui s'appliquent, préparer, exécuter, puis contrôler le résultat.</li>
+<li><strong>S'améliorer</strong> : une boucle où vos corrections améliorent les skills, sous votre contrôle.</li>
+<li><strong>Être général</strong> (rappel du 13 novembre) : le bâtiment A n'est qu'un exemple. À terme, Chatouf doit modéliser <strong>n'importe quel projet et tous les éléments</strong>, sols compris, à l'aide des skills et des agents.</li>
+</ul>
+<p><strong>Mesure de réussite du premier essai</strong>, validée au cadrage : exactitude d'au moins 90 % à ± 1 cm, aucun écart de règle non signalé, aucun élément inventé, et un temps au moins deux fois plus court qu'à la main.</p>
+
+<h2>3. Comment le projet est censé y arriver</h2>
+<p><strong>La chaîne de travail.</strong> Chaque projet suit le même parcours. En orange, vos arrêts de validation.</p>
+<div class="chaine">
+<span class="e">Plans du projet</span><span class="f">→</span>
+<span class="e">Lecture par calcul : fiche et doutes</span><span class="f">→</span>
+<span class="h">Vous validez la fiche</span><span class="f">→</span>
+<span class="e">Création par lots dans Revit, types AI_</span><span class="f">→</span>
+<span class="e">Contrôle par calcul et vue en couleur</span><span class="f">→</span>
+<span class="h">Vous acceptez ou corrigez</span><span class="f">→</span>
+<span class="h">Retrait de AI_</span>
+</div>
+<p><strong>Les quatre principes qui rendent la chaîne fiable</strong></p>
+<ol>
+<li><strong>L'IA ne crée jamais une géométrie de sa propre initiative.</strong> Les coordonnées viennent du calcul et de votre validation. L'IA comprend la demande, choisit les étapes et explique, mais elle ne mesure pas (D-010, D-013).</li>
+<li><strong>Le savoir est rangé à trois endroits</strong> (D-012) :
+<ul>
+<li>les <strong>outils</strong> portent les règles vérifiables, que l'IA ne peut pas contourner ;</li>
+<li>les <strong>skills du coffre BIM</strong> portent la méthode et la charte, chargées seulement quand la tâche le demande ;</li>
+<li>la <strong>fiche du projet</strong> porte les données propres au projet.</li>
+</ul></li>
+<li><strong>Un seul agent, des outils gardés</strong> (D-014). Chatouf enchaîne les étapes. L'ordre et les refus sont imposés par les outils, pas par le texte des consignes. D'autres agents ne seront ajoutés que si un essai en montre le besoin.</li>
+<li><strong>Rien n'est irréversible</strong> : essais sur copie, types <code>AI_</code> tant que vous n'avez pas validé, annulation d'un lot, trace de chaque action (D-011, D-017).</li>
+</ol>
+<p><strong>La méthode de construction.</strong> Le projet avance par sept lots, chacun avec un seuil d'arrêt. Claude cadre et vérifie, Codex écrit le code, Codex relit, et vous validez chaque rapport.</p>
+
+<h2>4. Où nous en sommes</h2>
+<table>
+<tr><th style="width:24%">Lot</th><th>Résultat</th><th style="width:12%">État</th></tr>
+<tr><td>1. Lecture du DXF du RDC</td><td>96 voiles, 3 joints et 177 doutes, sur un DXF exporté à la main.</td><td class="ok">Fait, provisoire</td></tr>
+<tr><td>2. Gabarit</td><td>Types, niveaux et paramètres relevés.</td><td class="ok">Fait</td></tr>
+<tr><td>3. Connexion</td><td>Chatouf lit Revit par un add-in sécurisé, avec jeton et écoute locale.</td><td class="ok">Fait</td></tr>
+<tr><td>4. Écriture</td><td>Création d'un voile, d'un sol avec trémie, et annulation.</td><td class="ok">Fait</td></tr>
+<tr><td>5. Contrôle et skills</td><td>Contrôle par calcul, vue en couleur et coffre BIM de 19 règles. Chatouf a mené une vraie conversation dans Revit pour 0,47 $.</td><td class="ok">Fait</td></tr>
+<tr><td>6. Référence</td><td>Votre RDC modélisé à la main en 1 h 00 de gros œuvre, figé.</td><td class="ok">Fait</td></tr>
+<tr><td>7. Chaîne complète</td><td>7A en cours. La tâche 1 a échoué sur les sols tirés du DXF. Nouvelle direction validée (D-051) : sols calculés à partir des voiles posés.</td><td class="part">En cours</td></tr>
+</table>
+<p>Réserves ouvertes : tout est essayé sur Revit 2027, pas encore sur 2026.</p>
+
+<h2>5. Allons-nous dans la bonne direction ?</h2>
+<p><strong>Oui, sur l'essentiel.</strong> La chaîne, la séparation entre calcul et IA, le coffre BIM, la sécurité et la mesure par critères répondent exactement à votre étude de besoin. Les lots 3 à 6 l'ont montré dans Revit.</p>
+<p><strong>Mais quatre écarts avec l'objectif sont apparus, et je vous les dois :</strong></p>
+<table>
+<tr><th style="width:4%">N°</th><th style="width:28%">Écart</th><th>Ce que je propose</th></tr>
+<tr><td>1</td><td><strong>Du code propre à ce projet</strong></td><td>Les altitudes 48,80 / 51,50 / 54,20 sont écrites dans l'outil. Le nom du calque <code>BDA-Structure</code> est réglé par défaut. Les fichiers d'essai sont imposés par leur nom. <strong>Règle à adopter :</strong> aucune valeur d'un projet dans le code. Les niveaux se lisent dans la maquette ou se confirment sur la fiche, et les calques se règlent par projet.</td></tr>
+<tr><td>2</td><td><strong>La lecture des plans est la partie la moins générale</strong></td><td>Elle dépend d'un DXF exporté à la main et des calques d'un architecte. Le PDF et les images ne sont pas traités, et Chatouf ne transmet pas encore d'image au modèle. C'est le vrai verrou pour « n'importe quel projet ». <strong>Proposition :</strong> le dire franchement et en faire un chantier après le lot 7, plutôt que de surajuster le lecteur au bâtiment A.</td></tr>
+<tr><td>3</td><td><strong>Des déductions géométriques faites sur le plan plutôt que sur la maquette</strong></td><td>L'échec des sols vient de là. <strong>Principe validé (D-051) :</strong> ce qui découle d'éléments déjà posés se calcule dans Revit. Le sol suit le nu intérieur des voiles extérieurs, et les trémies suivent les cages. C'est plus exact et valable pour tout projet.</td></tr>
+<tr><td>4</td><td><strong>Le rôle des skills et des agents</strong></td><td>Aujourd'hui, les skills disent les règles et les outils font presque tout, par sécurité. Pour aller vers « tout modéliser », chaque nouvel élément doit arriver sous la forme <strong>d'un skill</strong> (la méthode, la charte) et <strong>d'outils génériques</strong> (le calcul, les gardes). Chatouf choisit et enchaîne. Les agents multiples restent une option, à prendre si un essai le justifie.</td></tr>
+</table>
+<div class="alerte"><strong>Point d'honnêteté sur le temps.</strong> Le critère « deux fois plus rapide » avait été posé sur une estimation d'une demi-journée. Votre chronométrage donne 1 h 00, donc le temps à battre est 30 minutes, validation et relecture comprises. C'est très serré pour un premier essai. Le lot 7 le mesurera tel quel, sans changer la règle en cours de route.</div>
+
+<h2>6. Ce que vous validez</h2>
+<ol>
+<li>L'objectif tel que formulé en section 2, y compris le but général.</li>
+<li>Le chemin de la section 3, avec ses quatre principes.</li>
+<li>Les quatre corrections de direction de la section 5. Ensuite, je révise le plan de 7A : voiles depuis la fiche, sols et trémies calculés à partir des voiles posés, plus aucune valeur propre au projet dans le code.</li>
+</ol>
+<p>Valider ce point ne lance rien de plus. La révision du plan de 7A vous sera présentée avant tout nouveau travail de Codex.</p>
+</body>
+</html>

@@ -12,12 +12,15 @@ import unittest
 from unittest import mock
 from lecture_plan.outil import analyser, bilan, lire_dxf, main
 
+TEST_CONFIG = {'calque_structure':'SYN_STRUCTURE','calques_complementaires':['SYN_ISOLANT'],
+               'longueur_max_baie':0,'zone_utile':[-100,250,-100,250]}
 
-def entity(kind,handle,values,layer='BDA-Structure'):
+
+def entity(kind,handle,values,layer='SYN_STRUCTURE'):
     return [(0,kind),(5,handle),(8,layer)]+values
 
 
-def line(handle,a,b,layer='BDA-Structure'):
+def line(handle,a,b,layer='SYN_STRUCTURE'):
     return entity('LINE',handle,[(10,a[0]),(20,a[1]),(11,b[0]),(21,b[1])],layer)
 
 
@@ -35,13 +38,15 @@ class LecturePlanTests(unittest.TestCase):
         temp=tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         self.root=Path(temp.name); self.source=self.root/'entree'/'plan.dxf'
         self.source.parent.mkdir(); self.output=self.root/'sortie'
+        self.cfg=self.root/'base-config.json'
+        self.cfg.write_text(json.dumps(TEST_CONFIG),encoding='utf-8')
 
     def wall(self,length=4):
         return line('A',(0,0),(length,0))+line('B',(0,.2),(length,.2))
 
     def analyze(self,entities,unit=6,blocks=(),config=None):
         self.source.write_bytes(dxf(entities,unit,blocks))
-        result=analyser(self.source,self.output,config)
+        result=analyser(self.source,self.output,config or self.cfg)
         minimum=result['configuration']['recouvrement_minimal']
         for wall in result['voiles']:
             self.assertGreaterEqual(wall['longueur']+1e-8,minimum)
@@ -52,7 +57,7 @@ class LecturePlanTests(unittest.TestCase):
         result=self.analyze(self.wall()); before=self.source.read_bytes()
         files={p.name:p.read_bytes() for p in self.output.iterdir()}
         self.assertEqual(set(files),{'fiche_brouillon.json','verification.dxf','liste_verification.csv','resume.txt'})
-        analyser(self.source,self.root/'autre')
+        analyser(self.source,self.root/'autre',self.cfg)
         self.assertEqual(files,{p.name:p.read_bytes() for p in (self.root/'autre').iterdir()})
         self.assertEqual(before,self.source.read_bytes())
         self.assertEqual(result['voiles'][0]['handles_sources'],['A','B'])
@@ -60,7 +65,7 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(sum(s['calque']=='LOT1_VOILE_AXE' for s in checked['segments']),1)
         self.assertEqual(sum(s['calque']=='LOT1_VOILE_RETENU' for s in checked['segments']),4)
         self.assertTrue(files['liste_verification.csv'].startswith(b'\xef\xbb\xbf'))
-        self.assertEqual(result['sols'],[]); self.assertEqual(result['niveaux'],[])
+        self.assertNotIn('sols',result); self.assertNotIn('niveaux',result)
 
     def test_mur_20_3_11(self):
         entities=[]
@@ -69,6 +74,53 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(len(result['voiles']),1)
         self.assertAlmostEqual(result['voiles'][0]['epaisseur'],.2)
         self.assertEqual(result['voiles'][0]['classement'],'extérieur')
+
+    def test_v2_non_regression_geometrie_lot1(self):
+        from lecture_plan.outil import geometrie, configuration, arrondir
+        cases=[self.wall(), self.wall()+entity('TEXT','J',[(10,2),(20,1),(1,'JD')]),
+               sum((line(str(i),(0,y),(5,y)) for i,y in enumerate((0,.2,.23,.34))),[])]
+        for entities in cases:
+            expected_walls,expected_joints,_,_=geometrie(lire_dxf(dxf(entities)),configuration(self.cfg))
+            result=self.analyze(entities)
+            self.assertEqual(result['voiles'],arrondir(expected_walls))
+            self.assertEqual([{k:v for k,v in j.items() if k not in ('trace','voiles_coupes')}
+                              for j in result['joints']],arrondir(expected_joints))
+
+    def test_v2_determinisme_quatre_fichiers(self):
+        entities=self.wall()+entity('TEXT','J',[(10,5),(20,3),(1,'JD')])
+        self.analyze(entities)
+        before={p.name:p.read_bytes() for p in self.output.iterdir()}
+        self.analyze(entities)
+        self.assertEqual(len(before),4)
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
+
+    def test_reprise_sans_fusion_ne_reunit_pas_les_micro_intervalles(self):
+        from lecture_plan.outil import geometrie, configuration, arrondir
+        # Épaisseurs mesurées différentes : le lot 1 conserve deux voiles,
+        # même quand le trou longitudinal est inférieur au micromètre.
+        entities=self.wall(2)+line('C',(2.0000008,0),(4,0))+line('D',(2.0000008,.201),(4,.201))
+        self.cfg.write_text(json.dumps({**TEST_CONFIG,'longueur_max_baie':.001}),encoding='utf-8')
+        cfg=configuration(self.cfg)
+        expected,_,_,_=geometrie(lire_dxf(dxf(entities),cfg),cfg)
+        self.assertEqual(len(expected),2)
+        result=self.analyze(entities)
+        self.assertEqual(result['voiles'],arrondir(expected))
+        self.assertFalse(any(w.get('baies') for w in result['voiles']))
+
+    def test_reprise_zone_utile_filtre_publication_pas_compteur_extrusion(self):
+        motif="Plan d'extrusion non pris en charge : entité écartée."
+        normal=[(210,1),(220,0),(230,0)]
+        entities=self.wall()+line('I',(1,1),(2,1))+normal
+        entities+=line('O',(20,1),(21,1))+normal
+        self.cfg.write_text(json.dumps({**TEST_CONFIG,'zone_utile':[-5,5,-5,5]}),encoding='utf-8')
+        local=self.analyze(entities)
+        cfg={k:v for k,v in TEST_CONFIG.items() if k!='zone_utile'}
+        self.cfg.write_text(json.dumps(cfg),encoding='utf-8')
+        full=self.analyze(entities)
+        self.assertEqual(local['voiles'],full['voiles'])
+        self.assertEqual(sum(d['motif']==motif for d in local['doutes']),1)
+        self.assertEqual(sum(d['motif']==motif for d in full['doutes']),2)
+        for result in (local,full): self.assertEqual(result['resume']['evenements_comptes'][motif],2)
 
     def test_bloc_imbrique(self):
         blocks=[(0,'BLOCK'),(2,'interieur'),(10,1),(20,2)]
@@ -79,7 +131,7 @@ class LecturePlanTests(unittest.TestCase):
         s=lire_dxf(dxf(entities,blocks=blocks))['segments'][0]
         self.assertLess(math.dist(s['a'],(-6,24)),.001)
         self.assertLess(math.dist(s['b'],(2,24)),.001)
-        self.assertEqual(s['calque'],'BDA-Structure'); self.assertEqual(s['handle'],'F')
+        self.assertEqual(s['calque'],'SYN_STRUCTURE'); self.assertEqual(s['handle'],'F')
         self.assertEqual(s['insertions'],['E','I'])
 
     def test_15cm_isole_handles(self):
@@ -106,15 +158,15 @@ class LecturePlanTests(unittest.TestCase):
         for data in (b'',b'0\nSECTION\n2\nENTITIES\n',b'n\nEOF\n',b'0\nEOF\n'):
             self.source.write_bytes(data); stream=io.StringIO()
             with contextlib.redirect_stderr(stream):
-                code=main(['analyser',str(self.source),'--sortie',str(self.output)])
+                code=main(['analyser',str(self.source),'--sortie',str(self.output),'--config',str(self.cfg),'--etage','Etage-test'])
             self.assertEqual(code,2); self.assertIn('Erreur',stream.getvalue()); self.assertNotIn('Traceback',stream.getvalue())
 
     def test_protection_source_et_liens(self):
         self.source.write_bytes(dxf(self.wall())); before=self.source.read_bytes()
         for out in (self.source,self.source.parent,self.source.parent/'enfant'):
-            with self.assertRaises(ValueError): analyser(self.source,out)
+            with self.assertRaises(ValueError): analyser(self.source,out,self.cfg)
         self.output.mkdir(); os.link(self.source,self.output/'verification.dxf')
-        with self.assertRaises(ValueError): analyser(self.source,self.output)
+        with self.assertRaises(ValueError): analyser(self.source,self.output,self.cfg)
         self.assertEqual(before,self.source.read_bytes()); self.assertEqual(len(list(self.output.iterdir())),1)
 
     def test_polylignes_types_papier(self):
@@ -137,12 +189,12 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
 
     def test_configuration_zone(self):
-        cfg=self.root/'config.json'; cfg.write_text(json.dumps({'zone_utile':[-1,2,-1,2]}),encoding='utf-8')
+        cfg=self.root/'config.json'; cfg.write_text(json.dumps({**TEST_CONFIG,'zone_utile':[-1,2,-1,2]}),encoding='utf-8')
         r=self.analyze(self.wall(),config=cfg)
         self.assertEqual(r['voiles'],[])
         self.assertEqual(r['resume']['evenements_comptes']['Segment hors zone utile écarté.'],2)
-        cfg.write_text('{"epaisseurs":[NaN]}',encoding='utf-8')
-        with self.assertRaises(ValueError): analyser(self.source,self.output,cfg)
+        cfg.write_text(json.dumps({**TEST_CONFIG,'epaisseurs':[float('nan')]}),encoding='utf-8')
+        with self.assertRaisesRegex(ValueError,'Nombre non fini'): analyser(self.source,self.output,cfg)
 
     def test_recouvrement_fusion_ouverture(self):
         r=self.analyze(line('A',(0,0),(6,0))+line('B',(1,.2),(5,.2)))
@@ -162,7 +214,7 @@ class LecturePlanTests(unittest.TestCase):
         self.assertTrue(any('très court' in d['motif'] for d in r['doutes']))
 
     def test_isolant_distant_et_portion_non_appariee(self):
-        r=self.analyze(line('A',(0,0),(10,0))+line('B',(0,.2),(1,.2))+line('C',(9,.23),(10,.23),'BDA-Isolant'))
+        r=self.analyze(line('A',(0,0),(10,0))+line('B',(0,.2),(1,.2))+line('C',(9,.23),(10,.23),'SYN_ISOLANT'))
         self.assertEqual(r['voiles'][0]['classement'],'à confirmer')
         self.assertTrue(any('sans vis-à-vis' in d['motif'] and 'A' in d['handles_sources'] for d in r['doutes']))
 
@@ -183,7 +235,7 @@ class LecturePlanTests(unittest.TestCase):
     def test_commandes(self):
         self.source.write_bytes(dxf(self.wall()))
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output)]),0)
+            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output),'--config',str(self.cfg),'--etage','Etage-test']),0)
             self.assertEqual(main(['bilan',str(self.output/'liste_verification.csv')]),0)
 
     def test_normales_proches_de_z(self):
@@ -218,7 +270,7 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(len(r['joints']),1)
         self.assertEqual(r['joints'][0]['voiles_proches'],['V0001'])
         self.assertEqual(r['resume']['types_ignores']['MTEXT'],1)
-        self.assertEqual(sum('Repère JD' in d['motif'] for d in r['doutes']),1)
+        self.assertEqual(sum(d['motif']=='Tracé du joint non déduit' for d in r['doutes']),1)
         self.assertFalse(any('extrusion' in d['motif'] for d in r['doutes']))
 
     def test_autres_calques_uniquement_compteurs(self):
@@ -317,17 +369,17 @@ class LecturePlanTests(unittest.TestCase):
 
     def test_15cm_admissible_par_configuration_sans_exception(self):
         cfg=self.root/'config.json'
-        cfg.write_text(json.dumps({'tolerance_epaisseur':.012}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_epaisseur':.012}),encoding='utf-8')
         r=self.analyze(line('A',(0,0),(4,0))+line('B',(0,.15),(4,.15)),config=cfg)
         self.assertEqual(len(r['voiles']),1)
 
     def test_parallelisme_configurable(self):
         cfg=self.root/'config.json'
-        cfg.write_text(json.dumps({'tolerance_parallelisme_deg':.05}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_parallelisme_deg':.05}),encoding='utf-8')
         r=self.analyze(line('A',(-1,0),(5,0))+line('B',(0,.2),(4,.2+4*math.tan(math.radians(.1)))),config=cfg)
         self.assertEqual(r['voiles'],[])
         for invalid in (0,-1,90,float('inf')):
-            cfg.write_text(json.dumps({'tolerance_parallelisme_deg':invalid}),encoding='utf-8')
+            cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_parallelisme_deg':invalid}),encoding='utf-8')
             with self.assertRaises(ValueError): analyser(self.source,self.output,cfg)
 
     def test_vraie_concurrence_epaisseurs_differentes(self):
@@ -474,7 +526,7 @@ class LecturePlanTests(unittest.TestCase):
 
     def test_seuil_applique_a_union_des_copies_et_non_aux_candidats(self):
         cfg=self.root/'config.json'
-        cfg.write_text(json.dumps({'recouvrement_minimal':.9}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'recouvrement_minimal':.9}),encoding='utf-8')
         entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.8,.2))+line('C',(.6,.2),(1,.2))
         r=self.analyze(entities,config=cfg)
         self.assertEqual(len(r['voiles']),1)
@@ -550,7 +602,7 @@ class LecturePlanTests(unittest.TestCase):
     def test_micro_vis_a_vis_ne_cree_ni_voile_ni_reliquat(self):
         cfg=self.root/'config.json'
         for minimum in (.3,.001):
-            cfg.write_text(json.dumps({'recouvrement_minimal':minimum}),encoding='utf-8')
+            cfg.write_text(json.dumps({**TEST_CONFIG,'recouvrement_minimal':minimum}),encoding='utf-8')
             for overlap in (0,.00001,.005,.00999):
                 with self.subTest(minimum=minimum,overlap=overlap):
                     entities=line('A',(0,0),(5,0))+line('B',(5-overlap,.2),(10,.2))
@@ -575,7 +627,7 @@ class LecturePlanTests(unittest.TestCase):
 
     def test_micro_recouvrement_ne_relie_pas_les_groupes(self):
         cfg=self.root/'config.json'
-        cfg.write_text(json.dumps({'recouvrement_minimal':.9}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'recouvrement_minimal':.9}),encoding='utf-8')
         for overlap in (0,.00001,.005,.00999):
             with self.subTest(overlap=overlap):
                 entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.5+overlap,.2))
@@ -596,7 +648,7 @@ class LecturePlanTests(unittest.TestCase):
         self.assertFalse(any('Reliquat de voile' in d['motif'] for d in r['doutes']))
         # En interdisant ce raccord, le morceau de 20 cm ne doit pas sortir
         # comme voile, ni gonfler la couverture. Ses sources sont conservées.
-        cfg.write_text(json.dumps({'tolerance_fusion':.00001}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_fusion':.00001}),encoding='utf-8')
         r=self.analyze(entities,config=cfg)
         self.assertEqual([w['axe'] for w in r['voiles']],[[[0,.1],[.8,.1]]])
         self.assertEqual(r['voiles'][0]['handles_sources'],['A','B','C'])
@@ -606,7 +658,7 @@ class LecturePlanTests(unittest.TestCase):
         ds=[d for d in r['doutes'] if 'Reliquat de voile' in d['motif']]
         self.assertEqual(len(ds),1)
         self.assertEqual(ds[0]['portion'],[[.8,.1005],[1,.1005]])
-        cfg.write_text(json.dumps({'tolerance_fusion':.00001,'recouvrement_minimal':.9}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_fusion':.00001,'recouvrement_minimal':.9}),encoding='utf-8')
         r=self.analyze(entities,config=cfg)
         self.assertEqual(r['voiles'],[])
         self.assertEqual(r['resume']['longueur_structure_couverte_par_voiles'],0)
@@ -614,7 +666,7 @@ class LecturePlanTests(unittest.TestCase):
 
     def test_fragment_final_de_cinq_mm_provenance_sans_declassement(self):
         cfg=self.root/'config.json'
-        cfg.write_text(json.dumps({'tolerance_fusion':.00001}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_fusion':.00001}),encoding='utf-8')
         entities=line('A',(0,0),(1,0))+line('B',(0,.2),(.995,.2))
         entities+=line('C',(.6,.201),(1,.201))
         r=self.analyze(entities,config=cfg)
@@ -701,7 +753,7 @@ class LecturePlanTests(unittest.TestCase):
             return replace(source,target)
         stream=io.StringIO()
         with mock.patch('lecture_plan.outil.os.replace',side_effect=fail_third), contextlib.redirect_stderr(stream):
-            code=main(['analyser',str(self.source),'--sortie',str(self.output)])
+            code=main(['analyser',str(self.source),'--sortie',str(self.output),'--config',str(self.cfg),'--etage','Etage-test'])
         self.assertEqual(code,2)
         self.assertIn('Erreur',stream.getvalue()); self.assertNotIn('Traceback',stream.getvalue())
         self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
@@ -715,7 +767,7 @@ class LecturePlanTests(unittest.TestCase):
             if count==3: raise OSError('échec simulé')
             return replace(source,target)
         with mock.patch('lecture_plan.outil.os.replace',side_effect=fail_third), contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output)]),2)
+            self.assertEqual(main(['analyser',str(self.source),'--sortie',str(self.output),'--config',str(self.cfg),'--etage','Etage-test']),2)
         self.assertEqual(list(self.output.iterdir()),[])
 
     def test_relecture_temporaire_avant_publication(self):
@@ -727,7 +779,7 @@ class LecturePlanTests(unittest.TestCase):
             return lire_dxf(data,config)
         with mock.patch('lecture_plan.outil.lire_dxf',side_effect=fail_on_temporary), mock.patch('lecture_plan.outil.os.replace') as replace:
             with self.assertRaisesRegex(ValueError,'Publication annulée'):
-                analyser(self.source,self.output)
+                analyser(self.source,self.output,self.cfg)
             replace.assert_not_called()
         self.assertEqual(before,{p.name:p.read_bytes() for p in self.output.iterdir()})
 
@@ -735,15 +787,15 @@ class LecturePlanTests(unittest.TestCase):
         cfg=self.root/'config.json'
         for key in ('tolerance_superposition','tolerance_fusion'):
             for invalid in (0,-1,float('nan')):
-                cfg.write_text(json.dumps({key:invalid}),encoding='utf-8')
+                cfg.write_text(json.dumps({**TEST_CONFIG,key:invalid}),encoding='utf-8')
                 with self.assertRaises(ValueError): self.analyze(self.wall(),config=cfg)
-        cfg.write_text(json.dumps({'tolerance_superposition':.005}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_superposition':.005}),encoding='utf-8')
         entities=self.wall()+line('C',(0,.19),(4,.19))
         r=self.analyze(entities,config=cfg)
         self.assertFalse(any({'A','B'}.issubset(w['handles_sources']) for w in r['voiles']))
         angle=math.radians(.1)
         points=[(0,0),(50,0),(50+50*math.cos(angle),50*math.sin(angle))]
-        cfg.write_text(json.dumps({'tolerance_fusion':.05}),encoding='utf-8')
+        cfg.write_text(json.dumps({**TEST_CONFIG,'tolerance_fusion':.05}),encoding='utf-8')
         self.assertEqual(len(self.analyze(self.bent_walls(points),config=cfg)['voiles']),1)
 
     def test_copies_des_faces_expliquees_longueurs_dedoublonnees(self):
@@ -798,7 +850,7 @@ class LecturePlanTests(unittest.TestCase):
     def test_fusion_classements_differents_confiance_preservee(self):
         entities=line('A',(0,0),(2,0))+line('B',(0,.2),(2,.2))
         entities+=line('C',(2,0),(4,0))+line('D',(2,.2),(4,.2))
-        entities+=line('E',(0,.23),(2,.23),'BDA-Isolant')
+        entities+=line('E',(0,.23),(2,.23),'SYN_ISOLANT')
         r=self.analyze(entities)
         self.assertEqual(len(r['voiles']),1)
         self.assertEqual(r['voiles'][0]['classement'],'à confirmer')

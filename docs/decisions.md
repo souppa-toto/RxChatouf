@@ -379,3 +379,39 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** l'utilisateur autorise 7A selon `docs/runs/2026-11-12-lot7-essai-complet/plan-implementation-7a.md` (huit tâches), par `/codex-workflow`, une tâche à la fois.
 - **Raison :** plan du lot 7 validé (D-048), trois points tranchés (D-049) ; 7A ne coûte aucun appel payant et précède toute conversation Chatouf.
 - **Conséquence :** Codex écrit, Claude vérifie (tests Python, six compilations, tests console, scripts), revue Codex à la fin. Restent à autoriser séparément : l'installation de l'add-in de 7A dans Revit 2027 et l'essai par script sur la fiche réelle (tâche 8), 7B, 7C.
+
+## D-051 — Nouvelle direction pour les sols et but générique (2026-11-13)
+
+- **Décision :** l'utilisateur valide la direction proposée après l'échec du calcul des sols par le DXF (tâche 1 de 7A, `verdict-1.md`) : **voiles d'abord, puis sols calculés à partir des voiles posés dans Revit** (contour au nu intérieur des voiles extérieurs, trémies à partir des voiles des cages d'escalier et d'ascenseur) ; savoir métier dans les skills du coffre BIM, calcul exact dans des outils génériques ; aucune valeur propre au projet dans le code. Il rappelle le but : Chatouf doit pouvoir modéliser **n'importe quel projet**, sols compris, à l'aide des skills et des agents ; les plans du bâtiment A sont des exemples.
+- **Raison :** le contour déduit du DXF dépend des traits, baies et calques d'un seul architecte, et a échoué après deux corrections ; dans Revit, les voiles sont des lignes nettes d'épaisseur connue.
+- **Conséquence :** le repli « sols à la main » est abandonné. Avant de réviser le plan de 7A, l'utilisateur demande un rapport PDF sur l'objectif du projet et la façon d'y arriver, pour confirmer la direction. Rien n'est développé d'ici là.
+
+## D-052 — Validation du point de direction (2026-11-13)
+
+- **Décision :** l'utilisateur valide `docs/study/10-objectif-et-direction.pdf` : l'objectif (Chatouf modélise n'importe quel projet selon la charte, puis contrôle son travail), le chemin (chaîne plans → fiche → validation → création par lots → contrôle → promotion ; IA sans géométrie de sa propre initiative ; savoir réparti entre outils, skills et fiche ; agent unique, outils gardés ; tout réversible) et les quatre corrections de direction : aucune valeur propre à un projet dans le code ; lecture des plans traitée comme le verrou de la généralité, chantier après le lot 7 ; ce qui découle d'éléments posés se calcule dans Revit ; chaque nouvel élément arrive par un skill et des outils génériques.
+- **Raison :** point de contrôle demandé par l'utilisateur après l'échec des sols tirés du DXF.
+- **Conséquence :** révision du plan de 7A, à présenter avant tout travail de Codex. Le code de la tâche 1 sera repris selon ces règles.
+
+## D-053 — Validation du plan révisé de 7A et trémies de cage (2026-11-13)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-12-lot7-essai-complet/plan-7a-v2.pdf` et `plan-implementation-7a-v2.md` (dix tâches) et répond à la question 1 : **le trou de la dalle d'une cage d'escalier ou d'ascenseur suit le nu intérieur des voiles de la cage.**
+- **Raison :** application de D-051 et D-052.
+- **Conséquence :** la version 2 remplace la version 1 à partir de la tâche 1. Restent deux questions (repérage des cages, zone basse) avant de relancer Codex sur la tâche 1 reprise.
+
+## D-054 — Repérage des cages d'escalier et d'ascenseur (2026-11-13)
+
+- **Décision :** réponse de l'utilisateur à la question 2 du plan révisé : une cage se reconnaît par **un mélange d'indices** : anneau fermé de voiles sur le plan, représentation des escaliers, et textes.
+- **Raison :** aucun indice seul n'est sûr d'un projet à l'autre.
+- **Conséquence :** la tâche 1 reprise propose une cage quand un anneau fermé de voiles réunit au moins un autre indice : texte (motifs réglables par projet, par exemple « ASC », « ESC », « ESCALIER », « ASCENSEUR »), dessin d'escalier (série de traits parallèles régulièrement espacés, ou bloc dont le nom évoque un escalier ou un ascenseur, motifs réglables), ou les deux. La fiche note les indices trouvés. Un anneau sans autre indice reste proposé mais signalé « indice unique ». Toujours confirmé par l'utilisateur sur la fiche, jamais décidé seul.
+
+## D-055 — Modélisation de la zone basse (2026-11-13)
+
+- **Décision :** réponse de l'utilisateur à la question 3 du plan révisé : la limite de la zone à −0,65 est proposée par Chatouf près du texte de cote et confirmée sur la fiche ; le sol de la zone est un sol distinct avec un décalage de +0,30 ; les voiles situés dans la zone prennent un décalage bas de +0,30, comme dans la référence.
+- **Raison :** conforme à la référence du lot 6 (un sol de 45,98 m² à +0,30, trois voiles à base +0,30).
+- **Conséquence :** les trois questions du plan révisé sont tranchées. La tâche 1 reprise est lancée par `/codex-workflow`.
+
+## D-056 — Source de la limite d'une zone décalée (2026-11-13)
+
+- **Décision :** l'utilisateur choisit de **tracer lui-même la limite** d'une zone décalée (ici la zone à −0,65) dans le DXF de vérification sous AutoCAD, pendant la validation de la fiche, sur le calque dédié `LIMITE_NIVEAU`, avec sa cote en texte à côté. La validation de la fiche lit ce tracé.
+- **Raison :** le DXF du RDC ne contient aucun texte de cote ; la zone venait des coupes et de l'architecte. Le tracé par l'utilisateur vaut pour tout projet.
+- **Conséquence :** la tâche 1 garde la proposition automatique quand un texte de cote existe et crée le calque `LIMITE_NIVEAU`, vide ou avec les propositions ; la tâche 2 (`valider`) lit les polylignes de ce calque dans le DXF rendu par l'utilisateur et leur texte de cote. La lecture des coupes et façades reste le chantier d'après le lot 7.
