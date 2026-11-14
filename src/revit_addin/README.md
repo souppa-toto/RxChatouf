@@ -245,7 +245,7 @@ Références consultées, sans reprise de code : [versions de l’application](h
 
 1. Installer une variante compilée et ouvrir la copie `ESSAI_LOT2.rvt`.
 2. Vérifier que Chatouf se connecte et ne liste que `lire_contexte`, même sans maquette ouverte.
-3. Comparer les niveaux, les deux bases, les couches de `EC_DALLE_BA_23` et `EC_DALLE_DAP_16+5+2`, `PLI DE DALLE` et les noms de clés aux relevés manuels.
+3. Comparer les niveaux, les deux bases, les couches des types de sols choisis pour l'essai, les familles de pli et les noms de clés aux relevés manuels.
 4. Contrôler que l’état modifié du document reste identique après vingt lectures successives.
 5. Ouvrir une boîte de dialogue et demander une lecture : obtenir le message d’occupation avant soixante secondes, puis vérifier qu’une demande expirée n’est pas exécutée après fermeture de la boîte.
 6. Fermer Revit pendant une demande et vérifier la libération du port. Essayer séparément la variante .NET 10 si le chargement .NET 8 échoue.
@@ -260,17 +260,46 @@ Un plantage de Revit arrête l’essai. Ces contrôles ne sont pas encore effect
 ```
 Références locales dans `C:\Program Files\Autodesk\Revit 2027`, remplaçable avec `-p:DossierRevit=...`, sans Nice3point. Sorties et intermédiaires sous `bin/Revit2027` et `obj/Revit2027`. Pour le script de poste, `-AnneeRevit 2027` exige `-Variante net10` avec Installer.
 
-## Lot 7A : création des voiles depuis une fiche
+## Lot 7A : création des voiles et des sols depuis une fiche
 
 La compilation d'essai expose `creer_lot {fiche, empreinte, lot}`. La compilation normale ne l'expose pas.
-Les lots disponibles sont `voiles-essai`, `voiles-reste`, `joints`, `cages`. Les sols sont réservés à la tâche 4.
+Les lots disponibles sont `voiles-essai`, `voiles-reste`, `joints`, `cages` et les lots `sols-<nom>` inscrits dans `sols` de la fiche.
 Les fiches validées version 2 sont lues dans `dossier_fiches`, par défaut `%LOCALAPPDATA%\ChatoufRevit\fiches`.
 L'empreinte fournie est comparée au SHA-256 des octets du JSON avant utilisation.
 Le réglage `documents_ecriture` accepte une liste de motifs sans casse, avec `*` comme seul joker ;
 son défaut est `["ESSAI_*"]`. Une liste vide interdit toute écriture des lots 4, 5 et 7.
 Les niveaux et types doivent exister par leur nom exact. Les décalages bas viennent de la fiche ;
 les intérieurs s'arrêtent sous la dalle supérieure, les autres classes au niveau haut.
-Un lot vide ne crée ni trace ni transaction. Toute trace déjà présente interdit une nouvelle création.
+Un lot vide conserve une trace `cree`, contrôlable, sans transaction Revit. Cela permet de contrôler aussi un prérequis vide avant les sols. Toute trace déjà présente interdit une nouvelle création.
 Avant les lots suivants, `controler_lot` doit avoir enregistré un contrôle sans erreur du lot d'essai créé.
 La réponse contient les comptages, au plus 50 refus, l'état, l'identifiant de trace et la durée en secondes.
 Les compilations, tests console, tests Python et essais Revit sont à exécuter par le vérificateur.
+
+### Sols calculés depuis les voiles posés
+
+`creer_lot` exige un niveau, un type et un `decalage_m` dans la ligne du lot de sols de la fiche.
+EF-11 exige les traces `cree` de `voiles-essai`, `voiles-reste` et `joints`, ainsi que `cages` si ce lot contient des voiles.
+Chacune doit porter un `DernierControle` avec `nb_erreur == 0`, pour le même document et la même empreinte de fiche.
+Un prérequis vide doit donc être créé et contrôlé, sauf `cages` vide.
+Chaque voile est retrouvé par `UniqueId` et comparé à son relevé conservé ; un voile absent, modifié ou d'épaisseur incompatible fait refuser le lot en nommant le voile.
+Les axes et les épaisseurs utilisés par le calcul viennent de `LocationCurve` et du type actuel dans la maquette.
+
+Le cœur `ContoursSols.Calculer(segments, zones, reglages)` travaille en mètres, sans Revit.
+Il coupe les axes aux intersections, fusionne les sommets à la plus grande demi-épaisseur près et prolonge une extrémité libre jusqu'à l'axe le plus proche dans la limite stricte de son épaisseur.
+Il extrait les faces bornées minimales, écarte les espaces de joint de largeur inférieure à 0,50 m et les petites faces, puis décale chaque bord au nu intérieur.
+Le réglage `aire_min_sol` de `reglages.json` fixe l'aire minimale en m² (défaut : 1 ; nombre fini positif ou nul).
+Les voiles `interieur` ne participent pas au calcul. Les anneaux fermés de classe `cage` donnent les trémies au nu intérieur des voiles de cage ; une cage ouverte est signalée.
+Les zones découpent les faces sans épaisseur de bord et ne s'appliquent qu'au sol dont le niveau est `niveaux.bas`.
+Le décalage de zone remplace celui du sol ; les parties hors zone gardent le décalage de la fiche.
+Une cage qui touche le bord du sol produit une découpe du contour ; les ouvertures strictement intérieures restent des trémies dans l'esquisse.
+
+Un groupe de transactions rassemble le lot ; chaque sol a sa transaction et sa sous-transaction, avec refus individuel.
+Les sols sont structurels, au type et au niveau demandés, avec un décalage vérifié après application.
+La trace conserve la demande de chaque sol (contour, trémies, décalage), sa surface, sa zone, ses voiles de bord et les `extremites_libres`.
+Les faces fermées sont créées même lorsqu'une autre partie du réseau reste ouverte. Si aucune face ne peut être créée, la trace conserve néanmoins les extrémités libres.
+La réponse et `controler_lot` donnent un constat `a_verifier`, règle `SOL-OUVERT`, par extrémité libre.
+Le contrôle compare chaque sol à sa demande, décalage compris, compte les demandes refusées ou absentes et écrit `DernierControle`.
+Les anciens `SolLot` se relisent avec un décalage nul ; les appels unitaires du lot 4 gardent leur format.
+
+Les cas synthétiques sont dans `tests/revit_addin/Chatouf.Revit.Tests/Lot7Sols.cs` : rectangle, L, U, double joint, cages, zones, réseau ouvert, prolongement, épaisseurs différentes, garde EF-11 et compatibilité des traces.
+Cette passe n'exécute aucune compilation ni aucun test : les six compilations, les contrôles console, les tests Python et la validation dans Revit restent à effectuer par Claude.

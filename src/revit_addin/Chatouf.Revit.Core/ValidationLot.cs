@@ -6,7 +6,7 @@ namespace Chatouf.Revit.Core;
 public sealed record PointLot(double X, double Y);
 public sealed record VoileLot(string Type, string NiveauBas, string NiveauHaut, double DecalageHaut,
     PointLot Debut, PointLot Fin, bool Structurel, double DecalageBas = 0);
-public sealed record SolLot(string Type, string Niveau, bool Structurel, PointLot[] Contour, PointLot[][] Tremies);
+public sealed record SolLot(string Type, string Niveau, bool Structurel, PointLot[] Contour, PointLot[][] Tremies, double Decalage = 0);
 
 /// <summary>Validation en mètres, sans dépendance à Revit. Les boucles sont explicitement fermées.</summary>
 public static class ValidationLot
@@ -28,7 +28,7 @@ public static class ValidationLot
     }
     public static void Identifiant(string id)
     {
-        if (Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}-(voiles-essai|voiles-reste|joints|cages)\z", RegexOptions.CultureInvariant)) return;
+        if (Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}-(voiles-essai|voiles-reste|joints|cages|sols-[A-Za-z0-9_-]{1,64})\z", RegexOptions.CultureInvariant)) return;
         if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}\z", RegexOptions.CultureInvariant))
             throw new ArgumentException("Identifiant de lot invalide : 1 à 64 lettres ASCII, chiffres, tirets ou soulignements.");
         // Les noms réservés Windows ne sont pas des fichiers ordinaires, même suivis de .json.

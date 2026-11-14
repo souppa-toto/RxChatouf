@@ -14,16 +14,26 @@ public static class ControleLot
             .SelectMany(t => t.Elements).ToArray();
 
     public static Constat[] Manquants(IEnumerable<string> idsDemandes, IEnumerable<string?> idsCrees,
-        IEnumerable<RefusLot>? refus)
+        IEnumerable<RefusLot>? refus, string nature = "Voile")
     {
         var crees = idsCrees.Where(id => id is not null).ToHashSet(StringComparer.Ordinal);
         var motifs = (refus ?? []).GroupBy(r => r.IdFiche, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(r => r.Motif)), StringComparer.Ordinal);
         return idsDemandes.Distinct(StringComparer.Ordinal).Where(id => !crees.Contains(id))
-            .Select(id => Faire(null, "DEM-PRESENCE", "Voile présent : " + id,
+            .Select(id => Faire(null, "DEM-PRESENCE", nature + " présent : " + id,
                 motifs.TryGetValue(id, out var motif) ? "Refusé : " + motif : "Absent",
-                false, "Recréer le voile demandé : " + id + ".")).ToArray();
+                false, "Recréer l'élément demandé : " + id + ".")).ToArray();
     }
+
+    public static Constat[] Ouvertures(IEnumerable<ExtremiteLibreSol> extremites) => extremites.Select(e=>
+        Faire(null,"SOL-OUVERT","Réseau fermé",e.IdFiche+" : ("+Nombre(e.Point.X)+" ; "+Nombre(e.Point.Y)+") m",
+            false,"Corriger le voile "+e.IdFiche+" puis recréer le lot de sols.",AVerifier)).ToArray();
+
+    /// <summary>Parties de sol écartées et cages sans trémie : à vérifier, jamais créées en silence.</summary>
+    public static Constat[] Signalements(IEnumerable<SignalementSol> signalements) => signalements.Select(s=>
+        Faire(null,s.Regle,s.Regle=="SOL-CAGE" ? "Trémie de cage" : "Partie de sol créée",s.Objet+" : "+s.Detail,
+            false,s.Regle=="SOL-CAGE" ? "Vérifier les voiles de la cage "+s.Objet+" puis recréer le lot de sols."
+                : "Vérifier la partie écartée (seuil, limite de zone ou trémie) puis recréer le lot de sols si elle doit exister.",AVerifier)).ToArray();
 
     public static bool EstConnu(long id, string uniqueId, IEnumerable<ReleveElement> elementsDesTraces) =>
         elementsDesTraces.Any(e => e.Id == id && e.UniqueId == uniqueId);
@@ -54,7 +64,7 @@ public static class ControleLot
     public static IReadOnlyDictionary<string, string> Regles { get; } = new ReadOnlyDictionary<string,string>(new Dictionary<string,string>
     {
         ["DEM-PRESENCE"]="Présence", ["DEM-TYPE"]="Type demandé", ["DEM-NIVEAU"]="Niveaux demandés",
-        ["DEM-DECALAGE"]="Décalage demandé", ["DEM-POSITION"]="Position demandée", ["DEM-CONTOUR"]="Contours demandés",
+        ["DEM-DECALAGE"]="Décalage demandé", ["DEM-POSITION"]="Position demandée", ["DEM-CONTOUR"]="Contours demandés", ["SOL-OUVERT"]="Extrémité libre du réseau", ["SOL-ECARTE"]="Partie de sol écartée", ["SOL-CAGE"]="Cage sans trémie",
         ["BIM-VOI-001"]="Voile monocouche", ["BIM-VOI-002"]="Voile structurel", ["BIM-VOI-003"]="Voile niveau par niveau",
         ["BIM-VOI-004"]="Voile sans attache", ["BIM-SOL-001"]="Sol monocouche", ["BIM-SOL-002"]="Sol structurel",
         ["BIM-SOL-003"]="Trémies dans l'esquisse", ["BIM-COM-001"]="Mode constructif", ["REV-AVERT"]="Avertissement"
@@ -120,7 +130,7 @@ public static class ControleLot
         if(actuel is null) return [Absent()];
         var r=actuel; var c=Commun(demande.Type,r,contexte,true);
         c.Add(Faire(r.Id,"DEM-NIVEAU",demande.Niveau,Valeur(r,"niveau"),Valeur(r,"niveau")==demande.Niveau,"Remettre le niveau "+demande.Niveau+"."));
-        c.Add(Decalage(r,"decalage_m",0));
+        c.Add(Decalage(r,"decalage_m",demande.Decalage));
         var boucles=new[]{demande.Contour}.Concat(demande.Tremies).ToArray();
         var nombre=r.Boucles.Length==boucles.Length;
         var contours=nombre && boucles.Select((b,i)=>MemesSegments(b,r.Boucles[i])).All(b=>b);

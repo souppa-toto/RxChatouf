@@ -50,10 +50,16 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
     {
         VoileLot? voile = null; SolLot? sol = null;
         Dictionary<string, VoileLot>? voilesFiche = null;
+        Dictionary<string, SolLot>? solsFiche = null;
         try
         {
             var demande = trace.Demande!.Value;
-            if (trace.Fiche is not null) {
+            if (trace.Fiche is not null && demande.TryGetProperty("sols",out var solsDemandes)) {
+                solsFiche = solsDemandes.EnumerateArray().ToDictionary(
+                    s => ValidationLot.Chaine(s,"id_fiche"),
+                    s => s.GetProperty("sol").Deserialize<SolLot>(DepotLots.Options) ?? throw new ArgumentException("Sol absent."));
+            }
+            else if (trace.Fiche is not null) {
                 voilesFiche = demande.GetProperty("voiles").EnumerateArray().ToDictionary(
                     v => ValidationLot.Chaine(v,"id_fiche"),
                     v => v.GetProperty("voile").Deserialize<VoileLot>(DepotLots.Options) ?? throw new ArgumentException("Voile absent."));
@@ -71,12 +77,19 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
         var constats = new List<Constat>();
         if (voilesFiche is not null)
             constats.AddRange(ControleLot.Manquants(voilesFiche.Keys, trace.Elements.Select(e => e.IdFiche), trace.Refuses));
+        if (solsFiche is not null) {
+            constats.AddRange(ControleLot.Manquants(solsFiche.Keys, trace.Elements.Select(e => e.IdFiche), trace.Refuses,"Sol"));
+            constats.AddRange(ControleLot.Ouvertures(trace.ExtremitesLibres ?? []));
+            constats.AddRange(ControleLot.Signalements(trace.Signalements ?? []));
+        }
         foreach (var origine in trace.Elements)
         {
             try
             {
                 if (voilesFiche is not null)
                     voile = voilesFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de fiche absent du relevé.")];
+                if (solsFiche is not null)
+                    sol = solsFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de sol absent du relevé.")];
                 var element = doc.GetElement(new ElementId(origine.Id));
                 if (element?.UniqueId != origine.UniqueId) element = null;
                 using var structure = (element is Wall mur ? (HostObjAttributes)mur.WallType : element is Floor dalle ? dalle.FloorType : null)?.GetCompoundStructure();

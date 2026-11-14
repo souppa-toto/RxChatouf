@@ -100,8 +100,10 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             return mur;
         };
     }
-    private static Func<Element> PreparerSol(Document doc, SolLot s)
+    internal static Func<Element> PreparerSol(Document doc, SolLot s)
     {
+        ValidationLot.Contours(s.Contour,s.Tremies);
+        if (!double.IsFinite(s.Decalage)) throw new ArgumentException("Décalage de sol non fini.");
         var type = Trouver<FloorType>(doc, s.Type, "type de sol"); Monocouche(type);
         var niveau = Trouver<Level>(doc, s.Niveau, "niveau");
         return () =>
@@ -123,7 +125,12 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
                 }
                 if (!BoundaryValidation.IsValidHorizontalBoundary(boucles)) throw new ArgumentException("Contours refusés par BoundaryValidation.");
                 // À essayer sur le poste : interprétation des boucles intérieures et paramètre structurel.
-                return Floor.Create(doc, boucles, type.Id, niveau.Id, s.Structurel, null, 0);
+                var sol = Floor.Create(doc, boucles, type.Id, niveau.Id, s.Structurel, null, 0);
+                var decalage = RelevesLot4.Parametre(sol, BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM);
+                var valeur = RelevesLot4.Interne(s.Decalage);
+                decalage.Set(valeur);
+                if (Math.Abs(decalage.AsDouble()-valeur)>1e-9) throw new InvalidOperationException("Décalage du sol non appliqué.");
+                return sol;
             }
             finally { foreach (var boucle in boucles) boucle.Dispose(); }
         };

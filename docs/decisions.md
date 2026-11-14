@@ -439,3 +439,21 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** réponses de l'utilisateur avant le brief de la tâche 3 : les **voiles de cage montent jusqu'au niveau supérieur, décalage haut 0**, comme les voiles extérieurs et de joint ; le relevé `DernierControle` écrit par `controler_lot`, nécessaire à EF-11, est **avancé de la tâche 5 à la tâche 3**.
 - **Raison :** choix métier de l'utilisateur pour les cages ; sans le relevé, `voiles-reste`, `joints` et `cages` resteraient refusés jusqu'à la tâche 5.
 - **Conséquence :** avec la trémie au nu intérieur des voiles de cage (D-053), la dalle recouvre l'épaisseur de ces voiles : recouvrement à surveiller au calcul des sols (tâche 4) et à l'essai. La tâche 5 garde le rejeu vérifié, la face peinte et les règles BIM.
+
+## D-061 — Contour de sol ouvert (2026-11-14)
+
+- **Décision :** réponse de l'utilisateur avant le brief de la tâche 4 : quand le réseau des voiles extérieurs et de joint reste ouvert (extrémité libre de plus d'une épaisseur après prolongement), l'outil **crée les sols des faces fermées** et **signale la partie ouverte** (extrémités libres) dans sa réponse, dans la trace et au contrôle.
+- **Raison :** choix de l'utilisateur ; aucune géométrie n'est inventée pour fermer un contour.
+- **Conséquence :** la réponse et `controler_lot` portent un constat `a_verifier` par extrémité libre ; l'utilisateur corrige les voiles dans Revit puis recrée le lot de sols.
+
+## D-062 — Sols tirés des voiles extérieurs, pas des pièces Revit (2026-11-14)
+
+- **Décision :** l'utilisateur écarte le calcul des sols par les pièces de Revit (`NewRooms2`, contours de pièces) proposé par Claude : les sols se dessinent **à partir des voiles extérieurs** (et de joint), au nu intérieur, comme le prévoit `brief-4.md`.
+- **Raison :** choix de l'utilisateur.
+- **Conséquence :** `brief-4.md` reste valable sans changement ; aucune sonde sur les pièces.
+
+## D-063 — Revue et correction de la tâche 4 par Claude, cage fermée par une façade (2026-11-14)
+
+- **Décision :** Codex étant indisponible jusqu'à 23:53, l'utilisateur autorise **pour cette fois** Claude à faire la revue finale de la tâche 4, puis à **faire lui-même la correction** de ses constats (`revue-t4.md`). Il répond aussi que **la façade ferme une cage** : une cage de trois voiles adossée à un voile extérieur donne une trémie au nu intérieur des voiles de cage et de la façade.
+- **Raison :** l'utilisateur ne veut pas attendre ; cage contre façade fréquente.
+- **Conséquence :** exception à la règle « Codex exécute » (CLAUDE.md), limitée à cette correction. Pas de seconde lecture indépendante : à signaler dans le verdict. Les trémies sont repérées par le contour des cages confirmées de la fiche, dans le réseau des voiles de cage, extérieurs et de joint.

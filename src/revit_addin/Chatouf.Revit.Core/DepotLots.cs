@@ -8,7 +8,8 @@ public sealed record ReleveElement(long Id, string UniqueId, string Categorie, s
     string? IdFiche = null);
 public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null,
     string? Fiche = null, string? Empreinte = null, string? Lot = null, RefusLot[]? Refuses = null,
-    string? VersionCoffre = null, DernierControleLot? DernierControle = null);
+    string? VersionCoffre = null, DernierControleLot? DernierControle = null, ExtremiteLibreSol[]? ExtremitesLibres = null,
+    SignalementSol[]? Signalements = null);
 public sealed record RefusLot(string IdFiche, string Motif);
 public sealed record DernierControleLot(string Date, string Bilan, int NbErreur, int NbAVerifier, int NbAReprendre);
 
@@ -95,6 +96,18 @@ public static class ComparaisonLot
                 ecarts.Add($"Géométrie de la boucle {i + 1} différente (tolérance 1 mm).");
         }
         return ecarts.ToArray();
+    }
+    /// <summary>
+    /// Écarts qui changent la géométrie d'un élément posé : identité, catégorie, type, niveaux, décalages,
+    /// axe ou contour. Les paramètres libres (marque, commentaires, mode constructif…) et l'épinglage
+    /// sont ignorés : l'utilisateur doit pouvoir les renseigner sans bloquer les lots suivants.
+    /// </summary>
+    public static string[] EcartsGeometrie(ReleveElement origine, ReleveElement actuel)
+    {
+        static Dictionary<string, string> Geometriques(Dictionary<string, string> valeurs) =>
+            valeurs.Where(v => !v.Key.StartsWith("param_", StringComparison.Ordinal) && v.Key is not ("epingle" or "groupe_id"))
+                .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
+        return Ecarts(origine with { Valeurs = Geometriques(origine.Valeurs) }, actuel with { Valeurs = Geometriques(actuel.Valeurs) });
     }
     private static double Distance(PointReleve a, PointReleve b) => Math.Sqrt(Math.Pow(a.X-b.X, 2) + Math.Pow(a.Y-b.Y, 2) + Math.Pow(a.Z-b.Z, 2));
 }
