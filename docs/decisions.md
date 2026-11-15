@@ -457,3 +457,9 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** Codex étant indisponible jusqu'à 23:53, l'utilisateur autorise **pour cette fois** Claude à faire la revue finale de la tâche 4, puis à **faire lui-même la correction** de ses constats (`revue-t4.md`). Il répond aussi que **la façade ferme une cage** : une cage de trois voiles adossée à un voile extérieur donne une trémie au nu intérieur des voiles de cage et de la façade.
 - **Raison :** l'utilisateur ne veut pas attendre ; cage contre façade fréquente.
 - **Conséquence :** exception à la règle « Codex exécute » (CLAUDE.md), limitée à cette correction. Pas de seconde lecture indépendante : à signaler dans le verdict. Les trémies sont repérées par le contour des cages confirmées de la fiche, dans le réseau des voiles de cage, extérieurs et de joint.
+
+## D-064 — Tâche 5 finie et relue par Claude, revue Codex le 2026-11-18 (2026-11-15)
+
+- **Décision :** Codex a été coupé par sa limite d'usage au milieu de la tâche 5 (disponible le 2026-11-18 à 20:15). L'utilisateur demande que « Claude finisse, relise seul et continue », avec **une revue Codex le 18**.
+- **Raison :** l'utilisateur ne veut pas attendre trois jours.
+- **Conséquence :** nouvelle exception à « Codex exécute », limitée à la fin de la tâche 5 (README, corrections de relecture) et à la poursuite du lot 7A. La revue indépendante de Codex sur la tâche 5 (et sur ce qui suivra d'ici là) est due le 2026-11-18 ; aucune livraison n'est déclarée sans réserve avant elle.

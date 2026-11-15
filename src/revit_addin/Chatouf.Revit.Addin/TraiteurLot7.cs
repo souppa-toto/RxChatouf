@@ -22,7 +22,11 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             var fiche=FicheValidee.Lire(reglages.DossierFiches,ValidationLot.Chaine(appel.Arguments,"fiche"),ValidationLot.Chaine(appel.Arguments,"empreinte"));
             var estSol=lot.StartsWith("sols-",StringComparison.Ordinal);
             var id=fiche.Nom+"-"+lot;
-            if (depot.Lire(id) is not null) throw new ArgumentException("Trace déjà présente : "+id);
+            var existante=depot.Lire(id);
+            if (existante is not null) {
+                if (existante.Empreinte!=fiche.Empreinte) throw new ArgumentException("Trace issue d'une autre empreinte de fiche : annulez le lot avant de le recréer.");
+                return TraiteurLot4.Rejouer(doc,existante,depot);
+            }
             if (doc.IsModifiable) throw new ArgumentException(FileRevit.Occupe);
             if (string.IsNullOrEmpty(doc.PathName)) throw new ArgumentException("Enregistrez la copie du document avant création.");
             VoileLot[] voiles=[]; SolLot[] sols=[]; string[] ids;
@@ -44,7 +48,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
                 var essai=lot=="voiles-essai" ? null : depot.Lire(fiche.Nom+"-voiles-essai");
                 FicheValidee.AutoriserSuite(lot,essai);
                 if (essai is not null && (!string.Equals(essai.CheminDocument,doc.PathName,StringComparison.OrdinalIgnoreCase) || essai.Empreinte!=fiche.Empreinte)) throw new ArgumentException("Essai provenant d'un autre document ou d'une autre fiche.");
-                demande=JsonSerializer.SerializeToElement(new { voiles=ids.Select((ident,i)=>new { id_fiche=ident, voile=voiles[i] }).ToArray() },DepotLots.Options);
+                demande=JsonSerializer.SerializeToElement(new { voiles=ids.Select((ident,i)=>new { id_fiche=ident, classement=fiche.ClasseVoile(ident), voile=voiles[i] }).ToArray() },DepotLots.Options);
             }
             ResultatLecture Reponse(string etat, int crees, RefusLot[] refuses) => new(JsonSerializer.Serialize(new {
                 etat, id_lot=id, nb_demandes=ids.Length, nb_crees=crees, nb_refuses=refuses.Length,

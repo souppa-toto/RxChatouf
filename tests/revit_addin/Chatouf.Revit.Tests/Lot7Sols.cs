@@ -24,6 +24,7 @@ static partial class Suite
     }
     private static async Task TesterLot7Sols()
     {
+        await TesterReglesSolsReserve();
         var rectangle = AnneauSol(BoucleSol(0,0, 8,0, 8,6, 0,6));
         await Test("sols : rectangle au nu intérieur", () => {
             var r=CalculSols(rectangle); Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Face rectangle");
@@ -235,5 +236,46 @@ static partial class Suite
             } finally { Directory.Delete(dossier,true); }
             return Task.CompletedTask;
         });
+    }
+    private static async Task TesterReglesSolsReserve()
+    {
+        PointLot[] Rectangle(double x,double y,double largeur=6,double hauteur=4) =>
+            [new(x,y),new(x+largeur,y),new(x+largeur,y+hauteur),new(x,y+hauteur),new(x,y)];
+        ReleveElement Releve(int id,SolLot sol) => new(id,"sol-reserve-"+id,"Sol",sol.Type,new(),new(),
+            new[]{sol.Contour}.Concat(sol.Tremies).Select(Paires).ToArray(),[],"sol-"+id);
+        TraceLot Trace(SolLot[] demandes,ReleveElement[] releves) => new("sols-reserve","cree","document",releves,
+            JsonSerializer.SerializeToElement(new { sols=demandes.Select((s,i)=>new { id_fiche="sol-"+(i+1),sol=s }).ToArray() },DepotLots.Options),Fiche:"synthétique");
+        var demande=new SolLot("Type synthétique","Niveau test",true,Rectangle(0,0),[]);
+        foreach(var cas in new[]{"conforme","deplace","ajoute","tolerance","inverse","sans_fiche"})
+            await Test("réserves : BIM-SOL-005 / "+cas,()=>{
+                var points=cas=="ajoute" ? new PointLot[]{new(0,0),new(3,0),new(6,0),new(6,4),new(0,4),new(0,0)} : demande.Contour.ToArray();
+                if(cas is "deplace" or "tolerance") points[1]=points[1] with { X=6+(cas=="deplace" ? .02 : .0100000001) };
+                if(cas=="inverse") points=points.Reverse().ToArray();
+                var r=Releve(1,demande with { Contour=points });
+                var trace=Trace([demande],[r]); if(cas=="sans_fiche") trace=trace with { Fiche=null };
+                var constats=ControleLot.DepuisFiche(trace,[r]);
+                if(cas=="sans_fiche") Verifier(constats.Length==0,"Règles sur lot 4");
+                else Verifier(constats.Single(c=>c.Regle=="BIM-SOL-005").Classement==
+                    (cas is "deplace" or "ajoute" ? ControleLot.Erreur : ControleLot.Conforme),"Contour BIM incorrect");
+                Verifier(constats.All(c=>ControleLot.Regles.ContainsKey(c.Regle)),"Libellé absent");
+                return Task.CompletedTask;
+            });
+        foreach(var cas in new[]{"recouvrement","contact","coin","disjoint","identique","inclus","croix","dans_tremie","bord_tremie","deborde_tremie"})
+            await Test("réserves : BIM-SOL-007 / "+cas,()=>{
+                var a=demande;
+                var b=demande with { Contour=cas switch {
+                    "recouvrement"=>Rectangle(3,0), "contact"=>Rectangle(6,0), "coin"=>Rectangle(6,4),
+                    "disjoint"=>Rectangle(8,0), "identique"=>Rectangle(0,0), "inclus"=>Rectangle(1,1,2,1),
+                    "croix"=>Rectangle(2,-2,1,8), "dans_tremie"=>Rectangle(2,1.5,1,1),
+                    "bord_tremie"=>Rectangle(1,1,3,2), _=>Rectangle(2,1.5,3,1) } };
+                if(cas is "dans_tremie" or "bord_tremie" or "deborde_tremie") a=a with { Tremies=[Rectangle(1,1,3,2)] };
+                var releves=new[]{Releve(1,a),Releve(2,b)};
+                var trace=Trace([a,b],releves);
+                var constats=ControleLot.DepuisFiche(trace,releves).Where(c=>c.Regle=="BIM-SOL-007").ToArray();
+                var recouvre=cas is "recouvrement" or "identique" or "inclus" or "croix" or "deborde_tremie";
+                Verifier(constats.Length==2 && constats.All(c=>c.Classement==(recouvre ? ControleLot.Erreur : ControleLot.Conforme)),"Recouvrement incorrect");
+                Verifier(ControleLot.DepuisFiche(trace with { Fiche=null },releves).Length==0,"Règles sans fiche");
+                return Task.CompletedTask;
+            });
     }
 }

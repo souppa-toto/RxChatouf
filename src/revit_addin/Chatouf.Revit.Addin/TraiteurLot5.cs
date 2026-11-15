@@ -28,7 +28,7 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
             var id = ValidationLot.Chaine(appel.Arguments, "id_lot"); ValidationLot.Identifiant(id);
             var trace = depot.Lire(id) ?? throw new ArgumentException("Aucune trace pour ce lot.");
             if (!MemeDocument(doc, trace)) throw new ArgumentException("Chemin du document différent de celui de la trace.");
-            if (trace.Etat is not ("cree" or "cree_partiel")) throw new ArgumentException(trace.Etat == "annule" ? "Lot annulé." : "État indéterminé.");
+            if (trace.Etat is not ("cree" or "cree_partiel" or "elements_absents")) throw new ArgumentException(trace.Etat == "annule" ? "Lot annulé." : "État indéterminé.");
             if (trace.Demande is null) throw new ArgumentException("Lot créé avant le lot 5 : recréez-le.");
             var resultat = Controler(doc, trace);
             if (vue)
@@ -75,6 +75,7 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
         var altitudes = niveaux.OfClass(typeof(Level)).Cast<Level>().Select(n => RelevesLot4.Metres(n.ProjectElevation)).ToArray();
         var avertissements = doc.GetWarnings();
         var constats = new List<Constat>();
+        var releves = new List<ReleveElement>();
         if (voilesFiche is not null)
             constats.AddRange(ControleLot.Manquants(voilesFiche.Keys, trace.Elements.Select(e => e.IdFiche), trace.Refuses));
         if (solsFiche is not null) {
@@ -90,17 +91,19 @@ internal sealed class TraiteurLot5(UIApplication application, Journal journal) :
                     voile = voilesFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de fiche absent du relevé.")];
                 if (solsFiche is not null)
                     sol = solsFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de sol absent du relevé.")];
-                var element = doc.GetElement(new ElementId(origine.Id));
-                if (element?.UniqueId != origine.UniqueId) element = null;
+                var element = doc.GetElement(origine.UniqueId);
                 using var structure = (element is Wall mur ? (HostObjAttributes)mur.WallType : element is Floor dalle ? dalle.FloorType : null)?.GetCompoundStructure();
                 var contexte = new ContexteControle(altitudes, structure?.LayerCount ?? 0,
                     element?.LookupParameter("086EC_Clef ModeConstructif")?.AsString(),
                     element is null ? [] : avertissements.Where(a => a.GetFailingElements().Contains(element.Id)).Select(a => a.GetDescriptionText()).ToArray());
                 var actuel = element is null ? null : RelevesLot4.Lire(doc, element, []);
+                if (actuel is not null) releves.Add(actuel);
                 constats.AddRange(voile is not null ? ControleLot.Voile(voile, actuel, contexte) : ControleLot.Sol(sol!, actuel, contexte));
+                if (element is not null) constats.AddRange(ControleLot.Peinture(element.Id.Value, TraiteurLot4.EstPeint(doc, element)));
             }
             catch { constats.Add(ControleLot.Illisible(origine.Id, "Géométrie ou paramètres indisponibles.")); }
         }
+        constats.AddRange(ControleLot.DepuisFiche(trace, releves));
         var connus = ControleLot.ElementsConnus(depot.Lister(), doc.PathName);
         using var murs = new FilteredElementCollector(doc);
         using var sols = new FilteredElementCollector(doc);

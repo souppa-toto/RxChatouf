@@ -270,7 +270,7 @@ Le réglage `documents_ecriture` accepte une liste de motifs sans casse, avec `*
 son défaut est `["ESSAI_*"]`. Une liste vide interdit toute écriture des lots 4, 5 et 7.
 Les niveaux et types doivent exister par leur nom exact. Les décalages bas viennent de la fiche ;
 les intérieurs s'arrêtent sous la dalle supérieure, les autres classes au niveau haut.
-Un lot vide conserve une trace `cree`, contrôlable, sans transaction Revit. Cela permet de contrôler aussi un prérequis vide avant les sols. Toute trace déjà présente interdit une nouvelle création.
+Un lot vide conserve une trace `cree`, contrôlable, sans transaction Revit. Cela permet de contrôler aussi un prérequis vide avant les sols. Une trace déjà présente n'est jamais recréée : elle est rejouée (voir « Rejeu, annulation et règles de fiche »).
 Avant les lots suivants, `controler_lot` doit avoir enregistré un contrôle sans erreur du lot d'essai créé.
 La réponse contient les comptages, au plus 50 refus, l'état, l'identifiant de trace et la durée en secondes.
 Les compilations, tests console, tests Python et essais Revit sont à exécuter par le vérificateur.
@@ -303,3 +303,20 @@ Les anciens `SolLot` se relisent avec un décalage nul ; les appels unitaires du
 
 Les cas synthétiques sont dans `tests/revit_addin/Chatouf.Revit.Tests/Lot7Sols.cs` : rectangle, L, U, double joint, cages, zones, réseau ouvert, prolongement, épaisseurs différentes, garde EF-11 et compatibilité des traces.
 Cette passe n'exécute aucune compilation ni aucun test : les six compilations, les contrôles console, les tests Python et la validation dans Revit restent à effectuer par Claude.
+
+### Rejeu, annulation et règles de fiche (tâche 5)
+
+Ces règles remplacent, pour les outils d'écriture, les mentions historiques du lot 4 ci-dessus (copie `ESSAI_LOT4`, un seul élément par annulation, lot annulé sans effet).
+
+- **Documents :** les outils d'écriture s'appliquent aux documents autorisés par `documents_ecriture`. Les descriptions MCP de `creer_lot`, `controler_lot` et `creer_vue_controle` commencent par « Charger d'abord le skill bim-voiles ou bim-sols du coffre BIM si ce n'est pas fait. » (D-042).
+- **Rejeu vérifié** (`creer_voiles`, `creer_sols`, `creer_lot`) : quand la trace existe, chaque élément est cherché par `UniqueId` dans le document de la trace, sans aucune création. Tous présents : `rejeu: true`. Un ou plusieurs absents : état `elements_absents`, liste des absents, trace mise à jour et `DernierControle` effacé (la garde EF-11 des sols se ferme). Si tous reviennent (par exemple après Ctrl+Z), la trace reprend `cree` ou `cree_partiel`. Une trace `en_attente` répond `etat_indetermine`. `creer_lot` refuse le rejeu d'une trace issue d'une autre empreinte de fiche. La décision est la fonction pure `ComparaisonLot.Rejeu`.
+- **Annulation** (`annuler_lot`) : accepte les traces `cree`, `cree_partiel` et `elements_absents`, quel que soit le nombre d'éléments. Chaque élément présent est relu et comparé **en entier** (`ComparaisonLot.Ecarts`, paramètres libres compris, EF-14) ; ses faces sont inspectées par `Document.IsPainted`. Un seul élément modifié, peint ou illisible fait tout refuser, sans rien supprimer (`ComparaisonLot.Annulation`). Sinon les éléments présents sont supprimés dans une seule transaction (contrôle des dépendants D-035 inchangé). La trace passe à `annule` puis est **archivée** dans `lots\archives\<id>-<guid>.json` : le même identifiant de lot peut être recréé. Sans élément présent, la trace est archivée sans transaction. Une ancienne trace `annule` encore active est archivée si aucun de ses éléments n'est présent.
+- **Peinture** (D-034) : `controler_lot` ajoute `DEM-PEINTURE`, à vérifier, pour chaque élément dont une face est peinte. Le parcours des faces n'a pas été essayé dans Revit.
+- **Règles de fiche** (D-040), seulement pour une trace issue d'une fiche ; `creer_lot` inscrit `classement` pour chaque voile de la demande, et une trace sans ce champ ne reçoit pas les règles de voile :
+  - `BIM-VOI-006` : voile `exterieur`, `joint` ou `cage`, haut au niveau demandé, décalage haut 0 à ± 0,01 m ;
+  - `BIM-VOI-007` : voile `interieur`, décalage haut égal à celui de la demande (−`dalle_superieure_m`) à ± 0,01 m ;
+  - `BIM-SOL-005` : contour relevé égal au contour demandé dans la trace (calculé au nu intérieur), à 1 cm par sommet, sans sommet en plus ni en moins ;
+  - `BIM-SOL-007` : aucun sol du lot ne recouvre l'intérieur d'un autre ; un simple contact est admis, un profil illisible est en erreur.
+  Les identifiants sont ceux du coffre BIM (`Coffre BIM/regles/`).
+
+Tests synthétiques : `tests/revit_addin/Chatouf.Revit.Tests/Lot7.cs` et `Lot7Sols.cs` (« réserves : … »). Rien de cette partie n'a été essayé dans Revit.

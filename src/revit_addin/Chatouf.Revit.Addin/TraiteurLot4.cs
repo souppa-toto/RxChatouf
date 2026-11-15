@@ -44,10 +44,10 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             var id = ValidationLot.Chaine(appel.Arguments, "id_lot"); ValidationLot.Identifiant(id);
             var existante = depot.Lire(id);
             if (appel.Nom == "annuler_lot") return Annuler(doc, existante ?? throw new ArgumentException("Aucune trace pour ce lot."));
-            if (existante is not null) return Reponse(new { trace = existante, etat = Etat(existante), rejeu = true });
+            if (existante is not null) return Rejouer(doc, existante, depot);
             if (doc.IsModifiable) return ResultatLecture.Erreur(FileRevit.Occupe);
             // Refus des fichiers encore sans chemin : le contrôle de provenance serait ambigu.
-            if (string.IsNullOrEmpty(doc.PathName)) return ResultatLecture.Erreur("Enregistrez vous-même la copie ESSAI_LOT4 avant cet essai.");
+            if (string.IsNullOrEmpty(doc.PathName)) return ResultatLecture.Erreur("Enregistrez vous-même le document autorisé par documents_ecriture avant cet essai.");
             Func<Element> creer = voile is not null ? PreparerVoile(doc, voile) : PreparerSol(doc, sol!);
             return Creer(doc, id, appel.Nom, creer, appel.Arguments);
         }
@@ -60,6 +60,43 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
     }
 
     private static string Etat(TraceLot trace) => trace.Etat == "en_attente" ? "etat_indetermine" : trace.Etat;
+    internal static ResultatLecture Rejouer(Document doc, TraceLot trace, DepotLots depot)
+    {
+        if (!MemeDocument(doc, trace)) return ResultatLecture.Erreur("Rejeu refusé : chemin du document différent de celui de la trace.");
+        var presents = trace.Elements.Where(e => doc.GetElement(e.UniqueId) is not null).Select(e => e.UniqueId);
+        var resultat = ComparaisonLot.Rejeu(trace, presents);
+        if (resultat.Trace != trace) depot.Ecrire(resultat.Trace);
+        return Reponse(resultat, resultat.Etat is "elements_absents" or "etat_indetermine");
+    }
+
+    /// <summary>Inspection Revit uniquement ; une géométrie illisible laisse l'annulation refusée.</summary>
+    internal static bool EstPeint(Document doc, Element element)
+    {
+        using var options = new Options { ComputeReferences = true, IncludeNonVisibleObjects = true, DetailLevel = ViewDetailLevel.Fine };
+        using var geometrie = element.get_Geometry(options) ?? throw new InvalidOperationException("Géométrie indisponible pour la peinture.");
+        var nombreFaces = 0; var peint = false;
+        void Parcourir(GeometryElement objets)
+        {
+            foreach (GeometryObject objet in objets)
+            {
+                if (objet is Solid solide)
+                    foreach (Face face in solide.Faces)
+                    {
+                        nombreFaces++;
+                        if (doc.IsPainted(element.Id, face)) peint = true;
+                    }
+                else if (objet is GeometryInstance instance)
+                {
+                    // GetSymbolGeometry sans transformation conserve les références des faces.
+                    using var symbole = instance.GetSymbolGeometry();
+                    Parcourir(symbole);
+                }
+            }
+        }
+        Parcourir(geometrie);
+        if (nombreFaces == 0) throw new InvalidOperationException("Aucune face inspectable pour la peinture.");
+        return peint;
+    }
     private static T Trouver<T>(Document doc, string nom, string nature) where T : Element
     {
         using var collecteur = new FilteredElementCollector(doc);
@@ -174,35 +211,48 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         }
     }
 
-    private sealed record Controle(long Id, bool Existe, ReleveElement? Actuel, string[] Ecarts);
+    private sealed record Controle(long Id, string UniqueId, bool Existe, ReleveElement? Actuel, string[] Ecarts);
     private static Controle[] Controler(Document doc, TraceLot trace) => trace.Elements.Select(releve =>
     {
-        var element = doc.GetElement(new ElementId(releve.Id));
-        if (element is null) return new Controle(releve.Id, false, null, ["Élément absent."]);
-        if (element.UniqueId != releve.UniqueId) return new Controle(releve.Id, true, null, ["Identifiant réutilisé par un autre élément."]);
+        var element = doc.GetElement(releve.UniqueId);
+        if (element is null) return new Controle(releve.Id, releve.UniqueId, false, null, ["Élément absent."]);
         try
         {
             var actuel = RelevesLot4.Lire(doc, element, []);
-            return new Controle(releve.Id, true, actuel, ComparaisonLot.Ecarts(releve, actuel));
+            actuel.Valeurs["peint"] = EstPeint(doc, element) ? "true" : "false";
+            return new Controle(releve.Id, releve.UniqueId, true, actuel, ComparaisonLot.Ecarts(releve, actuel));
         }
-        catch { return new Controle(releve.Id, true, null, ["Relevé actuel impossible : géométrie ou paramètres différents ou indisponibles."]); }
+        catch { return new Controle(releve.Id, releve.UniqueId, true, null, ["Relevé actuel impossible : géométrie, peinture ou paramètres différents ou indisponibles."]); }
     }).ToArray();
 
     private ResultatLecture Annuler(Document doc, TraceLot trace)
     {
         if (!MemeDocument(doc, trace)) return ResultatLecture.Erreur("Annulation refusée : chemin du document différent de celui de la trace.");
-        if (trace.Etat == "annule") return Reponse(new { trace, message = "Lot déjà annulé : aucune action.", dependants_internes = Array.Empty<string>() });
-        if (trace.Etat != "cree") return Reponse(new { trace, etat = Etat(trace), message = "Annulation refusée : état indéterminé, vérification manuelle requise." }, true);
+        if (trace.Etat == "annule")
+        {
+            if (trace.Elements.Any(e => doc.GetElement(e.UniqueId) is not null))
+                return ResultatLecture.Erreur("Trace annulée mais éléments encore présents : vérification manuelle requise.");
+            depot.Archiver(trace);
+            return Reponse(new { trace, message = "Trace du lot déjà annulé archivée.", dependants_internes = Array.Empty<string>() });
+        }
+        if (trace.Etat is not ("cree" or "cree_partiel" or "elements_absents")) return Reponse(new { trace, etat = Etat(trace), message = "Annulation refusée : état indéterminé, vérification manuelle requise." }, true);
         if (doc.IsModifiable) return ResultatLecture.Erreur(FileRevit.Occupe);
         var controles = Controler(doc, trace);
-        if (trace.Elements.Length != 1 || controles.Any(c => !c.Existe || c.Ecarts.Length > 0))
-            return Reponse(new { message = "Annulation refusée : éléments absents ou modifiés. Rien de supprimé.", elements = controles }, true);
+        var decision = ComparaisonLot.Annulation(trace, controles.Select(c => new ControleElementLot(c.Id,c.UniqueId,c.Existe,c.Ecarts)).ToArray());
+        if (!decision.Autorisee)
+            return Reponse(new { message = "Annulation refusée : élément présent modifié, peint ou illisible. Rien de supprimé.", elements = controles }, true);
+        if (decision.IdsASupprimer.Length == 0)
+        {
+            var vide = trace with { Etat = "annule" };
+            depot.Archiver(vide);
+            return Reponse(new { trace = vide, message = "Aucun élément présent ; trace archivée sans transaction.", dependants_internes = Array.Empty<string>() });
+        }
         using var transaction = new Transaction(doc, "Chatouf annuler_lot " + trace.IdLot);
         var echecs = Demarrer(transaction);
         try
         {
-            var ids = trace.Elements.Select(e => new ElementId(e.Id)).ToArray();
-            var lotEstSol = doc.GetElement(ids[0]) is Floor;
+            var ids = decision.IdsASupprimer.Select(id => new ElementId(id)).ToArray();
+            var lotEstSol = ids.All(id => doc.GetElement(id) is Floor);
             // Delete cascade vers les dépendants : liste du sketch inchangée, plus uniquement
             // les Element exacts sans catégorie et non types pour un sol (D-035).
             var autorises = ids.Select(i => i.Value).ToHashSet();
@@ -245,13 +295,13 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
                 return Reponse(new { message = "Annulation non validée : " + etat + ".", erreurs = echecs.Erreurs }, true);
             }
             var annulee = trace with { Etat = "annule" };
-            try { depot.Ecrire(annulee); }
+            try { depot.Archiver(annulee); }
             catch (Exception e)
             {
-                journal.Ecrire("Annulation validée, trace finale non écrite.", e);
-                return ResultatLecture.Erreur("Éléments supprimés, mais trace encore en_attente. Consultez rapport_lot ; vérification manuelle requise.");
+                journal.Ecrire("Annulation validée, archivage de la trace non terminé.", e);
+                return ResultatLecture.Erreur("Éléments supprimés, mais archivage non terminé. Consultez rapport_lot ; une trace annule peut être archivée par annuler_lot, une trace en_attente nécessite une vérification manuelle.");
             }
-            return Reponse(new { trace = annulee, message = "Lot annulé, disparition des éléments vérifiée.", avertissements = echecs.Avertissements, dependants_internes = dependantsInternes });
+            return Reponse(new { trace = annulee, message = "Lot annulé, disparition des éléments vérifiée et trace archivée.", avertissements = echecs.Avertissements, dependants_internes = dependantsInternes });
         }
         catch
         {

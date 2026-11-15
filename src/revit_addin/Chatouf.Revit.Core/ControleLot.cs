@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 
 namespace Chatouf.Revit.Core;
 
@@ -9,7 +10,7 @@ public sealed record ContexteControle(double[] AltitudesNiveauxM, int CouchesDuT
 public static class ControleLot
 {
     public static ReleveElement[] ElementsConnus(IEnumerable<TraceLot> traces, string cheminDocument) =>
-        traces.Where(t => t.Etat is "cree" or "cree_partiel")
+        traces.Where(t => t.Etat is "cree" or "cree_partiel" or "elements_absents")
             .Where(t => string.Equals(t.CheminDocument, cheminDocument, StringComparison.OrdinalIgnoreCase))
             .SelectMany(t => t.Elements).ToArray();
 
@@ -67,7 +68,12 @@ public static class ControleLot
         ["DEM-DECALAGE"]="Décalage demandé", ["DEM-POSITION"]="Position demandée", ["DEM-CONTOUR"]="Contours demandés", ["SOL-OUVERT"]="Extrémité libre du réseau", ["SOL-ECARTE"]="Partie de sol écartée", ["SOL-CAGE"]="Cage sans trémie",
         ["BIM-VOI-001"]="Voile monocouche", ["BIM-VOI-002"]="Voile structurel", ["BIM-VOI-003"]="Voile niveau par niveau",
         ["BIM-VOI-004"]="Voile sans attache", ["BIM-SOL-001"]="Sol monocouche", ["BIM-SOL-002"]="Sol structurel",
-        ["BIM-SOL-003"]="Trémies dans l'esquisse", ["BIM-COM-001"]="Mode constructif", ["REV-AVERT"]="Avertissement"
+        ["BIM-SOL-003"]="Trémies dans l'esquisse", ["BIM-COM-001"]="Mode constructif", ["REV-AVERT"]="Avertissement",
+        ["DEM-PEINTURE"]="Face peinte",
+        ["BIM-VOI-006"]="Voiles extérieurs : dessus de dalle à dessus de dalle",
+        ["BIM-VOI-007"]="Voiles intérieurs : dessus de dalle à dessous de dalle",
+        ["BIM-SOL-005"]="Dalles au nu intérieur des voiles périphériques",
+        ["BIM-SOL-007"]="Sols disjoints modélisés séparément"
     });
     private static string Nombre(double n) => n.ToString("G17", CultureInfo.InvariantCulture);
     private static string Valeur(ReleveElement r, string cle) => r.Valeurs.GetValueOrDefault(cle, "absent");
@@ -80,6 +86,138 @@ public static class ControleLot
     private static Constat Absent() => Faire(null,"DEM-PRESENCE","Élément présent","Absent",false,"Recréer l'élément demandé.");
     public static Constat Illisible(long idElement, string motif) =>
         Faire(idElement,"DEM-PRESENCE","Élément lisible","Relevé impossible : "+motif,false,"Rétablir une géométrie et des paramètres lisibles : "+motif+".");
+    public static Constat[] Peinture(long idElement, bool peint) => peint
+        ? [Faire(idElement,"DEM-PEINTURE","Aucune face peinte","Face peinte",false,
+            "Vérifier la peinture ajoutée ; l'annulation du lot est refusée tant qu'une face reste peinte.",AVerifier)] : [];
+
+    /// <summary>Règles de fiche appliquées aux relevés actuels, sans relire ni recalculer la fiche.</summary>
+    public static Constat[] DepuisFiche(TraceLot trace, IEnumerable<ReleveElement> actuels)
+    {
+        if (trace.Fiche is null) return [];
+        var demande = trace.Demande ?? throw new ArgumentException("Demande de fiche absente.");
+        var parUid = actuels.ToDictionary(e => e.UniqueId, StringComparer.Ordinal);
+        var c = new List<Constat>();
+        if (demande.TryGetProperty("voiles", out var voiles))
+        {
+            var parFiche = voiles.EnumerateArray().ToDictionary(v => ValidationLot.Chaine(v,"id_fiche"));
+            foreach (var origine in trace.Elements)
+            {
+                if (!parUid.TryGetValue(origine.UniqueId, out var r)) continue;
+                var v = parFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de fiche absent.")];
+                // Anciennes traces : aucune classe inventée à partir du type ou de la hauteur.
+                if (!v.TryGetProperty("classement",out var classement) || classement.ValueKind == JsonValueKind.Null) continue;
+                var classe = classement.GetString();
+                if (classe is not ("exterieur" or "joint" or "cage" or "interieur"))
+                    throw new ArgumentException("Classement de voile inconnu dans la trace.");
+                var d = v.GetProperty("voile").Deserialize<VoileLot>(DepotLots.Options) ?? throw new ArgumentException("Voile absent.");
+                // Pour l'intérieur, FicheValidee.Lot a déjà traduit dalle_superieure_m en décalage négatif.
+                var attendu = classe == "interieur" ? d.DecalageHaut : 0;
+                var actuel = Mesure(r,"decalage_haut_m");
+                var bon = double.IsFinite(attendu) && attendu <= 0 && double.IsFinite(actuel) &&
+                    Math.Abs(actuel-attendu) <= ToleranceM+1e-9 && Valeur(r,"niveau_haut") == d.NiveauHaut;
+                c.Add(Faire(r.Id,classe == "interieur" ? "BIM-VOI-007" : "BIM-VOI-006",
+                    d.NiveauHaut+" ; "+Nombre(attendu)+" m",Valeur(r,"niveau_haut")+" ; "+Nombre(actuel)+" m",bon,
+                    "Rétablir le niveau supérieur et le décalage haut demandés."));
+            }
+        }
+        if (demande.TryGetProperty("sols", out var sols))
+        {
+            var parFiche = sols.EnumerateArray().ToDictionary(s => ValidationLot.Chaine(s,"id_fiche"));
+            var releves = new List<ReleveElement>();
+            foreach (var origine in trace.Elements)
+            {
+                if (!parUid.TryGetValue(origine.UniqueId, out var r)) continue;
+                var s = parFiche[origine.IdFiche ?? throw new ArgumentException("Identifiant de sol absent.")];
+                var d = s.GetProperty("sol").Deserialize<SolLot>(DepotLots.Options) ?? throw new ArgumentException("Sol absent.");
+                var bon = r.Boucles.Length > 0 && MemesSegments(d.Contour,r.Boucles[0]);
+                c.Add(Faire(r.Id,"BIM-SOL-005","Contour demandé dans la trace à 1 cm par sommet",
+                    bon ? "Contour conforme" : "Sommet déplacé, ajouté ou absent",bon,
+                    "Rétablir le contour calculé au nu intérieur, conservé dans la trace."));
+                releves.Add(r);
+            }
+            c.AddRange(SolsDisjoints(releves));
+        }
+        return c.ToArray();
+    }
+
+    private sealed record BordSol(PointLot A, PointLot B);
+    private const double PrecisionRecouvrement = 1e-9;
+    private static BordSol[] ProfilSol(ReleveElement r)
+    {
+        // Le relevé contient deux extrémités par segment. Reconstruire les boucles, même si
+        // Revit en change le départ ou le sens, puis refuser un profil invalide plutôt que le déclarer disjoint.
+        bool Egaux(PointLot a,PointLot b) => Math.Abs(a.X-b.X)<=PrecisionRecouvrement && Math.Abs(a.Y-b.Y)<=PrecisionRecouvrement;
+        var boucles = new List<PointLot[]>();
+        foreach (var b in r.Boucles)
+        {
+            if (b.Length < 6 || b.Length%2 != 0 || b.Any(p=>!double.IsFinite(p.X)||!double.IsFinite(p.Y)||!double.IsFinite(p.Z)))
+                throw new ArgumentException("Profil de sol invalide.");
+            var restants = Enumerable.Range(0,b.Length/2).Select(i=>new BordSol(new(b[2*i].X,b[2*i].Y),new(b[2*i+1].X,b[2*i+1].Y))).ToList();
+            var points = new List<PointLot> { restants[0].A, restants[0].B }; restants.RemoveAt(0);
+            while (restants.Count>0)
+            {
+                var i = restants.FindIndex(a=>Egaux(a.A,points[^1]) || Egaux(a.B,points[^1]));
+                if(i<0) throw new ArgumentException("Profil discontinu.");
+                var suivant=restants[i]; restants.RemoveAt(i);
+                points.Add(Egaux(suivant.A,points[^1]) ? suivant.B : suivant.A);
+            }
+            if(!Egaux(points[0],points[^1])) throw new ArgumentException("Profil ouvert.");
+            points[^1]=points[0]; boucles.Add(points.ToArray());
+        }
+        if(boucles.Count==0) throw new ArgumentException("Profil vide.");
+        ValidationLot.Contours(boucles[0],boucles.Skip(1).ToArray());
+        return boucles.SelectMany(b=>b.Zip(b.Skip(1),(a,z)=>new BordSol(a,z))).ToArray();
+    }
+    private static Constat[] SolsDisjoints(IReadOnlyList<ReleveElement> sols)
+    {
+        var profils=new BordSol[sols.Count][];
+        var erreurs=new string?[sols.Count];
+        var voisins=Enumerable.Range(0,sols.Count).Select(_=>new List<long>()).ToArray();
+        for(var i=0;i<sols.Count;i++)
+        {
+            try { profils[i]=ProfilSol(sols[i]); }
+            catch(ArgumentException e) { profils[i]=[]; erreurs[i]=e.Message; }
+        }
+        for(var i=0;i<sols.Count;i++) for(var j=i+1;j<sols.Count;j++)
+            if(erreurs[i] is null && erreurs[j] is null && Recouvrent(profils[i],profils[j]))
+            { voisins[i].Add(sols[j].Id); voisins[j].Add(sols[i].Id); }
+        return sols.Select((s,i)=>Faire(s.Id,"BIM-SOL-007","Intérieurs des sols disjoints",
+            erreurs[i] ?? (voisins[i].Count==0 ? "Aucun recouvrement" : "Recouvre : "+string.Join(", ",voisins[i])),
+            erreurs[i] is null && voisins[i].Count==0,"Corriger les contours des sols en recouvrement ou illisibles.")).ToArray();
+    }
+    private static bool Recouvrent(BordSol[] a, BordSol[] b)
+    {
+        // Balayage vertical : entre deux abscisses de sommet ou d'intersection, l'ordre des
+        // bords est constant. L'intersection des intervalles ouverts exclut les simples contacts
+        // et tient compte des trémies, des contours concaves et des sols identiques ou inclus.
+        if (a.Max(e=>Math.Max(e.A.X,e.B.X)) <= b.Min(e=>Math.Min(e.A.X,e.B.X))+PrecisionRecouvrement ||
+            b.Max(e=>Math.Max(e.A.X,e.B.X)) <= a.Min(e=>Math.Min(e.A.X,e.B.X))+PrecisionRecouvrement) return false;
+        var bords=a.Concat(b).ToArray();
+        var xs=bords.SelectMany(e=>new[]{e.A.X,e.B.X}).ToList();
+        foreach(var p in a) foreach(var q in b)
+        {
+            var dx=p.B.X-p.A.X; var dy=p.B.Y-p.A.Y;
+            var ex=q.B.X-q.A.X; var ey=q.B.Y-q.A.Y;
+            var den=dx*ey-dy*ex;
+            if(Math.Abs(den)<1e-15) continue;
+            var t=((q.A.X-p.A.X)*ey-(q.A.Y-p.A.Y)*ex)/den;
+            var u=((q.A.X-p.A.X)*dy-(q.A.Y-p.A.Y)*dx)/den;
+            if(t>=0 && t<=1 && u>=0 && u<=1) xs.Add(p.A.X+t*dx);
+        }
+        double[] Coupes(BordSol[] profil,double x) => profil
+            .Where(e=>x>Math.Min(e.A.X,e.B.X) && x<Math.Max(e.A.X,e.B.X))
+            .Select(e=>e.A.Y+(x-e.A.X)*(e.B.Y-e.A.Y)/(e.B.X-e.A.X)).OrderBy(y=>y).ToArray();
+        var bornes=xs.Distinct().OrderBy(x=>x).ToArray();
+        for(var k=1;k<bornes.Length;k++)
+        {
+            if(bornes[k]-bornes[k-1]<=PrecisionRecouvrement) continue;
+            var x=bornes[k-1]+(bornes[k]-bornes[k-1])/2;
+            var ca=Coupes(a,x); var cb=Coupes(b,x);
+            for(var i=0;i+1<ca.Length;i+=2) for(var j=0;j+1<cb.Length;j+=2)
+                if(Math.Min(ca[i+1],cb[j+1])-Math.Max(ca[i],cb[j])>PrecisionRecouvrement) return true;
+        }
+        return false;
+    }
     private static List<Constat> Commun(string type, ReleveElement r, ContexteControle ctx, bool sol)
     {
         var prefixe=sol ? "BIM-SOL-" : "BIM-VOI-";

@@ -12,6 +12,9 @@ public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, 
     SignalementSol[]? Signalements = null);
 public sealed record RefusLot(string IdFiche, string Motif);
 public sealed record DernierControleLot(string Date, string Bilan, int NbErreur, int NbAVerifier, int NbAReprendre);
+public sealed record ResultatRejeuLot(TraceLot Trace, string Etat, bool Rejeu, ReleveElement[] ElementsAbsents);
+public sealed record ControleElementLot(long Id, string UniqueId, bool Existe, string[] Ecarts);
+public sealed record DecisionAnnulationLot(bool Autorisee, long[] IdsASupprimer);
 
 public sealed class DepotLots
 {
@@ -64,10 +67,21 @@ public sealed class DepotLots
         finally { if (File.Exists(temporaire)) File.Delete(temporaire); }
     }
     public void Supprimer(string id) => File.Delete(Chemin(id));
+    /// <summary>Conserve la trace annulée hors des traces actives, sans écraser une archive précédente.</summary>
+    public string Archiver(TraceLot trace)
+    {
+        if (trace.Etat != "annule") throw new ArgumentException("Seule une trace annulée peut être archivée.");
+        Ecrire(trace);
+        var archives = Path.Combine(dossier, "archives");
+        Directory.CreateDirectory(archives);
+        var destination = Path.Combine(archives, trace.IdLot + "-" + Guid.NewGuid().ToString("N") + ".json");
+        File.Move(Chemin(trace.IdLot), destination);
+        return destination;
+    }
     private static void Verifier(TraceLot trace)
     {
         ValidationLot.Identifiant(trace.IdLot);
-        if (trace.Etat is not ("en_attente" or "cree" or "cree_partiel" or "annule")) throw new ArgumentException("État de trace inconnu.");
+        if (trace.Etat is not ("en_attente" or "cree" or "cree_partiel" or "elements_absents" or "annule")) throw new ArgumentException("État de trace inconnu.");
         if (trace.Elements is null || trace.CheminDocument is null) throw new ArgumentException("Trace incomplète.");
         if (trace.Elements.Any(e => e is null || e.UniqueId is null || e.Categorie is null || e.Type is null ||
             e.Valeurs is null || e.Mesures is null || e.Boucles is null || e.Avertissements is null))
@@ -77,13 +91,48 @@ public sealed class DepotLots
 
 public static class ComparaisonLot
 {
+    /// <summary>Présence relevée par UniqueId côté Revit. Cette décision ne crée jamais d'élément.</summary>
+    public static ResultatRejeuLot Rejeu(TraceLot trace, IEnumerable<string> uniqueIdsPresents)
+    {
+        var presents = uniqueIdsPresents.ToHashSet(StringComparer.Ordinal);
+        var absents = trace.Elements.Where(e => !presents.Contains(e.UniqueId)).ToArray();
+        // Ne jamais rendre annulable une opération dont le Commit n'est pas confirmé.
+        if (trace.Etat == "en_attente") return new(trace, "etat_indetermine", true, absents);
+        if (trace.Etat is "cree" or "cree_partiel" or "elements_absents")
+        {
+            if (absents.Length > 0) trace = trace with { Etat = "elements_absents", DernierControle = null };
+            else if (trace.Etat == "elements_absents")
+                trace = trace with { Etat = trace.Refuses is { Length: > 0 } ? "cree_partiel" : "cree", DernierControle = null };
+        }
+        return new(trace, trace.Etat, true, absents);
+    }
+
+    /// <summary>Décision globale : aucun élément supprimable si un présent a un écart, peinture comprise.</summary>
+    public static DecisionAnnulationLot Annulation(TraceLot trace, IReadOnlyList<ControleElementLot> controles)
+    {
+        if (trace.Etat is not ("cree" or "cree_partiel" or "elements_absents") || controles.Count != trace.Elements.Length ||
+            trace.Elements.Select(e => e.UniqueId).Distinct(StringComparer.Ordinal).Count() != trace.Elements.Length)
+            return new(false, []);
+        foreach (var origine in trace.Elements)
+        {
+            var correspondants = controles.Where(c => c.Id == origine.Id && c.UniqueId == origine.UniqueId).ToArray();
+            if (correspondants.Length != 1 || (correspondants[0].Existe && correspondants[0].Ecarts.Length > 0))
+                return new(false, []);
+        }
+        return new(true, controles.Where(c => c.Existe).Select(c => c.Id).ToArray());
+    }
+
     public static string[] Ecarts(ReleveElement origine, ReleveElement actuel)
     {
         var ecarts = new List<string>();
+        if (actuel.Valeurs.TryGetValue("peint", out var peint) && bool.TryParse(peint, out var estPeint) && estPeint)
+            ecarts.Add("peinture");
         if (origine.Id != actuel.Id || origine.UniqueId != actuel.UniqueId) ecarts.Add("Identité de l'élément différente.");
         if (origine.Categorie != actuel.Categorie) ecarts.Add("Catégorie différente.");
         if (origine.Type != actuel.Type) ecarts.Add("Type différent.");
         foreach (var cle in origine.Valeurs.Keys.Union(actuel.Valeurs.Keys))
+            // Les anciennes traces n'ont pas ce champ. Une face non peinte n'est pas une modification.
+            if (cle != "peint")
             if (!origine.Valeurs.TryGetValue(cle, out var a) || !actuel.Valeurs.TryGetValue(cle, out var b) || a != b) ecarts.Add(cle + " différent.");
         foreach (var cle in origine.Mesures.Keys.Union(actuel.Mesures.Keys))
             if (!origine.Mesures.TryGetValue(cle, out var a) || !actuel.Mesures.TryGetValue(cle, out var b) ||
@@ -105,7 +154,7 @@ public static class ComparaisonLot
     public static string[] EcartsGeometrie(ReleveElement origine, ReleveElement actuel)
     {
         static Dictionary<string, string> Geometriques(Dictionary<string, string> valeurs) =>
-            valeurs.Where(v => !v.Key.StartsWith("param_", StringComparison.Ordinal) && v.Key is not ("epingle" or "groupe_id"))
+            valeurs.Where(v => !v.Key.StartsWith("param_", StringComparison.Ordinal) && v.Key is not ("epingle" or "groupe_id" or "peint"))
                 .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
         return Ecarts(origine with { Valeurs = Geometriques(origine.Valeurs) }, actuel with { Valeurs = Geometriques(actuel.Valeurs) });
     }

@@ -6,6 +6,7 @@ static partial class Suite
 {
     private static async Task TesterLot7()
     {
+        await TesterReservesLot7();
         await Test("lot7 : contrôle du décalage bas demandé", () => {
             var demande = new VoileLot("Type synthétique", "Bas", "Haut", 0, new(0,0), new(4,0), true, .15);
             var releve = new ReleveElement(11, "synthetique-11", "Mur", demande.Type,
@@ -102,6 +103,114 @@ static partial class Suite
                 File.WriteAllText(Path.Combine(dossier,"ancien.json"),"{\"id_lot\":\"ancien\",\"etat\":\"cree\",\"chemin_document\":\"test\",\"elements\":[]}");
                 Verifier(depot.Lire("ancien")!.Fiche is null,"Trace ancienne");
             } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+    }
+    private static ReleveElement ElementReserve(long id) => new(id, "reserve-"+id, "Mur", "Type synthétique",
+        new() { ["niveau_haut"]="Haut test" }, new() { ["decalage_haut_m"]=0 }, [], [], "fiche-"+id);
+
+    private static async Task TesterReservesLot7()
+    {
+        var elements=Enumerable.Range(1,3).Select(i=>ElementReserve(i)).ToArray();
+        var trace=new TraceLot("reserve", "cree", "document", elements);
+        foreach (var nombre in new[]{3,2,0})
+            await Test("réserves : rejeu avec "+nombre+" présents",()=>{
+                var resultat=ComparaisonLot.Rejeu(trace,elements.Take(nombre).Select(e=>e.UniqueId));
+                Verifier(resultat.Rejeu && resultat.ElementsAbsents.Length==3-nombre,"Présence incorrecte");
+                Verifier(resultat.Etat==(nombre==3 ? "cree" : "elements_absents") && resultat.Trace.Etat==resultat.Etat,"État incorrect");
+                Verifier(resultat.ElementsAbsents.Select(e=>e.UniqueId).SequenceEqual(elements.Skip(nombre).Select(e=>e.UniqueId)),"Liste des absents");
+                var dossier=DossierTemporaire();
+                try { var depot=new DepotLots(dossier); depot.Ecrire(resultat.Trace,true);
+                    Verifier(depot.Lire(trace.IdLot)!.Etat==resultat.Etat,"État non relu"); }
+                finally { Directory.Delete(dossier,true); }
+                return Task.CompletedTask;
+            });
+        await Test("réserves : un rejeu indéterminé ne libère pas la garde",()=>{
+            var resultat=ComparaisonLot.Rejeu(trace with { Etat="en_attente" },[]);
+            Verifier(resultat.Etat=="etat_indetermine" && resultat.Trace.Etat=="en_attente","État indéterminé perdu");
+            return Task.CompletedTask;
+        });
+        foreach(var etat in new[]{"cree","cree_partiel","elements_absents"})
+        foreach(var cas in new[]{"intact","modifie","peint","absent","tous_absents"})
+            await Test("réserves : annulation "+etat+" / "+cas,()=>{
+                var controles=elements.Select(e=>new ControleElementLot(e.Id,e.UniqueId,true,Array.Empty<string>())).ToArray();
+                if(cas=="modifie") {
+                    var modifie=elements[1] with { Valeurs=new(elements[1].Valeurs) { ["param_commentaire"]="Retouché" } };
+                    controles[1]=controles[1] with { Ecarts=ComparaisonLot.Ecarts(elements[1],modifie) };
+                    Verifier(ComparaisonLot.EcartsGeometrie(elements[1],modifie).Length==0,"Cas de paramètre libre incorrect");
+                }
+                if(cas=="peint") controles[1]=controles[1] with { Ecarts=ComparaisonLot.Ecarts(elements[1],
+                    elements[1] with { Valeurs=new(elements[1].Valeurs) { ["peint"]="true" } }) };
+                if(cas=="absent") controles[1]=controles[1] with { Existe=false, Ecarts=["Élément absent."] };
+                if(cas=="tous_absents") controles=controles.Select(c=>c with { Existe=false }).ToArray();
+                var decision=ComparaisonLot.Annulation(trace with { Etat=etat },controles);
+                Verifier(decision.Autorisee==(cas is "intact" or "absent" or "tous_absents"),"Garde d'annulation incorrecte");
+                Verifier(decision.IdsASupprimer.Length==(decision.Autorisee ? cas=="tous_absents" ? 0 : cas=="absent" ? 2 : 3 : 0),"Suppression partielle d'un lot refusé");
+                if(cas=="peint") Verifier(controles[1].Ecarts.Contains("peinture"),"Écart peinture absent");
+                return Task.CompletedTask;
+            });
+        await Test("réserves : annulation refuse un contrôle incomplet et un état indéterminé",()=>{
+            var controles=elements.Select(e=>new ControleElementLot(e.Id,e.UniqueId,true,Array.Empty<string>())).ToArray();
+            Verifier(!ComparaisonLot.Annulation(trace,controles[..2]).Autorisee,"Contrôle incomplet accepté");
+            Verifier(!ComparaisonLot.Annulation(trace with { Etat="en_attente" },controles).Autorisee,"État indéterminé accepté");
+            return Task.CompletedTask;
+        });
+        await Test("réserves : lot partiel vide archivé, même identifiant recréable",()=>{
+            var vide=trace with { Etat="cree_partiel", Elements=[] };
+            var decision=ComparaisonLot.Annulation(vide,[]);
+            Verifier(decision.Autorisee && decision.IdsASupprimer.Length==0,"Lot vide refusé");
+            var dossier=DossierTemporaire();
+            try {
+                var depot=new DepotLots(dossier); depot.Ecrire(vide,true);
+                RefusLot(()=>depot.Archiver(vide));
+                var archive=depot.Archiver(vide with { Etat="annule" });
+                Verifier(File.Exists(archive) && depot.Lire(vide.IdLot) is null && depot.Lister().Count==0,"Archive encore active ou effacée");
+                var relue=JsonSerializer.Deserialize<TraceLot>(File.ReadAllText(archive),DepotLots.Options)!;
+                Verifier(relue.IdLot==vide.IdLot && relue.Etat=="annule","Archive non conservée");
+                depot.Ecrire(trace,true); Verifier(depot.Lire(trace.IdLot)!.Elements.Length==3,"Nouvelle création interdite");
+                var seconde=depot.Archiver(trace with { Etat="annule" });
+                Verifier(seconde!=archive && File.Exists(archive),"Archive écrasée");
+            } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+        await Test("réserves : peinture à vérifier",()=>{
+            var constat=ControleLot.Peinture(elements[0].Id,true);
+            Verifier(constat.Length==1 && constat[0].Regle=="DEM-PEINTURE" && constat[0].Classement==ControleLot.AVerifier,"Peinture non signalée");
+            Verifier(ControleLot.Peinture(elements[0].Id,false).Length==0,"Fausse peinture");
+            return Task.CompletedTask;
+        });
+        foreach(var classe in new[]{"exterieur","joint","cage","interieur"})
+        foreach(var cas in new[]{"conforme","tolerance","decalage","niveau","sans_classement","sans_fiche"})
+            await Test("réserves : hauteur BIM "+classe+" / "+cas,()=>{
+                var attendu=classe=="interieur" ? -.27 : 0;
+                var voile=new VoileLot("Type synthétique","Bas test","Haut test",attendu,new(0,0),new(7,0),true);
+                var demande=cas=="sans_classement"
+                    ? JsonSerializer.SerializeToElement(new { voiles=new[]{new { id_fiche="fiche-1", voile }} },DepotLots.Options)
+                    : JsonSerializer.SerializeToElement(new { voiles=new[]{new { id_fiche="fiche-1", classement=classe, voile }} },DepotLots.Options);
+                var t=trace with { Elements=[elements[0]], Fiche=cas=="sans_fiche" ? null : "test", Demande=demande };
+                var r=elements[0] with { Mesures=new() { ["decalage_haut_m"]=attendu+(cas=="decalage" ? .02 : cas=="tolerance" ? .0100000001 : 0) } };
+                if(cas=="niveau") r=r with { Valeurs=new(r.Valeurs) { ["niveau_haut"]="Autre niveau" } };
+                var constats=ControleLot.DepuisFiche(t,[r]);
+                if(cas is "sans_classement" or "sans_fiche") Verifier(constats.Length==0,"Règle sans classement ou fiche");
+                else {
+                    var c=constats.Single();
+                    Verifier(c.Regle==(classe=="interieur" ? "BIM-VOI-007" : "BIM-VOI-006"),"Identifiant BIM incorrect");
+                    Verifier(c.Classement==(cas is "decalage" or "niveau" ? ControleLot.Erreur : ControleLot.Conforme),"Hauteur BIM incorrecte");
+                    Verifier(ControleLot.Regles.ContainsKey(c.Regle),"Libellé absent");
+                }
+                return Task.CompletedTask;
+            });
+        await Test("réserves : descriptions MCP D-042",()=>{
+            DirectoryInfo? racine=new DirectoryInfo(Directory.GetCurrentDirectory());
+            while(racine is not null && !Directory.Exists(Path.Combine(racine.FullName,"src","revit_addin"))) racine=racine.Parent;
+            Verifier(racine is not null,"Lancer depuis le dépôt pour vérifier les catalogues sources");
+            const string prefixe="Charger d'abord le skill bim-voiles ou bim-sols du coffre BIM si ce n'est pas fait.";
+            foreach(var numero in new[]{4,5,7}) {
+                var source=File.ReadAllText(Path.Combine(racine!.FullName,"src","revit_addin","Chatouf.Revit.Addin","CatalogueLot"+numero+".cs"));
+                Verifier(!source.Contains("ESSAI_LOT4") && !source.Contains("ESSAI_LOT5"),"Ancienne description de document");
+                foreach(var nom in numero==5 ? new[]{"controler_lot","creer_vue_controle"} : numero==7 ? new[]{"creer_lot"} : Array.Empty<string>())
+                    Verifier(System.Text.RegularExpressions.Regex.IsMatch(source,"new\\(\\\""+nom+"\\\",\\s*\\\""+System.Text.RegularExpressions.Regex.Escape(prefixe)),"Préfixe absent : "+nom);
+            }
             return Task.CompletedTask;
         });
     }
