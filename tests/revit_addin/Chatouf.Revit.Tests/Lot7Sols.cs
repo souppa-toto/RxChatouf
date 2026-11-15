@@ -137,6 +137,42 @@ static partial class Suite
             Verifier((sansVoile.Signalements??[]).Count(x=>x.Regle=="SOL-CAGE" && x.Objet=="C1")==1 && sansVoile.Sols[0].Tremies.Length==0,"Cage sans voile");
             return Task.CompletedTask;
         });
+        await Test("sols : cage ouverte voisine d'une cage fermée par façade", () => {
+            var enveloppe=AnneauSol(BoucleSol(0,0, 12,0, 12,8, 0,8));
+            var b=BoucleSol(0,1, 2,1, 2,3, 0,3);
+            var a=BoucleSol(6,3, 8,3, 8,5, 6,5);
+            var voiles=enveloppe.Concat(AnneauSol(b,"b","cage").Take(3))
+                .Concat(AnneauSol(a,"a","cage").Take(3))
+                .Append(new SegmentSol("a3",new(6,5),new(6,4.5),.24,"cage"))
+                .Append(new SegmentSol("a4",new(6,3.5),new(6,3),.24,"cage")).ToArray();
+            var r=ContoursSols.Calculer(voiles,[],new(),[new("A",a),new("B",b)]);
+            Verifier(r.Sols.Length==1 && r.Sols[0].Tremies.Length==0,"Un seul sol sans boucle intérieure attendu");
+            var sol=r.Sols[0]; ValidationLot.Contours(sol.Contour,sol.Tremies);
+            PresSol(sol.Surface,11.76*7.76-1.76*1.76);
+            // B entaille le contour de la dalle (D-063) : son point intérieur (1, 2)
+            // doit rester hors du polygone, vérifié par la parité des intersections.
+            var pointB=new PointLot(1,2);
+            var dedans=false;
+            for(var i=0;i<sol.Contour.Length-1;i++) {
+                var debut=sol.Contour[i]; var fin=sol.Contour[i+1];
+                if((debut.Y>pointB.Y)!=(fin.Y>pointB.Y) &&
+                    pointB.X<(fin.X-debut.X)*(pointB.Y-debut.Y)/(fin.Y-debut.Y)+debut.X)
+                    dedans=!dedans;
+            }
+            Verifier(!dedans,"Le point (1, 2) de la cage B est dans la dalle");
+            var signaux=(r.Signalements??[]).Where(s=>s.Regle=="SOL-CAGE").ToArray();
+            Verifier(signaux.Length==1 && signaux[0].Objet=="A","SOL-CAGE attendu pour A seulement");
+            Verifier(ControleLot.Signalements(signaux).All(c=>c.Classement==ControleLot.AVerifier),"Cage à vérifier");
+            return Task.CompletedTask;
+        });
+        await Test("sols : contour de fiche trop petit pour la face fermée", () => {
+            var voiles=rectangle.Concat(AnneauSol(BoucleSol(2,2, 6,2, 6,5, 2,5),"c","cage")).ToArray();
+            var r=ContoursSols.Calculer(voiles,[],new(),[new("petite",BoucleSol(3,3, 4,3, 4,4, 3,4))]);
+            Verifier(r.Sols.Length==1 && r.Sols[0].Tremies.Length==0,"Face trop grande retenue");
+            PresSol(r.Sols[0].Surface,7.76*5.76);
+            Verifier((r.Signalements??[]).Count(s=>s.Regle=="SOL-CAGE" && s.Objet=="petite")==1,"Cage incompatible non signalée");
+            return Task.CompletedTask;
+        });
         await Test("sols : paramètre libre ignoré, géométrie comparée", () => {
             var origine=new ReleveElement(7,"u7","Murs","Type test",new(){["niveau_bas"]="Bas",["param_101"]="",["epingle"]="False"},
                 new(){["decalage_bas_m"]=0},[[new(0,0,0),new(4,0,0)]],[],"V1");

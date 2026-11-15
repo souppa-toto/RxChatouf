@@ -38,3 +38,12 @@
 
 1. **Pas de revue indépendante** de cette correction : Claude a écrit et vérifié. Une revue Codex limitée reste conseillée quand Codex sera disponible.
 2. Création des sols dans Revit non essayée (tâche 10) ; repère de cage non essayé sur une vraie fiche (le RDC n'a aucune cage confirmée).
+
+# Passage 3 — revue Codex limitée et correction 2 (Codex), 2026-11-15
+
+Revue limitée de la correction du passage 2 (`revue-t4-codex.md`) : `needs-attention`, un constat haut confirmé par Claude (une cage ouverte pouvait retenir comme trémie la face d'une autre cage, et vider presque toute la dalle). Correction choisie par l'utilisateur avant la tâche 5.
+
+- `correction-2-t4.md` (Codex, `--fresh`) : `ContoursSols.CorrespondACage` : une face n'est retenue que si ses sommets sont dans le contour de **sa** cage de la fiche (tolérance : plus grande épaisseur des bords + 0,05 m) et si son aire ne dépasse pas celle du contour élargie de cette tolérance ; sinon `SOL-CAGE`. Cas sans fiche inchangé. Deux tests ajoutés.
+- Le test « cage ouverte voisine » échouait : il attendait une trémie pour B, alors qu'une cage fermée contre la façade entaille le contour (D-063). Rejeu hors dépôt par Claude : code correct (88,16 m², `SOL-CAGE` pour A seul). `correction-2b-t4.md` (Codex, `--resume-last`) : attentes du test corrigées, code inchangé.
+
+**ACCEPTÉ.** `verifier_lot5.ps1` : six compilations sans avertissement, **160 contrôles console sur 160**, script de poste réussi (les lignes « ÉCHEC : scénario » sont les refus attendus). Python inchangé. Pas de nouvelle revue indépendante après cette correction ciblée ; réserve 2 du passage 2 inchangée.

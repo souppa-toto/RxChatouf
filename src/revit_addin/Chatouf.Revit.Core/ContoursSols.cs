@@ -6,7 +6,7 @@ public sealed record ReglagesContoursSols(double AireMinSol = 1, double Decalage
 public sealed record SolCalcule(PointLot[] Contour, PointLot[][] Tremies, double Surface, double Decalage,
     string[] VoilesBord, string? Zone);
 public sealed record ExtremiteLibreSol(string IdFiche, PointLot Point);
-/// <summary>Cage confirmée sur la fiche : son contour sert seulement à repérer l'espace de la trémie.</summary>
+/// <summary>Cage confirmée sur la fiche : son contour repère et borne l'espace de la trémie.</summary>
 public sealed record CageSol(string Id, PointLot[] Contour);
 /// <summary>Partie non créée qu'il faut montrer à l'utilisateur (règle du constat, objet, détail).</summary>
 public sealed record SignalementSol(string Regle, string Objet, string Detail);
@@ -116,18 +116,40 @@ public static class ContoursSols
         var faces=Faces(reseau).ToArray();
         // Repères : contours des cages de la fiche ; à défaut, intérieur des anneaux fermés de voiles de cage.
         var reperes=cagesFiche is not null
-            ? cagesFiche.Select(c=>(Id:c.Id,Point:Repere(Fermer(c.Contour)))).ToArray()
-            : Faces(cagesSeules).Select((f,i)=>(Id:"anneau-"+(i+1),Point:Repere(f.Contour))).ToArray();
+            ? cagesFiche.Select(c=>(Id:c.Id,Point:Repere(Fermer(c.Contour)),Contour:(PointLot[]?)Fermer(c.Contour))).ToArray()
+            : Faces(cagesSeules).Select((f,i)=>(Id:"anneau-"+(i+1),Point:Repere(f.Contour),Contour:(PointLot[]?)null)).ToArray();
         var retenues=new List<Face>();
-        foreach (var (id,point) in reperes) {
+        foreach (var (id,point,contour) in reperes) {
             var face=faces.Where(f=>Dedans(point,f.Contour)).OrderBy(f=>AireSignee(f.Contour)).FirstOrDefault();
-            if (face is null || !face.Bords.Any(b=>b.Ids.Any(idsCages.Contains))) {
+            if (face is null || !face.Bords.Any(b=>b.Ids.Any(idsCages.Contains)) ||
+                (contour is not null && !CorrespondACage(face,contour))) {
                 signalements.Add(new("SOL-CAGE",id,"Cage sans espace fermé par ses voiles : aucune trémie créée."));
                 continue;
             }
             if (!retenues.Contains(face)) retenues.Add(face);
         }
         return retenues.Select(Decaler).ToArray();
+    }
+
+    private static bool CorrespondACage(Face face, PointLot[] contour)
+    {
+        // Comparaison sur les axes, avant décalage au nu intérieur : une épaisseur entière
+        // plus 5 cm absorbe l'écart entre le contour de fiche et les axes des voiles.
+        var tolerance=face.Bords.Max(b=>b.Epaisseur)+.05;
+        double DistanceAuBord(PointLot p, PointLot a, PointLot b) {
+            var v=Soustraire(b,a); var longueurCarree=Produit(v,v);
+            if (longueurCarree<=Epsilon*Epsilon) return Distance(p,a);
+            var t=Math.Clamp(Produit(Soustraire(p,a),v)/longueurCarree,0,1);
+            return Distance(p,Ajouter(a,Multiplier(v,t)));
+        }
+        if (!face.Contour.All(p=>Dedans(p,contour) ||
+            Enumerable.Range(0,contour.Length-1).Any(i=>DistanceAuBord(p,contour[i],contour[i+1])<=tolerance+Epsilon)))
+            return false;
+        var perimetre=Enumerable.Range(0,contour.Length-1).Sum(i=>Distance(contour[i],contour[i+1]));
+        // Marge d'une bande de largeur tolérance sur le périmètre, plus un disque
+        // pour les coins : A + P*t + pi*t². Elle borne aussi les faces concaves.
+        return Math.Abs(AireSignee(face.Contour))<=Math.Abs(AireSignee(contour))+
+            perimetre*tolerance+Math.PI*tolerance*tolerance+Epsilon;
     }
 
     /// <summary>Centre de gravité s'il est dans le contour (loin des voiles), sinon un point juste à l'intérieur.</summary>
