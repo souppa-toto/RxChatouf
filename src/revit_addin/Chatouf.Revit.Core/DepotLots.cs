@@ -9,7 +9,9 @@ public sealed record ReleveElement(long Id, string UniqueId, string Categorie, s
 public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null,
     string? Fiche = null, string? Empreinte = null, string? Lot = null, RefusLot[]? Refuses = null,
     string? VersionCoffre = null, DernierControleLot? DernierControle = null, ExtremiteLibreSol[]? ExtremitesLibres = null,
-    SignalementSol[]? Signalements = null);
+    SignalementSol[]? Signalements = null, string[]? TypesAi = null, PromotionLot? Promotion = null);
+/// <summary>Passage des types de travail AI_ aux types de la fiche (EF-15) : date, motif accepté, éléments laissés tels quels.</summary>
+public sealed record PromotionLot(string Date, string? Motif, long[] Signales);
 public sealed record RefusLot(string IdFiche, string Motif);
 public sealed record DernierControleLot(string Date, string Bilan, int NbErreur, int NbAVerifier, int NbAReprendre);
 public sealed record ResultatRejeuLot(TraceLot Trace, string Etat, bool Rejeu, ReleveElement[] ElementsAbsents);

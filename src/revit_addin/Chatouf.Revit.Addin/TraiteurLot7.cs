@@ -12,11 +12,12 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
     {
         var temps=Stopwatch.StartNew();
         try {
-            if (appel.Nom!="creer_lot") throw new ArgumentException("Outil inconnu.");
+            if (appel.Nom is not ("creer_lot" or "promouvoir_types")) throw new ArgumentException("Outil inconnu.");
             var doc=application.ActiveUIDocument?.Document ?? throw new ArgumentException("Aucun document ouvert.");
             if (doc.IsFamilyDocument || doc.IsReadOnly) throw new ArgumentException("Document non modifiable.");
             var reglages=Reglages.Charger(Reglages.DossierParDefaut);
             ValidationLot.Document(doc.Title,reglages.DocumentsEcriture);
+            if (appel.Nom=="promouvoir_types") return Promouvoir(doc,reglages,appel.Arguments,temps);
             ValidationLot.Objet(appel.Arguments,"fiche","empreinte","lot");
             var lot=ValidationLot.Chaine(appel.Arguments,"lot"); FicheValidee.VerifierLot(lot);
             var fiche=FicheValidee.Lire(reglages.DossierFiches,ValidationLot.Chaine(appel.Arguments,"fiche"),ValidationLot.Chaine(appel.Arguments,"empreinte"));
@@ -62,7 +63,12 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             var refus=new List<RefusLot>(); var elements=new List<ReleveElement>();
             var coffre=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Coffre BIM","README.md"));
             var version=File.Exists(coffre) ? File.ReadLines(coffre).FirstOrDefault(l=>l.Contains("version",StringComparison.OrdinalIgnoreCase)) ?? "inconnue" : "inconnue";
-            var trace=new TraceLot(id,"en_attente",doc.PathName,[],demande,fiche.Nom,fiche.Empreinte,lot,[],version,ExtremitesLibres:extremites,Signalements:signalements);
+            // Types de travail (tâche 6) : AI_<type de la fiche>, vérifié ou à créer par duplication du type de la fiche.
+            var typesFiche=(estSol ? sols.Select(s=>s.Type) : voiles.Select(v=>v.Type)).Distinct(StringComparer.Ordinal).ToArray();
+            var typesAi=typesFiche.ToDictionary(t=>t,TypesAi.Nom,StringComparer.Ordinal);
+            var aCreer=typesFiche.Where(t=>!TypeAiPresent(doc,t,typesAi[t],estSol)).ToArray();
+            var trace=new TraceLot(id,"en_attente",doc.PathName,[],demande,fiche.Nom,fiche.Empreinte,lot,[],version,ExtremitesLibres:extremites,Signalements:signalements,
+                TypesAi:typesAi.Values.OrderBy(t=>t,StringComparer.Ordinal).ToArray());
             // Les prérequis vides doivent aussi pouvoir être contrôlés avant un lot de sols.
             // Un calcul sans face conserve sa trace et ses extrémités libres sans transaction Revit.
             if (ids.Length==0) {
@@ -73,6 +79,18 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             if (groupe.Start()!=TransactionStatus.Started) throw new ArgumentException("Groupe refusé.");
             depot.Ecrire(trace,true);
             try {
+                if (aCreer.Length>0) {
+                    using var types=new Transaction(doc,"Chatouf types de travail "+id);
+                    var echecsTypes=TraiteurLot4.Demarrer(types);
+                    foreach(var t in aCreer) {
+                        ElementType source=estSol ? TraiteurLot4.Trouver<FloorType>(doc,t,"type de sol") : TraiteurLot4.Trouver<WallType>(doc,t,"type de voile");
+                        source.Duplicate(typesAi[t]);
+                    }
+                    if (types.Commit()!=TransactionStatus.Committed) throw new InvalidOperationException("Types de travail refusés par Revit : "+string.Join("; ",echecsTypes.Erreurs));
+                }
+                // Les éléments sont créés dans le type de travail ; la demande garde le type de la fiche.
+                preparations=estSol ? sols.Select(s=>TraiteurLot4.PreparerSol(doc,s with { Type=typesAi[s.Type] })).ToArray()
+                    : voiles.Select(v=>TraiteurLot4.PreparerVoile(doc,v with { Type=typesAi[v.Type] })).ToArray();
                 for(var i=0;i<ids.Length;i++) {
                     using var transaction=new Transaction(doc,"Chatouf "+ids[i]);
                     try {
@@ -103,7 +121,139 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             trace=trace with { Etat=refus.Count==0 ? "cree" : "cree_partiel" }; depot.Ecrire(trace);
             return Reponse(trace.Etat,elements.Count,refus.ToArray());
         } catch(ArgumentException e) { return ResultatLecture.Erreur(e.Message); }
-        catch(Exception e) { journal.Ecrire("Création du lot interrompue.",e); return ResultatLecture.Erreur("Création interrompue : consultez la trace et le journal avant tout nouvel essai."); }
+        catch(Exception e) { journal.Ecrire(appel.Nom+" interrompu.",e); return ResultatLecture.Erreur(appel.Nom+" interrompu : consultez les traces et le journal avant tout nouvel essai."); }
+    }
+
+    /// <summary>
+    /// Un type de travail déjà présent doit être de la même nature et de la même structure que le type de la fiche
+    /// (même nombre de couches, même épaisseur) ; sinon refus avant toute transaction.
+    /// </summary>
+    private static bool TypeAiPresent(Document doc, string source, string nomAi, bool sol)
+    {
+        HostObjAttributes origine=sol ? TraiteurLot4.Trouver<FloorType>(doc,source,"type de sol") : TraiteurLot4.Trouver<WallType>(doc,source,"type de voile");
+        using var collecteur=new FilteredElementCollector(doc);
+        var memes=collecteur.OfClass(sol ? typeof(FloorType) : typeof(WallType)).Cast<HostObjAttributes>().Where(t=>t.Name==nomAi).Take(2).ToArray();
+        if (memes.Length==0) return false;
+        if (memes.Length>1) throw new ArgumentException("Type de travail en double : "+nomAi+". Aucun repli.");
+        using var a=origine.GetCompoundStructure(); using var b=memes[0].GetCompoundStructure();
+        var memeNature=sol || ((WallType)memes[0]).Kind==((WallType)origine).Kind;
+        if (a is null || b is null || !memeNature || a.LayerCount!=b.LayerCount || Math.Abs(a.GetWidth()-b.GetWidth())>1e-9)
+            throw new ArgumentException("Type de travail "+nomAi+" différent de "+source+" (nature, couches ou épaisseur) : renommez-le ou supprimez-le avant création.");
+        return true;
+    }
+
+    /// <summary>
+    /// promouvoir_types : contrôle relancé sur chaque lot de la fiche (D-017 A2), refus si une erreur reste ouverte
+    /// sans motif (D-013), puis AI_X vers X dans une transaction. Un élément d'un autre type est laissé tel quel (EF-14).
+    /// </summary>
+    private ResultatLecture Promouvoir(Document doc, Reglages reglages, JsonElement arguments, Stopwatch temps)
+    {
+        var motifFourni=arguments.ValueKind==JsonValueKind.Object && arguments.TryGetProperty("motif_ecarts_acceptes",out _);
+        if (motifFourni) ValidationLot.Objet(arguments,"fiche","empreinte","motif_ecarts_acceptes");
+        else ValidationLot.Objet(arguments,"fiche","empreinte");
+        var fiche=FicheValidee.Lire(reglages.DossierFiches,ValidationLot.Chaine(arguments,"fiche"),ValidationLot.Chaine(arguments,"empreinte"));
+        string? motif=null;
+        if (motifFourni) {
+            var valeur=arguments.GetProperty("motif_ecarts_acceptes");
+            if (valeur.ValueKind!=JsonValueKind.String) throw new ArgumentException("motif_ecarts_acceptes : chaîne attendue.");
+            motif=valeur.GetString();
+        }
+        TypesAi.Decider(0,motif); // Motif contrôlé avant tout calcul.
+        if (doc.IsModifiable) throw new ArgumentException(FileRevit.Occupe);
+        if (string.IsNullOrEmpty(doc.PathName)) throw new ArgumentException("Enregistrez la copie du document avant la promotion.");
+        var traces=depot.Lister().Where(t=>t.Fiche==fiche.Nom && t.Empreinte==fiche.Empreinte && t.Etat!="annule" &&
+            string.Equals(t.CheminDocument,doc.PathName,StringComparison.OrdinalIgnoreCase)).OrderBy(t=>t.IdLot,StringComparer.Ordinal).ToArray();
+        if (traces.Length==0) throw new ArgumentException("Aucun lot de cette fiche dans ce document.");
+        var bloques=traces.Where(t=>t.Etat is not ("cree" or "cree_partiel")).Select(t=>t.IdLot+" ("+t.Etat+")").ToArray();
+        if (bloques.Length>0) throw new ArgumentException("Promotion refusée : lots à rejouer, contrôler ou annuler d'abord : "+string.Join(", ",bloques)+".");
+
+        // Contrôle relancé et enregistré, comme controler_lot.
+        var controleur=new TraiteurLot5(application,journal);
+        var bilans=new List<object>(); var nbErreurs=0;
+        for (var i=0;i<traces.Length;i++) {
+            if (traces[i].Demande is null) throw new ArgumentException("Lot sans demande conservée : "+traces[i].IdLot+".");
+            var resultat=controleur.Controler(doc,traces[i]);
+            var erreurs=resultat.Constats.Where(c=>c.Classement==ControleLot.Erreur).ToArray();
+            traces[i]=traces[i] with { DernierControle=new(DateTimeOffset.UtcNow.ToString("O"),resultat.Bilan,erreurs.Length,
+                resultat.Constats.Count(c=>c.Classement==ControleLot.AVerifier),resultat.Constats.Count(c=>c.Classement==ControleLot.AReprendre)) };
+            depot.Ecrire(traces[i]);
+            nbErreurs+=erreurs.Length;
+            bilans.Add(new { id_lot=traces[i].IdLot, bilan=resultat.Bilan, nb_erreur=erreurs.Length, erreurs=erreurs.Take(20).ToArray() });
+        }
+        var decision=TypesAi.Decider(nbErreurs,motif);
+        if (!decision.Autorisee)
+            return new(JsonSerializer.Serialize(new { etat="refuse", raison=decision.Raison, lots=bilans },DepotLots.Options),true);
+
+        // Plan complet avant la transaction : type demandé de chaque élément, cible présente dans le document.
+        var changements=new List<(TraceLot Trace, Element Element, ElementId Cible)>();
+        var parLot=traces.ToDictionary(t=>t.IdLot,_=>(Promus:new List<long>(),DejaPromus:new List<long>(),Signales:new List<long>(),Absents:new List<long>()));
+        foreach (var trace in traces) {
+            var typesDemandes=TypesDemandes(trace);
+            foreach (var origine in trace.Elements) {
+                var suivi=parLot[trace.IdLot];
+                var element=doc.GetElement(origine.UniqueId);
+                if (element is null) { suivi.Absents.Add(origine.Id); continue; }
+                var demande=typesDemandes[origine.IdFiche ?? throw new ArgumentException("Élément sans identifiant de fiche : "+origine.UniqueId)];
+                var actuel=doc.GetElement(element.GetTypeId())?.Name ?? "";
+                switch (TypesAi.Classer(demande,actuel)) {
+                    case TypesAi.APromouvoir:
+                        ElementType cible=element is Floor ? TraiteurLot4.Trouver<FloorType>(doc,demande,"type de sol") : TraiteurLot4.Trouver<WallType>(doc,demande,"type de voile");
+                        changements.Add((trace,element,cible.Id)); suivi.Promus.Add(origine.Id); break;
+                    case TypesAi.DejaPromu: suivi.DejaPromus.Add(origine.Id); break;
+                    default: suivi.Signales.Add(origine.Id); break;
+                }
+            }
+        }
+        var candidats=traces.SelectMany(t=>t.TypesAi ?? []).Where(t=>t.StartsWith(TypesAi.Prefixe,StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        var supprimes=new List<string>(); var conserves=new List<string>();
+        using (var transaction=new Transaction(doc,"Chatouf promouvoir_types "+fiche.Nom)) {
+            var echecs=TraiteurLot4.Demarrer(transaction);
+            try {
+                foreach (var (_,element,cible) in changements) element.ChangeTypeId(cible);
+                doc.Regenerate();
+                foreach (var nom in candidats) {
+                    using var collecteur=new FilteredElementCollector(doc);
+                    var types=collecteur.WhereElementIsElementType().Where(t=>(t is WallType or FloorType) && t.Name==nom).Select(t=>t.Id).ToArray();
+                    foreach (var typeId in types) {
+                        // Suppression seulement sans aucune occurrence dans la maquette, tous lots et toutes fiches confondus.
+                        using var instances=new FilteredElementCollector(doc);
+                        if (instances.WhereElementIsNotElementType().Any(e=>e.GetTypeId()==typeId)) { conserves.Add(nom); continue; }
+                        var effaces=doc.Delete(typeId);
+                        if (effaces.Count!=1 || effaces.Single()!=typeId) throw new InvalidOperationException("Suppression du type "+nom+" : dépendants inattendus, retour arrière.");
+                        supprimes.Add(nom);
+                    }
+                }
+                if (transaction.Commit()!=TransactionStatus.Committed) throw new InvalidOperationException("Promotion refusée par Revit : "+string.Join("; ",echecs.Erreurs));
+            } catch {
+                if (transaction.GetStatus()==TransactionStatus.Started) transaction.RollBack();
+                throw;
+            }
+        }
+        // Après validation : relevés des éléments promus repris comme référence, promotion notée (EF-15).
+        var date=DateTimeOffset.UtcNow.ToString("O"); var tracesEcrites=true;
+        foreach (var trace in traces) {
+            try {
+                var relus=changements.Where(c=>c.Trace.IdLot==trace.IdLot)
+                    .ToDictionary(c=>c.Element.UniqueId,c=>RelevesLot4.Lire(doc,doc.GetElement(c.Element.UniqueId),[]),StringComparer.Ordinal);
+                depot.Ecrire(TypesAi.TracePromue(trace,relus,date,decision.Motif,parLot[trace.IdLot].Signales.ToArray()));
+            } catch (Exception e) { tracesEcrites=false; journal.Ecrire("Promotion validée, trace non mise à jour : "+trace.IdLot,e); }
+        }
+        var reponse=JsonSerializer.Serialize(new {
+            etat=tracesEcrites ? "promu" : "promu_trace_incomplete", fiche=fiche.Nom, motif=decision.Motif, raison=decision.Raison,
+            lots=traces.Select(t=>new { id_lot=t.IdLot, promus=parLot[t.IdLot].Promus, deja_promus=parLot[t.IdLot].DejaPromus,
+                signales=parLot[t.IdLot].Signales, absents=parLot[t.IdLot].Absents }).ToArray(),
+            controles=bilans, types_supprimes=supprimes.Distinct().ToArray(), types_conserves=conserves.Distinct().ToArray(),
+            duree_secondes=temps.Elapsed.TotalSeconds },DepotLots.Options);
+        return new(reponse,!tracesEcrites);
+    }
+
+    /// <summary>Type de la fiche pour chaque élément, lu dans la demande conservée.</summary>
+    private static Dictionary<string,string> TypesDemandes(TraceLot trace)
+    {
+        var demande=trace.Demande ?? throw new ArgumentException("Demande absente : "+trace.IdLot+".");
+        var (cle,objet)=demande.TryGetProperty("sols",out _) ? ("sols","sol") : ("voiles","voile");
+        return demande.GetProperty(cle).EnumerateArray().ToDictionary(e=>ValidationLot.Chaine(e,"id_fiche"),
+            e=>ValidationLot.Chaine(e.GetProperty(objet),"type"),StringComparer.Ordinal);
     }
 
     private static ReglagesContoursSols ReglagesSols(double decalage)

@@ -224,7 +224,7 @@ public static class ControleLot
         var c=new List<Constat>
         {
             Faire(r.Id,"DEM-PRESENCE","Élément présent","Présent",true,""),
-            Faire(r.Id,"DEM-TYPE",type,r.Type,string.Equals(type,r.Type,StringComparison.Ordinal),"Remettre le type "+type+"."),
+            Faire(r.Id,"DEM-TYPE",type,r.Type,TypesAi.Equivalents(type,r.Type),"Remettre le type "+type+" ou son type de travail "+TypesAi.Prefixe+type+"."),
             Faire(r.Id,prefixe+"001","Une couche",ctx.CouchesDuType.ToString(CultureInfo.InvariantCulture),ctx.CouchesDuType==1,"Choisir un type à une seule couche."),
             Faire(r.Id,prefixe+"002","1",Valeur(r,"structurel"),Valeur(r,"structurel")=="1","Activer le caractère structurel de l'élément."),
             Faire(r.Id,"BIM-COM-001","Mode constructif renseigné",ctx.ModeConstructif??"Absent",!string.IsNullOrWhiteSpace(ctx.ModeConstructif),"Renseigner 086EC_Clef ModeConstructif.",AReprendre)

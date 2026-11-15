@@ -97,7 +97,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         if (nombreFaces == 0) throw new InvalidOperationException("Aucune face inspectable pour la peinture.");
         return peint;
     }
-    private static T Trouver<T>(Document doc, string nom, string nature) where T : Element
+    internal static T Trouver<T>(Document doc, string nom, string nature) where T : Element
     {
         using var collecteur = new FilteredElementCollector(doc);
         var elements = collecteur.OfClass(typeof(T)).Cast<T>().Where(e => e.Name == nom).Take(2).ToArray();
@@ -311,7 +311,7 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
         }
     }
 
-    private static EchecsLot4 Demarrer(Transaction transaction)
+    internal static EchecsLot4 Demarrer(Transaction transaction)
     {
         if (transaction.Start() != TransactionStatus.Started) throw new InvalidOperationException("Démarrage de transaction refusé.");
         var echecs = new EchecsLot4();

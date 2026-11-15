@@ -10,6 +10,13 @@ internal static class CatalogueLot7
             fiche=new { type="string", pattern="^[A-Za-z0-9_-]{1,64}$" },
             empreinte=new { type="string", pattern="^[A-Fa-f0-9]{64}$" },
             lot=new { type="string", pattern="^(voiles-essai|voiles-reste|joints|cages|sols-[A-Za-z0-9_-]{1,64})$" }
-        }, required=new[]{"fiche","empreinte","lot"}, additionalProperties=false }), false, false)];
+        }, required=new[]{"fiche","empreinte","lot"}, additionalProperties=false }), false, false),
+        new("promouvoir_types",
+        "Après accord de l'utilisateur seulement. Relance le contrôle de tous les lots de la fiche dans ce document, refuse s'il reste une erreur sans motif_ecarts_acceptes, puis remet le type de la fiche aux éléments créés dans le type de travail AI_ et supprime les types AI_ devenus inutilisés. Un élément changé de type à la main est signalé et laissé tel quel.",
+        JsonSerializer.SerializeToElement(new { type="object", properties=new {
+            fiche=new { type="string", pattern="^[A-Za-z0-9_-]{1,64}$" },
+            empreinte=new { type="string", pattern="^[A-Fa-f0-9]{64}$" },
+            motif_ecarts_acceptes=new { type="string", minLength=1, maxLength=TypesAi.MotifMax }
+        }, required=new[]{"fiche","empreinte"}, additionalProperties=false }), false, true)];
 }
 #endif

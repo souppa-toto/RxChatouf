@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Chatouf.Revit.Core;
 public static class Outils
 {
-    public static bool EstLot7(string nom) => nom == "creer_lot";
+    public static bool EstLot7(string nom) => nom is "creer_lot" or "promouvoir_types";
     public static bool EstLot5(string nom) => nom is "controler_lot" or "creer_vue_controle";
 }
 
