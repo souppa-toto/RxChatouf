@@ -29,7 +29,7 @@ try {
             $dossier=if($ecriture -eq 'true') { Join-Path $base "Ecriture/Release/$cible" } else { Join-Path $base "Release/$cible" }
             if(@(Get-ChildItem -LiteralPath $dossier -Filter RevitAPI*.dll).Count) { throw 'DLL Autodesk dans la sortie.' }
             $hex=[BitConverter]::ToString([IO.File]::ReadAllBytes((Join-Path $racine "$dossier/Chatouf.Revit.Addin.dll")))
-            foreach($nom in @('creer_voiles','creer_sols','rapport_lot','annuler_lot','controler_lot','creer_vue_controle','creer_lot','promouvoir_types')) {
+            foreach($nom in @('creer_voiles','creer_sols','rapport_lot','annuler_lot','controler_lot','creer_vue_controle','creer_lot','promouvoir_types','lire_elements')) {
                 $present=$hex.Contains([BitConverter]::ToString([Text.Encoding]::Unicode.GetBytes($nom))) -or $hex.Contains([BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($nom)))
                 if($present -ne ($ecriture -eq 'true')) { throw "Nom $nom : présence incorrecte dans $dossier" }
             }

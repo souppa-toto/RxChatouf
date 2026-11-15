@@ -8,6 +8,7 @@ static partial class Suite
     {
         await TesterReservesLot7();
         await TesterTypesAi();
+        await TesterLectureElements();
         await Test("lot7 : contrôle du décalage bas demandé", () => {
             var demande = new VoileLot("Type synthétique", "Bas", "Haut", 0, new(0,0), new(4,0), true, .15);
             var releve = new ReleveElement(11, "synthetique-11", "Mur", demande.Type,

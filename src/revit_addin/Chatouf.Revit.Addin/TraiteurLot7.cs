@@ -12,8 +12,10 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
     {
         var temps=Stopwatch.StartNew();
         try {
-            if (appel.Nom is not ("creer_lot" or "promouvoir_types")) throw new ArgumentException("Outil inconnu.");
+            if (appel.Nom is not ("creer_lot" or "promouvoir_types" or "lire_elements")) throw new ArgumentException("Outil inconnu.");
             var doc=application.ActiveUIDocument?.Document ?? throw new ArgumentException("Aucun document ouvert.");
+            // Lecture seule, sans garde de nom : lit aussi la référence ouverte en lecture seule (scénario S4).
+            if (appel.Nom=="lire_elements") return LireElements(doc,appel.Arguments);
             if (doc.IsFamilyDocument || doc.IsReadOnly) throw new ArgumentException("Document non modifiable.");
             var reglages=Reglages.Charger(Reglages.DossierParDefaut);
             ValidationLot.Document(doc.Title,reglages.DocumentsEcriture);
@@ -245,6 +247,72 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             controles=bilans, types_supprimes=supprimes.Distinct().ToArray(), types_conserves=conserves.Distinct().ToArray(),
             duree_secondes=temps.Elapsed.TotalSeconds },DepotLots.Options);
         return new(reponse,!tracesEcrites);
+    }
+
+    /// <summary>
+    /// lire_elements : murs et sols du document pour comparer_reference.py. Seuls les éléments de la page sont relus.
+    /// Mur courbe, sol incliné ou lecture impossible : illisible avec son motif, jamais deviné.
+    /// </summary>
+    private static ResultatLecture LireElements(Document doc, JsonElement arguments)
+    {
+        var args=Comparaison.Arguments(arguments);
+        var ids=new List<long>();
+        if (args.Categorie is "murs" or "tous") {
+            using var murs=new FilteredElementCollector(doc);
+            ids.AddRange(murs.OfClass(typeof(Wall)).WhereElementIsNotElementType().Select(e=>e.Id.Value));
+        }
+        if (args.Categorie is "sols" or "tous") {
+            using var sols=new FilteredElementCollector(doc);
+            ids.AddRange(sols.OfClass(typeof(Floor)).WhereElementIsNotElementType().Select(e=>e.Id.Value));
+        }
+        var plan=Comparaison.Pagination(ids,args.Limite,args.Apres);
+        var elements=plan.Ids.Select(id=>LireElement(doc,doc.GetElement(new ElementId(id)))).ToArray();
+        return new(JsonSerializer.Serialize(new PageElements(plan.Total,plan.Suivant,elements),DepotLots.Options),false);
+    }
+
+    private static object LireElement(Document doc, Element element)
+    {
+        var categorie=element is Floor ? "sols" : "murs";
+        try {
+            double M(double interne)=>Comparaison.Arrondir(RelevesLot4.Metres(interne));
+            PointM P(XYZ p)=>new(M(p.X),M(p.Y));
+            string Niveau(ElementId id)=>doc.GetElement(id) is Level n ? n.Name : throw new InvalidOperationException("Niveau introuvable.");
+            var type=doc.GetElement(element.GetTypeId())?.Name ?? throw new InvalidOperationException("Type introuvable.");
+            if (element is Wall mur) {
+                if (mur.Location is not LocationCurve position || position.Curve is not Line ligne)
+                    return new ElementIllisible(mur.Id.Value,categorie,"Mur courbe ou sans axe droit.");
+                var haut=RelevesLot4.Parametre(mur,BuiltInParameter.WALL_HEIGHT_TYPE).AsElementId();
+                return new MurLu(mur.Id.Value,type,Niveau(RelevesLot4.Parametre(mur,BuiltInParameter.WALL_BASE_CONSTRAINT).AsElementId()),
+                    M(RelevesLot4.Parametre(mur,BuiltInParameter.WALL_BASE_OFFSET).AsDouble()),
+                    haut==ElementId.InvalidElementId ? null : Niveau(haut),
+                    M(RelevesLot4.Parametre(mur,BuiltInParameter.WALL_TOP_OFFSET).AsDouble()),
+                    M(RelevesLot4.Parametre(mur,BuiltInParameter.WALL_USER_HEIGHT_PARAM).AsDouble()),
+                    M(mur.Width),P(ligne.GetEndPoint(0)),P(ligne.GetEndPoint(1)),
+                    RelevesLot4.Parametre(mur,BuiltInParameter.WALL_STRUCTURAL_SIGNIFICANT).AsInteger()==1);
+            }
+            var sol=(Floor)element;
+            var epaisseur=RelevesLot4.Parametre(sol,BuiltInParameter.FLOOR_ATTR_THICKNESS_PARAM).AsDouble();
+            // Un sol horizontal a une boîte englobante de la hauteur de son épaisseur : au-delà, incliné ou déformé.
+            var boite=sol.get_BoundingBox(null) ?? throw new InvalidOperationException("Boîte englobante indisponible.");
+            if (boite.Max.Z-boite.Min.Z>epaisseur+RelevesLot4.Interne(.001))
+                return new ElementIllisible(sol.Id.Value,categorie,"Sol incliné ou déformé.");
+            if (doc.GetElement(sol.SketchId) is not Sketch sketch) throw new InvalidOperationException("Esquisse du sol indisponible.");
+            var boucles=new List<PointM[]>();
+            foreach (CurveArray profil in sketch.Profile) {
+                var segments=new List<(PointM,PointM)>();
+                foreach (Curve courbe in profil) {
+                    if (courbe is not Line) return new ElementIllisible(sol.Id.Value,categorie,"Contour de sol courbe.");
+                    segments.Add((P(courbe.GetEndPoint(0)),P(courbe.GetEndPoint(1))));
+                }
+                boucles.Add(Comparaison.Boucle(segments));
+            }
+            if (boucles.Count==0) throw new InvalidOperationException("Esquisse du sol vide.");
+            return new SolLu(sol.Id.Value,type,Niveau(sol.LevelId),M(RelevesLot4.Parametre(sol,BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM).AsDouble()),
+                M(epaisseur),Comparaison.Arrondir(UnitUtils.ConvertFromInternalUnits(RelevesLot4.Parametre(sol,BuiltInParameter.HOST_AREA_COMPUTED).AsDouble(),UnitTypeId.SquareMeters)),
+                boucles.ToArray());
+        } catch (Exception e) when (e is InvalidOperationException or ArgumentException or Autodesk.Revit.Exceptions.ApplicationException) {
+            return new ElementIllisible(element.Id.Value,categorie,e.Message.Length>300 ? e.Message[..300] : e.Message);
+        }
     }
 
     /// <summary>Type de la fiche pour chaque élément, lu dans la demande conservée.</summary>

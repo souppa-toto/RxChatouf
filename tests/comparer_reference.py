@@ -1,0 +1,328 @@
+"""Mesure d'exactitude d'une maquette contre la référence (lot 7, section 4 du plan, D-048, D-049).
+
+Entrées : sorties de l'outil lire_elements (une page, une liste de pages ou une liste d'éléments).
+Seul endroit où l'exactitude est calculée. Aucune valeur propre à un bâtiment : les exclusions
+sont passées en argument et écrites dans le rapport.
+
+    python tests/comparer_reference.py reference.json essai.json [--fiche fiche.json]
+        [--exclure-petits-sols NIVEAU SURFACE_M2]... --sortie rapport.json
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+
+TOLERANCE_M = 0.01
+ANGLE_MAX_DEG = 0.2
+COUVERTURE_MIN = 0.99
+SURFACE_RELATIVE_MAX = 0.01
+PAS_ECHANTILLON_M = 0.02
+PREFIXE_TRAVAIL = 'AI_'
+
+
+# --- Lecture -----------------------------------------------------------------------------------
+
+def elements_de(donnees, nom='fichier'):
+    """Accepte une page {total, suivant, elements}, une liste de pages ou une liste d'éléments."""
+    if isinstance(donnees, dict):
+        donnees = [donnees]
+    if not isinstance(donnees, list):
+        raise SystemExit(f'{nom} : JSON de lire_elements attendu.')
+    if donnees and all(isinstance(p, dict) and 'elements' in p for p in donnees):
+        elements = [e for p in donnees for e in p['elements']]
+        if donnees[-1].get('suivant') is not None or any(p.get('total') != len(elements) for p in donnees):
+            raise SystemExit(f'{nom} : pages incomplètes (suivant non nul ou total différent du nombre lu).')
+    else:
+        elements = donnees
+    ids = [e.get('id') for e in elements]
+    if any(not isinstance(e, dict) or e.get('categorie') not in ('murs', 'sols') for e in elements) or len(set(ids)) != len(ids):
+        raise SystemExit(f'{nom} : élément sans catégorie murs/sols ou identifiant en double.')
+    return elements
+
+
+def charger(chemin):
+    return elements_de(json.loads(Path(chemin).read_text(encoding='utf-8')), str(chemin))
+
+
+# --- Géométrie ---------------------------------------------------------------------------------
+
+def point(p):
+    return (float(p['x_m']), float(p['y_m'])) if isinstance(p, dict) else (float(p[0]), float(p[1]))
+
+
+def types_equivalents(a, b):
+    return a == b or a == PREFIXE_TRAVAIL + b or b == PREFIXE_TRAVAIL + a
+
+
+def proche(a, b):
+    return abs(a - b) <= TOLERANCE_M + 1e-9
+
+
+class Axe:
+    """Repère du mur de référence : abscisse le long de l'axe, ordonnée latérale signée."""
+
+    def __init__(self, a, b):
+        self.a = a
+        self.longueur = math.dist(a, b)
+        self.u = ((b[0] - a[0]) / self.longueur, (b[1] - a[1]) / self.longueur)
+
+    def abscisse(self, p):
+        return (p[0] - self.a[0]) * self.u[0] + (p[1] - self.a[1]) * self.u[1]
+
+    def laterale(self, p):
+        return self.u[0] * (p[1] - self.a[1]) - self.u[1] * (p[0] - self.a[0])
+
+    def parallele(self, a, b):
+        longueur = math.dist(a, b)
+        if longueur <= 1e-9:
+            return False
+        sinus = abs(self.u[0] * (b[1] - a[1]) - self.u[1] * (b[0] - a[0])) / longueur
+        return sinus <= math.sin(math.radians(ANGLE_MAX_DEG)) + 1e-12
+
+
+def memes_niveaux(r, e):
+    if r['niveau_bas'] != e['niveau_bas'] or r.get('niveau_haut') != e.get('niveau_haut') or not proche(r['decalage_bas_m'], e['decalage_bas_m']):
+        return False
+    # Sans contrainte haute, la hauteur saisie fixe le haut du mur : elle remplace le décalage haut.
+    if r.get('niveau_haut') is None:
+        return proche(r['hauteur_m'], e['hauteur_m'])
+    return proche(r['decalage_haut_m'], e['decalage_haut_m'])
+
+
+def couverture(axe, murs):
+    """Part de l'axe couverte et extrémités de la couverture (intervalles non bornés)."""
+    intervalles = sorted(sorted((axe.abscisse(point(m['debut'])), axe.abscisse(point(m['fin'])))) for m in murs)
+    if not intervalles:
+        return 0.0, None, None
+    couvert, debut, fin = 0.0, None, None
+    for g, d in intervalles:
+        g2, d2 = max(g, 0.0), min(d, axe.longueur)
+        if fin is None or g2 > fin:
+            if fin is not None:
+                couvert += fin - debut
+            debut, fin = g2, max(d2, g2)
+        else:
+            fin = max(fin, d2)
+    couvert += fin - debut
+    return couvert / axe.longueur, min(i[0] for i in intervalles), max(i[1] for i in intervalles)
+
+
+def couvre(axe, murs):
+    part, gauche, droite = couverture(axe, murs)
+    return (part >= COUVERTURE_MIN - 1e-9 and gauche is not None
+            and abs(gauche) <= TOLERANCE_M + 1e-9 and abs(droite - axe.longueur) <= TOLERANCE_M + 1e-9)
+
+
+def recouvre_axe(axe, m):
+    g, d = sorted((axe.abscisse(point(m['debut'])), axe.abscisse(point(m['fin']))))
+    return min(d, axe.longueur) - max(g, 0.0) > TOLERANCE_M
+
+
+def chercher_mur(ref, murs):
+    """Renvoie (ids, forme) si le mur de référence est retrouvé, sinon None."""
+    axe = Axe(point(ref['debut']), point(ref['fin']))
+    paralleles = [m for m in murs if memes_niveaux(ref, m) and axe.parallele(point(m['debut']), point(m['fin']))
+                  and recouvre_axe(axe, m)]
+    # Forme courante : même épaisseur, axes colinéaires ; le découpage n'est pas pénalisé.
+    colineaires = [m for m in paralleles if proche(m['epaisseur_m'], ref['epaisseur_m'])
+                   and all(abs(axe.laterale(point(m[k]))) <= TOLERANCE_M + 1e-9 for k in ('debut', 'fin'))]
+    if colineaires and couvre(axe, colineaires):
+        return [m['id'] for m in colineaires], 'meme_forme'
+    # Joint ou mur dédoublé : murs parallèles dont l'emprise réunie est celle de la référence.
+    demi = ref['epaisseur_m'] / 2
+    bandes = []
+    for m in paralleles:
+        o = (axe.laterale(point(m['debut'])) + axe.laterale(point(m['fin']))) / 2
+        bas, haut = o - m['epaisseur_m'] / 2, o + m['epaisseur_m'] / 2
+        if bas >= -demi - TOLERANCE_M - 1e-9 and haut <= demi + TOLERANCE_M + 1e-9:
+            bandes.append((o, bas, haut, m))
+    if not bandes:
+        return None
+    if not (proche(min(b[1] for b in bandes), -demi) and proche(max(b[2] for b in bandes), demi)):
+        return None
+    groupes = []
+    for o, _, _, m in sorted(bandes, key=lambda b: b[0]):
+        if groupes and abs(o - groupes[-1][0]) <= TOLERANCE_M:
+            groupes[-1][1].append(m)
+        else:
+            groupes.append((o, [m]))
+    # Un mur seul relève de la forme courante (épaisseur à ± 1 cm) : l'emprise ne vaut qu'à partir de deux murs.
+    if len(groupes) >= 2 and all(couvre(axe, g[1]) for g in groupes):
+        return [m for g in groupes for m in (x['id'] for x in g[1])], 'deux_murs'
+    return None
+
+
+def ecart_mur(ref, murs):
+    axe = Axe(point(ref['debut']), point(ref['fin']))
+    voisins = [m for m in murs if axe.parallele(point(m['debut']), point(m['fin'])) and recouvre_axe(axe, m)]
+    if not voisins:
+        return {}
+    m = min(voisins, key=lambda m: max(abs(axe.laterale(point(m[k]))) for k in ('debut', 'fin')))
+    candidats = [x for x in voisins if memes_niveaux(ref, x) and proche(x['epaisseur_m'], ref['epaisseur_m'])
+                 and all(abs(axe.laterale(point(x[k]))) <= TOLERANCE_M + 1e-9 for k in ('debut', 'fin'))]
+    return {'essai': m['id'],
+            'distance_laterale_m': round(max(abs(axe.laterale(point(m[k]))) for k in ('debut', 'fin')), 4),
+            'ecart_epaisseur_m': round(m['epaisseur_m'] - ref['epaisseur_m'], 4),
+            'memes_niveaux_et_decalages': memes_niveaux(ref, m),
+            'couverture': round(couverture(axe, candidats)[0], 4)}
+
+
+def boucles(s):
+    return [[point(p) for p in b] for b in s['boucles']]
+
+
+def segments(s):
+    return [(b[i], b[i + 1]) for b in boucles(s) for i in range(len(b) - 1)]
+
+
+def distance_segment(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy
+    t = 0.0 if n <= 1e-18 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n))
+    return math.dist(p, (a[0] + t * dx, a[1] + t * dy))
+
+
+def echantillons(s):
+    for a, b in segments(s):
+        n = max(1, math.ceil(math.dist(a, b) / PAS_ECHANTILLON_M))
+        for i in range(n + 1):
+            yield (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+
+
+def distance_max(s1, s2):
+    """Distance maximale entre les contours (toutes boucles), échantillonnés tous les 2 cm."""
+    def un_sens(x, y):
+        segs = segments(y)
+        return max(min(distance_segment(p, a, b) for a, b in segs) for p in echantillons(x))
+    return max(un_sens(s1, s2), un_sens(s2, s1))
+
+
+def sol_identique(ref, s):
+    return (types_equivalents(ref['type'], s['type']) and ref['niveau'] == s['niveau'] and proche(ref['decalage_m'], s['decalage_m'])
+            and len(ref['boucles']) == len(s['boucles'])
+            and abs(s['surface_m2'] - ref['surface_m2']) <= SURFACE_RELATIVE_MAX * ref['surface_m2'] + 1e-9
+            and distance_max(ref, s) <= TOLERANCE_M + 1e-9)
+
+
+def centre(s):
+    points = [p for b in boucles(s) for p in b]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+
+
+def ecart_sol(ref, sols):
+    if not sols:
+        return {}
+    # Distance coûteuse : calculée seulement pour les trois sols les plus proches, du même niveau si possible.
+    voisins = [s for s in sols if s['niveau'] == ref['niveau']] or sols
+    voisins = sorted(voisins, key=lambda s: math.dist(centre(ref), centre(s)))[:3]
+    s = min(voisins, key=lambda s: distance_max(ref, s))
+    return {'essai': s['id'], 'distance_max_m': round(distance_max(ref, s), 4),
+            'ecart_surface_relatif': round((s['surface_m2'] - ref['surface_m2']) / ref['surface_m2'], 4) if ref['surface_m2'] else None,
+            'type_equivalent': types_equivalents(ref['type'], s['type']), 'meme_niveau': ref['niveau'] == s['niveau'],
+            'ecart_decalage_m': round(s['decalage_m'] - ref['decalage_m'], 4)}
+
+
+# --- Fiche (inventés) -------------------------------------------------------------------------
+
+def dans_fiche(e, fiche):
+    if e['categorie'] == 'murs':
+        a, b = point(e['debut']), point(e['fin'])
+        for v in fiche.get('voiles', []):
+            if not v.get('lot') or not proche(float(v['epaisseur']), e['epaisseur_m']):
+                continue
+            c, d = point(v['debut']), point(v['fin'])
+            if (math.dist(a, c) <= TOLERANCE_M and math.dist(b, d) <= TOLERANCE_M) or \
+               (math.dist(a, d) <= TOLERANCE_M and math.dist(b, c) <= TOLERANCE_M):
+                return True
+        return False
+    # Les contours de sols sont calculés par l'outil, pas écrits dans la fiche : niveau et type suffisent.
+    return any(s.get('niveau') == e['niveau'] and types_equivalents(s.get('type', ''), e['type']) for s in fiche.get('sols', []))
+
+
+# --- Comparaison ------------------------------------------------------------------------------
+
+def comparer(reference, essai, fiche=None, exclusions=()):
+    illisibles = {'reference': [e for e in reference if e.get('illisible')], 'essai': [e for e in essai if e.get('illisible')]}
+    reference = [e for e in reference if not e.get('illisible')]
+    essai = [e for e in essai if not e.get('illisible')]
+    exclus, comptes = [], []
+    murs = [e for e in essai if e['categorie'] == 'murs']
+    sols = [e for e in essai if e['categorie'] == 'sols']
+    retrouves, manquants, ecarts, utilises = [], [], [], set()
+    for e in reference:
+        regle = next(((n, s) for n, s in exclusions if e['categorie'] == 'sols' and e['niveau'] == n and e['surface_m2'] < s), None)
+        if regle:
+            # Hors dénominateur, mais un sol de l'essai qui le reproduit n'est pas un inventé.
+            s = next((s for s in sols if sol_identique(e, s)), None)
+            if s:
+                utilises.add(s['id'])
+            exclus.append({'id': e['id'], 'surface_m2': e['surface_m2'], 'essai': [s['id']] if s else [],
+                           'motif': f'Sol du niveau {regle[0]} de moins de {regle[1]:g} m² : exclu du dénominateur.'})
+        else:
+            comptes.append(e)
+    for ref in comptes:
+        if ref['categorie'] == 'murs':
+            trouve = chercher_mur(ref, murs)
+            if trouve:
+                ids, forme = trouve
+                retrouves.append({'reference': ref['id'], 'categorie': 'murs', 'essai': ids, 'forme': forme})
+                utilises.update(ids)
+                for m in (x for x in murs if x['id'] in ids):
+                    if not types_equivalents(ref['type'], m['type']):
+                        ecarts.append({'reference': ref['id'], 'essai': m['id'], 'champ': 'type', 'valeur_reference': ref['type'], 'valeur_essai': m['type']})
+                    if bool(ref.get('structurel')) != bool(m.get('structurel')):
+                        ecarts.append({'reference': ref['id'], 'essai': m['id'], 'champ': 'structurel',
+                                       'valeur_reference': ref.get('structurel'), 'valeur_essai': m.get('structurel')})
+            else:
+                manquants.append({'reference': ref['id'], 'categorie': 'murs', 'ecart_proche': ecart_mur(ref, murs)})
+        else:
+            s = next((s for s in sols if sol_identique(ref, s)), None)
+            if s:
+                retrouves.append({'reference': ref['id'], 'categorie': 'sols', 'essai': [s['id']], 'forme': 'meme_forme'})
+                utilises.add(s['id'])
+            else:
+                manquants.append({'reference': ref['id'], 'categorie': 'sols', 'ecart_proche': ecart_sol(ref, sols)})
+    sans_correspondant = [e for e in essai if e['id'] not in utilises]
+    dans = [e['id'] for e in sans_correspondant if fiche is not None and dans_fiche(e, fiche)]
+    total = len(comptes)
+    return {
+        'exactitude': {'retrouves': len(retrouves), 'total': total, 'taux': round(len(retrouves) / total, 4) if total else 0.0},
+        'exclus': exclus, 'retrouves': retrouves, 'manquants': manquants,
+        'inventes': sorted(e['id'] for e in sans_correspondant if e['id'] not in dans),
+        'dans_fiche': sorted(dans), 'illisibles': illisibles, 'ecarts_regles': ecarts,
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Exactitude d'une maquette contre la référence (sorties de lire_elements).")
+    parser.add_argument('reference')
+    parser.add_argument('essai')
+    parser.add_argument('--fiche')
+    parser.add_argument('--exclure-petits-sols', nargs=2, action='append', default=[], metavar=('NIVEAU', 'SURFACE_M2'))
+    parser.add_argument('--sortie', required=True)
+    args = parser.parse_args(argv)
+    exclusions = []
+    for niveau, seuil in args.exclure_petits_sols:
+        try:
+            valeur = float(seuil)
+        except ValueError:
+            parser.error(f'Seuil de surface invalide : {seuil}')
+        if not math.isfinite(valeur) or valeur <= 0:
+            parser.error(f'Seuil de surface invalide : {seuil}')
+        exclusions.append((niveau, valeur))
+    fiche = json.loads(Path(args.fiche).read_text(encoding='utf-8')) if args.fiche else None
+    rapport = comparer(charger(args.reference), charger(args.essai), fiche, exclusions)
+    rapport['parametres'] = {'tolerance_m': TOLERANCE_M, 'angle_max_deg': ANGLE_MAX_DEG, 'couverture_min': COUVERTURE_MIN,
+                             'surface_relative_max': SURFACE_RELATIVE_MAX, 'pas_echantillon_m': PAS_ECHANTILLON_M,
+                             'exclusions': [{'niveau': n, 'surface_max_m2': s} for n, s in exclusions],
+                             'reference': str(args.reference), 'essai': str(args.essai), 'fiche': args.fiche}
+    Path(args.sortie).write_text(json.dumps(rapport, ensure_ascii=False, indent=2), encoding='utf-8')
+    e = rapport['exactitude']
+    print(f"Exactitude : {e['retrouves']}/{e['total']} ({e['taux']:.1%}) ; inventés : {len(rapport['inventes'])} ; exclus : {len(rapport['exclus'])}.")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

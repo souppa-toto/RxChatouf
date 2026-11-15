@@ -17,6 +17,13 @@ internal static class CatalogueLot7
             fiche=new { type="string", pattern="^[A-Za-z0-9_-]{1,64}$" },
             empreinte=new { type="string", pattern="^[A-Fa-f0-9]{64}$" },
             motif_ecarts_acceptes=new { type="string", minLength=1, maxLength=TypesAi.MotifMax }
-        }, required=new[]{"fiche","empreinte"}, additionalProperties=false }), false, true)];
+        }, required=new[]{"fiche","empreinte"}, additionalProperties=false }), false, true),
+        new("lire_elements",
+        "Lecture seule. Liste les murs droits et les sols horizontaux du document actif, en mètres dans le repère interne du projet, arrondis au dixième de millimètre, triés par identifiant et paginés (suivant). Sert à comparer une maquette à la référence ; ne juge pas la conformité.",
+        JsonSerializer.SerializeToElement(new { type="object", properties=new {
+            categorie=new { type="string", @enum=new[]{"murs","sols","tous"} },
+            limite=new { type="integer", minimum=1, maximum=Comparaison.LimiteMax },
+            apres=new { type="integer", minimum=0 }
+        }, additionalProperties=false }), true, false)];
 }
 #endif
