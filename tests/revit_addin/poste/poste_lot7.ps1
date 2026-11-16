@@ -33,7 +33,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 $ici = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Sortie) { $Sortie = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Resultats_Lot7' }
-if (-not $SourceFiches) { $SourceFiches = Join-Path $ici '..\..\..\sorties\lot7-fiches\validees' }
+# valider publie hors du dépôt : sur le poste, les fiches voyagent dans le dossier fiches du paquet.
+if (-not $SourceFiches) { $SourceFiches = Join-Path $ici 'fiches' }
 $utf8 = New-Object Text.UTF8Encoding($false)
 $dossierAddins = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$AnneeRevit"
 $sauvegarde = Join-Path $DossierLocal 'avant-lot7'

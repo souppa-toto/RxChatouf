@@ -209,6 +209,21 @@ public static class ContoursSols
                     var p=Ajouter(oppose,Multiplier(Soustraire(extremite,oppose),t)); var ecart=Distance(extremite,p);
                     if(ecart<distance) { choix=p; distance=ecart; }
                 }
+                if(choix!=extremite) return choix;
+                // Angle ouvert : les deux voiles s'arrêtent avant le coin. Chacun est prolongé jusqu'au point
+                // de rencontre de leurs axes si ce point est, pour chacun, au-delà de son extrémité libre et
+                // à moins de son épaisseur. La règle est symétrique : l'autre voile fait le même calcul.
+                for(var j=0;j<source.Length;j++) {
+                    if(j==i) continue;
+                    var s=source[j];
+                    foreach(var (bout,autre) in new[]{(s.A,s.B),(s.B,s.A)}) {
+                        if(source.Where((_,k)=>k!=j).Any(o=>SurTrait(bout,o.A,o.B))) continue;
+                        if(!Intersection(oppose,extremite,autre,bout,out var t,out var u) || t<1 || u<1) continue;
+                        var p=Ajouter(oppose,Multiplier(Soustraire(extremite,oppose),t));
+                        var ecart=Distance(extremite,p);
+                        if(ecart<distance && Distance(bout,p)<s.Epaisseur) { choix=p; distance=ecart; }
+                    }
+                }
                 return choix;
             }
             resultat[i]=source[i] with {A=Prolongement(source[i].A,source[i].B),B=Prolongement(source[i].B,source[i].A)};

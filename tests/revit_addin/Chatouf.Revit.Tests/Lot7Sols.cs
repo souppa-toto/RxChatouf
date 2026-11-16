@@ -138,6 +138,22 @@ static partial class Suite
             Verifier((sansVoile.Signalements??[]).Count(x=>x.Regle=="SOL-CAGE" && x.Objet=="C1")==1 && sansVoile.Sols[0].Tremies.Length==0,"Cage sans voile");
             return Task.CompletedTask;
         });
+        await Test("sols : angles ouverts refermés par prolongement mutuel", () => {
+            // Les deux voiles d'un angle s'arrêtent à 10 cm du coin, en deçà de leur épaisseur (0,24 m).
+            SegmentSol[] Rect(double retrait) => [
+                new("bas",new(retrait,0),new(10-retrait,0),.24,"exterieur"), new("droite",new(10,retrait),new(10,8-retrait),.24,"exterieur"),
+                new("haut",new(10-retrait,8),new(retrait,8),.24,"exterieur"), new("gauche",new(0,8-retrait),new(0,retrait),.24,"exterieur")];
+            var r=CalculSols(Rect(.10));
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Angles non refermés");
+            PresSol(r.Sols[0].Surface,9.76*7.76);
+            // Au-delà de l'épaisseur, rien n'est inventé : extrémités signalées, aucun sol.
+            var loin=CalculSols(Rect(.30));
+            Verifier(loin.Sols.Length==0 && loin.ExtremitesLibres.Length==8,"Angle trop ouvert refermé à tort");
+            // Une extrémité libre face à un voile sans extrémité libre proche reste libre (pas de prolongement mutuel inventé).
+            var seul=CalculSols([new("a",new(0,0),new(4,0),.24,"exterieur"),new("b",new(4.1,.1),new(4.1,3),.24,"exterieur")]);
+            Verifier(seul.Sols.Length==0,"Sol inventé sur un réseau ouvert");
+            return Task.CompletedTask;
+        });
         await Test("sols : cage ouverte voisine d'une cage fermée par façade", () => {
             var enveloppe=AnneauSol(BoucleSol(0,0, 12,0, 12,8, 0,8));
             var b=BoucleSol(0,1, 2,1, 2,3, 0,3);

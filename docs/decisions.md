@@ -463,3 +463,9 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** Codex a été coupé par sa limite d'usage au milieu de la tâche 5 (disponible le 2026-11-18 à 20:15). L'utilisateur demande que « Claude finisse, relise seul et continue », avec **une revue Codex le 18**.
 - **Raison :** l'utilisateur ne veut pas attendre trois jours.
 - **Conséquence :** nouvelle exception à « Codex exécute », limitée à la fin de la tâche 5 (README, corrections de relecture) et à la poursuite du lot 7A. La revue indépendante de Codex sur la tâche 5 (et sur ce qui suivra d'ici là) est due le 2026-11-18 ; aucune livraison n'est déclarée sans réserve avant elle.
+
+## D-065 — Angles ouverts refermés par prolongement mutuel (2026-11-16)
+
+- **Décision :** sur la fiche de travail du RDC, le calcul des sols ne donnait aucun sol (47 extrémités libres). L'utilisateur choisit de **corriger les angles** : deux voiles qui s'arrêtent avant leur coin sont prolongés jusqu'au point de rencontre de leurs axes, si ce point est au-delà de chaque extrémité libre et à moins de l'épaisseur de chaque voile. Fait par Claude (D-064), revue Codex le 2026-11-18.
+- **Raison :** aux coins du DXF, les deux voiles s'arrêtent souvent à 0,1-0,25 m de l'angle ; le prolongement existant n'allait que jusqu'au segment de l'autre voile.
+- **Conséquence :** 47 → 25 extrémités libres sur la fiche de travail, toujours aucun sol : le reste (baies de façade, façades classées intérieures) se tranche en 7B. Au-delà de l'épaisseur, rien n'est inventé.
