@@ -45,6 +45,7 @@ function Empreinte-Dossier([string]$base) {
 }
 # --- Faux Revit : réponses plausibles des outils, sans serveur ---------------------------------
 $script:traces=@{}; $script:appels=New-Object 'System.Collections.Generic.List[string]'
+$script:creations=0
 $script:fauxAbsents=$false; $script:fauxTitre='ESSAI_LOT7'; $script:fauxElements=@()
 function Reponse($objet, [bool]$erreur = $false) {
     $texte=if($objet -is [string]) { $objet } else { $json.Serialize($objet) }
@@ -70,6 +71,7 @@ function Appeler([string]$outil, [hashtable]$a) {
             $f=$json.DeserializeObject([IO.File]::ReadAllText($chemin))
             $n=if($a.lot -like 'sols-*') { 1 } else { @($f['lots'][$a.lot]).Count }
             $script:traces[$id]=$n
+            $script:creations++
             return Reponse @{ etat='cree'; id_lot=$id; nb_demandes=$n; nb_crees=$n; nb_refuses=0; refuses=@(); constats=@(); duree_secondes=0.5 }
         }
         'controler_lot' { return Reponse @{ id_lot=$a.id_lot; bilan='a_reprendre'; constats=@(@{ regle='BIM-COM-001'; classement='a_reprendre' }) } }
@@ -91,6 +93,25 @@ function SolLu([int]$id, [string]$type = 'EC_DALLE_BA_20') {
 try {
     [IO.Directory]::CreateDirectory($DossierLocal) | Out-Null
     [IO.File]::WriteAllText((Join-Path $DossierLocal 'jeton.txt'),'jeton-factice-non-secret')
+
+    # Une cible absente ne dispense pas de contrôler ses parents, y compris au-dessus de la racine attendue.
+    $destinationJonction=Join-Path $essai 'destination-jonction'
+    $jonction=Join-Path $essai 'parent-jonction'
+    [IO.Directory]::CreateDirectory($destinationJonction) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $destinationJonction 'temoin.txt'),'conserver')
+    New-Item -ItemType Junction -Path $jonction -Target $destinationJonction | Out-Null
+    try {
+        Doit-Refuser { Verifier-Cible (Join-Path $jonction 'cible-absente') $jonction } 'parent de la cible'
+        $racineSousJonction=Join-Path $jonction 'racine-absente'
+        Doit-Refuser { Verifier-Cible (Join-Path $racineSousJonction 'cible-absente') $racineSousJonction } 'parent de la cible'
+    } finally {
+        # Supprime le lien seul, sans parcourir sa destination ; les deux chemins sont sous le dossier temporaire.
+        $baseEssai=[IO.Path]::GetFullPath($essai).TrimEnd('\')+'\'
+        Exiger ([IO.Path]::GetFullPath($jonction).StartsWith($baseEssai,[StringComparison]::OrdinalIgnoreCase)) 'Jonction hors du dossier de test.'
+        [IO.Directory]::Delete($jonction)
+    }
+    Exiger ([IO.File]::ReadAllText((Join-Path $destinationJonction 'temoin.txt')) -eq 'conserver') 'Destination de la jonction altérée.'
+    Write-Host 'OK : jonction parente refusée, racine attendue comprise, lien nettoyé sans toucher sa destination.'
 
     # Fiches : copie en lecture seule, jamais de remplacement.
     [IO.Directory]::CreateDirectory($SourceFiches) | Out-Null
@@ -185,6 +206,14 @@ try {
     Exiger ((@($script:appels | Where-Object { $_ -eq 'creer_lot' })).Count -eq 5 -and $script:traces.ContainsKey('reelle-test-sols-bas')) 'S3 : lots manquants.'
     Exiger (Test-Path -LiteralPath (Join-Path $Sortie 'essai_s3.json')) 'S3 : lecture de l''essai absente.'
     Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('Durée totale S3')) 'S3 : durée absente.'
+    $creationsAvant=$script:creations
+    $tracesAvant=$json.Serialize($script:traces)
+    $script:appels.Clear(); $script:lignes.Clear(); Lancer-Scenario
+    Exiger ($script:creations -eq $creationsAvant -and $json.Serialize($script:traces) -ceq $tracesAvant) 'S3 relancé : éléments recréés.'
+    Exiger (@($script:appels | Where-Object { $_ -eq 'creer_lot' }).Count -eq 5) 'S3 relancé : lots non rejoués.'
+    Exiger (@($script:lignes | Where-Object { $_ -like '*rejeu (aucune recréation)*' }).Count -eq 5) 'S3 relancé : rejeux absents du journal.'
+    Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('TERMINÉ : scénario S3')) 'S3 relancé : seconde passe en échec.'
+    Write-Host 'OK : S3 exécuté deux fois, cinq rejeux sans recréation.'
     $script:fauxTitre='ESSAI_LOT7'; $Scenario='S4'; $script:lignes.Clear(); Doit-Refuser { Lancer-Scenario }
     $script:fauxTitre='REFERENCE_RDC'
     $script:fauxElements=@((Mur 11 500 500 508 500),(Mur 12 508 500 508 506),(SolLu 13))

@@ -29,6 +29,16 @@ public static class TypesAi
         string.Equals(actuel, Prefixe + demande, StringComparison.Ordinal) ? APromouvoir
         : string.Equals(actuel, demande, StringComparison.Ordinal) ? DejaPromu : Inattendu;
 
+    /// <summary>EF-14 : une retouche ne devient jamais la nouvelle référence par une promotion.</summary>
+    public static DecisionPromotion DeciderElement(ReleveElement origine, ReleveElement actuel) =>
+        ComparaisonLot.Ecarts(origine, actuel).Length == 0
+            ? new(true, null, "Élément inchangé.")
+            : new(false, null, "retouché depuis la création");
+
+    /// <summary>Ne nettoie que les identifiants réellement quittés, une fois et sans occurrence.</summary>
+    public static long[] TypesSansOccurrences(IEnumerable<long> typesQuittes, Func<long, bool> aOccurrence) =>
+        typesQuittes.Distinct().Where(id => !aOccurrence(id)).ToArray();
+
     /// <summary>Refus tant qu'une erreur reste ouverte sans motif accepté par l'utilisateur (D-013, EF-15).</summary>
     public static DecisionPromotion Decider(int nbErreurs, string? motif)
     {

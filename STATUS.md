@@ -1,6 +1,16 @@
 # STATUS
 
-Dernière mise à jour : 2026-11-15
+Dernière mise à jour : 2026-11-18
+
+## Reprise immédiate — correction 1 de D-066
+
+Les sept constats de `revue-t5-9.md` sont corrigés dans les sources : promotion refusée pour les éléments retouchés (relevé conservé), garde de recréation par les archives du même lot et du même document, nettoyage des types par identifiant réellement quitté, références illisibles dans le dénominateur, copies superposées signalées et inventées, rejeu de S3, refus des jonctions parentes. README actualisé ; aucun changement dans `ContoursSols.cs`.
+
+Tests ajoutés dans les fichiers `Lot7*.cs` existants et enregistrés dans `Program.cs`, dans `test_comparer_reference.py` et dans `test_poste_lot7.ps1`. Vérifié ici : syntaxe PowerShell et BOM UTF-8 ; tests PowerShell ciblés extraits du script (jonction réelle sous un dossier temporaire, S3 exécuté deux fois avec le faux Revit) réussis. Les deux contre-exemples PowerShell échouent avec les fonctions de HEAD avant correction, puis passent avec les fonctions corrigées. La jonction et les fichiers temporaires ont été nettoyés. Le filtrage des identifiants de types sans occurrence est testable dans Core (`TypesAi.TypesSansOccurrences`) : test du type homonyme d'une autre catégorie, des identifiants dédoublonnés et du type encore utilisé. La collecte des `ElementId` juste avant promotion et la suppression après régénération restent dans l'adaptateur, sans test d'exécution Revit. `git diff --check` réussi.
+
+**Vérifié par Claude le 2026-11-18 (`verdict-t5-9.md` : ACCEPTÉ) :** `verifier_lot7.ps1` code 0 — 159 tests Python, six compilations sans avertissement, 244/244 contrôles C#, scripts des lots 5 et 7, coffre (12 règles outil). **2026-11-19 :** la revue limitée (`revue-t5-9d.log`) relève un défaut dans les doublons (ordre des murs) → correction 2 ; une nouvelle revue (`9e`) relève les murs qui débordent → **correction 3 autorisée par l'utilisateur (D-067)**. Vérification finale : `verifier_lot7.ps1` code 0 (164 tests Python, 244/244 contrôles C#, six compilations, coffre). **Revue limitée finale `approve`** (`revue-t5-9f.log`). Détail : `revue-t5-9.md`, `verdict-t5-9.md`. Aucune installation, aucun lancement Revit, aucun commit.
+
+**Prochaine action :** commit des tâches 5, 6, 7, 9 corrigées sur demande de l'utilisateur (journaux `.log` hors dépôt), puis tâche 10 (DXF du R+1 en mètres, installation dans Revit 2027 sur accord). `AGENTS.md` (non suivi) a bloqué Codex une fois : il croit devoir lancer `/codex-workflow` lui-même ; préciser son rôle dans le brief (voir `correction-3b-t5-9.md`).
 
 ## Où en est le projet
 

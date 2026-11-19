@@ -63,6 +63,15 @@ function Verifier-Cible([string]$chemin, [string]$racine) {
     $absolu = [IO.Path]::GetFullPath($chemin)
     $parent = [IO.Path]::GetFullPath($racine).TrimEnd('\') + '\'
     Exiger ($absolu.StartsWith($parent, [StringComparison]::OrdinalIgnoreCase)) 'Cible hors du dossier attendu.'
+    # Vérifier aussi les parents existants, même si la cible ou la racine attendue n'existe pas encore.
+    $ancetre = [IO.Path]::GetDirectoryName($absolu)
+    while ($ancetre) {
+        if (Test-Path -LiteralPath $ancetre) {
+            $objet = Get-Item -LiteralPath $ancetre -Force
+            Exiger (($objet.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'Lien ou jonction refusé dans un parent de la cible.'
+        }
+        $ancetre = [IO.Path]::GetDirectoryName($ancetre)
+    }
     if (Test-Path -LiteralPath $absolu) {
         $objets = @((Get-Item -LiteralPath $absolu)) + @(Get-ChildItem -LiteralPath $absolu -Recurse -Force)
         foreach ($objet in $objets) {
@@ -227,9 +236,17 @@ function Publier-Fiche($fiche) {
 }
 function Lot([string]$nom, [string]$empreinte, [string]$lot) {
     $r = Succes (Appeler 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = $lot })
-    Noter ("Lot $lot : état $($r['etat']), $($r['nb_crees'])/$($r['nb_demandes']) créés, $($r['nb_refuses']) refusés, {0:N1} s." -f [double]$r['duree_secondes'])
-    foreach ($refus in @($r['refuses'])) { Noter "  Refus $($refus['id_fiche']) : $($refus['motif'])" }
-    foreach ($c in @($r['constats'])) { Noter "  Constat $($c['regle']) ($($c['classement'])) : $($c['obtenu'])" }
+    if ($r.ContainsKey('rejeu') -and $r['rejeu']) {
+        Noter "Lot $lot : état $($r['etat']), rejeu (aucune recréation)."
+    } else {
+        Noter ("Lot $lot : état $($r['etat']), $($r['nb_crees'])/$($r['nb_demandes']) créés, $($r['nb_refuses']) refusés, {0:N1} s." -f [double]$r['duree_secondes'])
+    }
+    if ($r.ContainsKey('refuses')) {
+        foreach ($refus in $r['refuses']) { Noter "  Refus $($refus['id_fiche']) : $($refus['motif'])" }
+    }
+    if ($r.ContainsKey('constats')) {
+        foreach ($c in $r['constats']) { Noter "  Constat $($c['regle']) ($($c['classement'])) : $($c['obtenu'])" }
+    }
     return $r
 }
 function Controler([string]$idLot) {

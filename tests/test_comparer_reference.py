@@ -1,5 +1,6 @@
 """Tâche 7 du lot 7A : mesure d'exactitude contre la référence (brief-7.md). Valeurs synthétiques."""
 import json
+from itertools import permutations
 from pathlib import Path
 import tempfile
 import unittest
@@ -49,6 +50,106 @@ class ComparerReference(unittest.TestCase):
         self.assertEqual(r['exactitude']['retrouves'], 1)
         self.assertEqual(sorted(r['retrouves'][0]['essai']), [11, 12])
         self.assertEqual(r['inventes'], [])
+
+    def test_deux_copies_superposees_restent_un_doublon_invente_meme_dans_la_fiche(self):
+        ref = mur(1, (0, 0), (10, 0), type_='Voile test', bas='Bas test', haut='Haut test')
+        fiche = {'voiles': [{'lot': 'voiles-essai', 'debut': [0, 0], 'fin': [10, 0], 'epaisseur': .2}]}
+        for f in (None, fiche):
+            r = comparer([ref], [dict(ref, id=11), dict(ref, id=12)], fiche=f)
+            self.assertEqual(r['exactitude']['retrouves'], 1)
+            self.assertEqual(r['retrouves'][0]['essai'], [11])
+            self.assertEqual(r['doublons'], [12])
+            self.assertEqual(r['inventes'], [12])
+            self.assertEqual(r['dans_fiche'], [])
+
+    def test_deux_moities_contigues_sans_doublon(self):
+        ref = mur(1, (0, 0), (10, 0), type_='Voile test', bas='Bas test', haut='Haut test')
+        r = comparer([ref], [dict(ref, id=11, fin={'x_m': 5, 'y_m': 0}),
+                             dict(ref, id=12, debut={'x_m': 5, 'y_m': 0})])
+        self.assertEqual(r['exactitude']['retrouves'], 1)
+        self.assertEqual(r['retrouves'][0]['essai'], [11, 12])
+        self.assertEqual(r['doublons'], [])
+        self.assertEqual(r['inventes'], [])
+
+    def test_copie_couverte_par_union_des_deux_moities(self):
+        ref = mur(1, (0, 0), (10, 0), type_='Voile test', bas='Bas test', haut='Haut test')
+        murs = [dict(ref, id=11, fin={'x_m': 5, 'y_m': 0}),
+                dict(ref, id=12, debut={'x_m': 5, 'y_m': 0}), dict(ref, id=13)]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer([ref], ordre)
+                self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 1, 'taux': 1.0})
+                self.assertEqual(r['retrouves'][0]['essai'], [13])
+                self.assertEqual(r['doublons'], [11, 12])
+                self.assertEqual(r['inventes'], [11, 12])
+
+    def test_mur_partiel_et_complet_independants_de_l_ordre(self):
+        ref = mur(1, (0, 0), (10, 0))
+        murs = [mur(11, (0, 0), (5, 0)), mur(12, (0, 0), (10, 0))]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer([ref], ordre)
+                self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 1, 'taux': 1.0})
+                self.assertEqual(r['retrouves'][0]['essai'], [12])
+                self.assertEqual(r['doublons'], [11])
+                self.assertEqual(r['inventes'], [11])
+
+    def test_second_passage_retire_le_mur_central_independamment_de_l_ordre(self):
+        ref = mur(1, (0, 0), (10, 0))
+        murs = [mur(11, (2, 0), (8, 0)), mur(12, (0, 0), (5, 0)), mur(13, (5, 0), (10, 0))]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer([ref], ordre)
+                self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 1, 'taux': 1.0})
+                self.assertEqual(r['retrouves'][0]['essai'], [12, 13])
+                self.assertEqual(r['doublons'], [11])
+                self.assertEqual(r['inventes'], [11])
+
+    def test_mur_debordant_ignore_avec_et_sans_fiche(self):
+        ref = mur(1, (0, 0), (10, 0))
+        murs = [mur(11, (0, 0), (10, 0)), mur(12, (0, 0), (20, 0))]
+        fiche = {'niveaux': {'bas': 'RDC', 'haut': 'R+1'},
+                 'voiles': [{'lot': 'voiles-essai', 'debut': [0, 0], 'fin': [20, 0], 'epaisseur': .2}]}
+        for ordre in permutations(murs):
+            for f in (None, fiche):
+                with self.subTest(ordre=[m['id'] for m in ordre], fiche=f is not None):
+                    r = comparer([ref], ordre, fiche=f)
+                    self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 1, 'taux': 1.0})
+                    self.assertEqual(r['retrouves'][0]['essai'], [11])
+                    self.assertEqual(r['retrouves'][0]['forme'], 'meme_forme')
+                    self.assertEqual(r['doublons'], [])
+                    self.assertEqual(r['inventes'], [12] if f is None else [])
+                    self.assertEqual(r['dans_fiche'], [] if f is None else [12])
+
+    def test_mur_long_seul_ne_retrouve_pas_les_references_comportement_inchange(self):
+        # Comportement inchangé : le mur long n'est pas découpé entre les références.
+        r1 = mur(1, (0, 0), (10, 0))
+        r2 = mur(2, (10, 0), (20, 0))
+        for refs in ([r1], [r1, r2], [r2, r1]):
+            with self.subTest(references=[r['id'] for r in refs]):
+                r = comparer(refs, [mur(12, (0, 0), (20, 0))])
+                self.assertEqual(r['exactitude'], {'retrouves': 0, 'total': len(refs), 'taux': 0.0})
+                self.assertEqual(r['retrouves'], [])
+                self.assertEqual(r['doublons'], [])
+                self.assertEqual(r['inventes'], [12])
+
+    def test_deux_murs_ignore_le_mur_debordant(self):
+        ref = mur(1, (0, 0), (10, 0), epaisseur=.18)
+        murs = [mur(11, (0, -.065), (10, -.065), epaisseur=.05),
+                mur(12, (0, -.065), (20, -.065), epaisseur=.05),
+                mur(13, (0, .065), (10, .065), epaisseur=.05)]
+        fiche = {'niveaux': {'bas': 'RDC', 'haut': 'R+1'},
+                 'voiles': [{'lot': 'voiles-essai', 'debut': [0, -.065], 'fin': [20, -.065], 'epaisseur': .05}]}
+        for ordre in permutations(murs):
+            for f in (None, fiche):
+                with self.subTest(ordre=[m['id'] for m in ordre], fiche=f is not None):
+                    r = comparer([ref], ordre, fiche=f)
+                    self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 1, 'taux': 1.0})
+                    self.assertEqual(r['retrouves'][0]['essai'], [11, 13])
+                    self.assertEqual(r['retrouves'][0]['forme'], 'deux_murs')
+                    self.assertEqual(r['doublons'], [])
+                    self.assertEqual(r['inventes'], [12] if f is None else [])
+                    self.assertEqual(r['dans_fiche'], [] if f is None else [12])
 
     def test_mur_decale_de_1_1_cm(self):
         r = comparer([REFERENCE[0]], [mur(11, (0, .011), (20, .011))])
@@ -140,12 +241,22 @@ class ComparerReference(unittest.TestCase):
         self.assertEqual(r['inventes'], [])
         self.assertEqual(sorted(r['dans_fiche']), [12, 13])
 
-    def test_illisibles_ni_comptes_ni_inventes(self):
+    def test_references_illisibles_comptees_et_essais_illisibles_non_inventes(self):
         illisible = {'id': 40, 'categorie': 'murs', 'illisible': True, 'motif': 'Mur courbe.'}
         r = comparer(REFERENCE + [illisible], REFERENCE + [illisible])
-        self.assertEqual(r['exactitude']['total'], 3)
+        self.assertEqual(r['exactitude'], {'retrouves': 3, 'total': 4, 'taux': .75})
+        self.assertEqual(r['manquants'], [])
         self.assertEqual(r['inventes'], [])
         self.assertEqual([e['id'] for e in r['illisibles']['reference']], [40])
+
+    def test_103_references_illisibles_sur_104(self):
+        lisible = mur(1, (0, 0), (10, 0), type_='Voile test', bas='Bas test', haut='Haut test')
+        illisibles = [{'id': i, 'categorie': 'murs', 'illisible': True, 'motif': 'Mur courbe.'} for i in range(2, 105)]
+        r = comparer([lisible] + illisibles, [dict(lisible, id=201)])
+        self.assertEqual(r['exactitude'], {'retrouves': 1, 'total': 104, 'taux': round(1 / 104, 4)})
+        self.assertEqual(len(r['illisibles']['reference']), 103)
+        self.assertEqual(r['manquants'], [])
+        self.assertIn('dénominateur', r['note_illisibles'])
 
     def test_ligne_de_commande_et_pages(self):
         with tempfile.TemporaryDirectory() as dossier:

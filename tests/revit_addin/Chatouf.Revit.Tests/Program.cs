@@ -206,6 +206,7 @@ static partial class Suite
             }
         });
         await TesterMcp(); await TesterFile(); await TesterLot4(); await TesterLot5(); await TesterLot7(); await TesterLot7Sols();
+        await TesterPromotionRetouchesLot7(); await TesterRecreationLot7(); await TesterNettoyageTypesLot7();
         Console.WriteLine($"{total - echecs}/{total} contrôles réussis ; {echecs} échec(s). Aucun jeton affiché.");
         return echecs == 0 ? 0 : 1;
     }

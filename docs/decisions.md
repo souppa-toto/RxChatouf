@@ -469,3 +469,17 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** sur la fiche de travail du RDC, le calcul des sols ne donnait aucun sol (47 extrémités libres). L'utilisateur choisit de **corriger les angles** : deux voiles qui s'arrêtent avant leur coin sont prolongés jusqu'au point de rencontre de leurs axes, si ce point est au-delà de chaque extrémité libre et à moins de l'épaisseur de chaque voile. Fait par Claude (D-064), revue Codex le 2026-11-18.
 - **Raison :** aux coins du DXF, les deux voiles s'arrêtent souvent à 0,1-0,25 m de l'angle ; le prolongement existant n'allait que jusqu'au segment de l'autre voile.
 - **Conséquence :** 47 → 25 extrémités libres sur la fiche de travail, toujours aucun sol : le reste (baies de façade, façades classées intérieures) se tranche en 7B. Au-delà de l'épaisseur, rien n'est inventé.
+
+## D-066 — Correction des sept constats de la revue des tâches 5 à 9 (2026-11-18)
+
+- **Décision :** la revue Codex de `b1fc6a0^..0f6a35b` est `needs-attention` (`revue-t5-9.md`, sept constats confirmés par Claude). L'utilisateur autorise leur correction par Codex en une passe (« fait la correction »), effort `high`, avec un test par contre-exemple, puis vérification par Claude et revue limitée.
+- **Choix de correction retenus par Claude :** un élément retouché avant la promotion n'est pas promu mais signalé, et son relevé d'origine est conservé ; `creer_lot` est refusé si des éléments d'une trace archivée existent encore dans le document ; les types sont supprimés par identifiant, jamais par nom ; les références illisibles restent dans le dénominateur ; les copies superposées sont signalées comme doublons ; la réponse de rejeu est gérée par S3 ; les parents de la cible ne doivent être ni des liens ni des jonctions.
+- **Conséquence :** les tâches 5, 6, 7 et 9 restent non livrées jusqu'à la revue limitée de la correction. La tâche 10 attend.
+
+- **Application par Codex (2026-11-18) :** correction limitée aux sept constats, avec décisions de promotion et de recréation testables dans Core. Les identifiants de types à nettoyer sont collectés juste avant `ChangeTypeId`, uniquement sur les éléments promus, puis dédoublonnés ; aucun type n'est recherché par nom pour sa suppression. Les doublons restent inventés même si la fiche contient leur géométrie ; les références illisibles restent comptées comme non retrouvées. Tests de régression ajoutés, dont rejeu S3 et jonctions parentes vérifiés avant/après en PowerShell. Python, tests C# et compilations laissés à Claude conformément au brief ; validation et revue limitée encore attendues.
+
+## D-067 — Correction 3 de la mesure d'exactitude : murs qui débordent (2026-11-19)
+
+- **Décision :** après deux corrections (D-066), la revue limitée relève encore un cas : un mur posé dans le même alignement qui déborde de la référence est classé doublon à la place du mur exact, et il empêche de retrouver la référence (ce second défaut existait déjà avant les corrections). L'utilisateur autorise une correction 3 ciblée par Codex, au-delà des deux corrections du workflow, puis une revue limitée.
+- **Règle retenue :** une référence se retrouve avec les murs contenus dans son étendue (à la tolérance près). Un mur qui déborde n'empêche pas la correspondance et n'est jamais un doublon de cette référence. Un mur long seul ne retrouve toujours pas deux références (comportement inchangé, hors du périmètre).
+- **Conséquence :** si la revue est `approve`, livraison des tâches 5, 6, 7 et 9 sur demande de l'utilisateur.

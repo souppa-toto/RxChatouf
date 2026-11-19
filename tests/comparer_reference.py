@@ -119,16 +119,46 @@ def recouvre_axe(axe, m):
     return min(d, axe.longueur) - max(g, 0.0) > TOLERANCE_M
 
 
-def chercher_mur(ref, murs):
+def sans_superpositions(axe, murs):
+    """Choisit les intervalles dans un ordre stable, puis retire les devenus redondants."""
+    def longueur_couverte(m):
+        return couverture(axe, [m])[0] * axe.longueur
+
+    retenus, doublons = [], []
+    couvert = 0.0
+    for m in sorted(murs, key=lambda m: (-longueur_couverte(m), m['id'])):
+        nouveau = couverture(axe, retenus + [m])[0] * axe.longueur
+        if nouveau - couvert > TOLERANCE_M + 1e-9:
+            retenus.append(m)
+            couvert = nouveau
+        else:
+            doublons.append(m['id'])
+    for m in sorted(retenus, key=lambda m: (longueur_couverte(m), m['id'])):
+        autres = [r for r in retenus if r is not m]
+        nouveau = couverture(axe, autres)[0] * axe.longueur
+        if couvert - nouveau <= TOLERANCE_M + 1e-9:
+            retenus = autres
+            couvert = nouveau
+            doublons.append(m['id'])
+    return retenus, doublons
+
+
+def chercher_mur(ref, murs, doublons=None):
     """Renvoie (ids, forme) si le mur de référence est retrouvé, sinon None."""
     axe = Axe(point(ref['debut']), point(ref['fin']))
+    # Les murs débordants ne participent à aucune des deux formes ni à leurs doublons.
     paralleles = [m for m in murs if memes_niveaux(ref, m) and axe.parallele(point(m['debut']), point(m['fin']))
-                  and recouvre_axe(axe, m)]
+                  and recouvre_axe(axe, m)
+                  and all(-TOLERANCE_M - 1e-9 <= axe.abscisse(point(m[k])) <= axe.longueur + TOLERANCE_M + 1e-9
+                          for k in ('debut', 'fin'))]
     # Forme courante : même épaisseur, axes colinéaires ; le découpage n'est pas pénalisé.
     colineaires = [m for m in paralleles if proche(m['epaisseur_m'], ref['epaisseur_m'])
                    and all(abs(axe.laterale(point(m[k]))) <= TOLERANCE_M + 1e-9 for k in ('debut', 'fin'))]
-    if colineaires and couvre(axe, colineaires):
-        return [m['id'] for m in colineaires], 'meme_forme'
+    retenus, copies = sans_superpositions(axe, colineaires)
+    if doublons is not None:
+        doublons.update(copies)
+    if retenus and couvre(axe, colineaires) and couvre(axe, retenus):
+        return [m['id'] for m in retenus], 'meme_forme'
     # Joint ou mur dédoublé : murs parallèles dont l'emprise réunie est celle de la référence.
     demi = ref['epaisseur_m'] / 2
     bandes = []
@@ -149,7 +179,13 @@ def chercher_mur(ref, murs):
             groupes.append((o, [m]))
     # Un mur seul relève de la forme courante (épaisseur à ± 1 cm) : l'emprise ne vaut qu'à partir de deux murs.
     if len(groupes) >= 2 and all(couvre(axe, g[1]) for g in groupes):
-        return [m for g in groupes for m in (x['id'] for x in g[1])], 'deux_murs'
+        ids = []
+        for _, groupe in groupes:
+            retenus, copies = sans_superpositions(axe, groupe)
+            ids.extend(m['id'] for m in retenus)
+            if doublons is not None:
+                doublons.update(copies)
+        return ids, 'deux_murs'
     return None
 
 
@@ -250,7 +286,7 @@ def comparer(reference, essai, fiche=None, exclusions=()):
     exclus, comptes = [], []
     murs = [e for e in essai if e['categorie'] == 'murs']
     sols = [e for e in essai if e['categorie'] == 'sols']
-    retrouves, manquants, ecarts, utilises = [], [], [], set()
+    retrouves, manquants, ecarts, utilises, doublons = [], [], [], set(), set()
     for e in reference:
         regle = next(((n, s) for n, s in exclusions if e['categorie'] == 'sols' and e['niveau'] == n and e['surface_m2'] < s), None)
         if regle:
@@ -264,7 +300,7 @@ def comparer(reference, essai, fiche=None, exclusions=()):
             comptes.append(e)
     for ref in comptes:
         if ref['categorie'] == 'murs':
-            trouve = chercher_mur(ref, murs)
+            trouve = chercher_mur(ref, murs, doublons)
             if trouve:
                 ids, forme = trouve
                 retrouves.append({'reference': ref['id'], 'categorie': 'murs', 'essai': ids, 'forme': forme})
@@ -285,13 +321,15 @@ def comparer(reference, essai, fiche=None, exclusions=()):
             else:
                 manquants.append({'reference': ref['id'], 'categorie': 'sols', 'ecart_proche': ecart_sol(ref, sols)})
     sans_correspondant = [e for e in essai if e['id'] not in utilises]
-    dans = [e['id'] for e in sans_correspondant if fiche is not None and dans_fiche(e, fiche)]
-    total = len(comptes)
+    doublons.difference_update(utilises)
+    dans = [e['id'] for e in sans_correspondant if e['id'] not in doublons and fiche is not None and dans_fiche(e, fiche)]
+    total = len(comptes) + len(illisibles['reference'])
     return {
         'exactitude': {'retrouves': len(retrouves), 'total': total, 'taux': round(len(retrouves) / total, 4) if total else 0.0},
         'exclus': exclus, 'retrouves': retrouves, 'manquants': manquants,
         'inventes': sorted(e['id'] for e in sans_correspondant if e['id'] not in dans),
-        'dans_fiche': sorted(dans), 'illisibles': illisibles, 'ecarts_regles': ecarts,
+        'dans_fiche': sorted(dans), 'doublons': sorted(doublons), 'illisibles': illisibles, 'ecarts_regles': ecarts,
+        'note_illisibles': 'Les références illisibles restent dans le dénominateur et comptent comme non retrouvées ; elles figurent dans illisibles, pas dans manquants.',
     }
 
 
@@ -320,7 +358,7 @@ def main(argv=None):
                              'reference': str(args.reference), 'essai': str(args.essai), 'fiche': args.fiche}
     Path(args.sortie).write_text(json.dumps(rapport, ensure_ascii=False, indent=2), encoding='utf-8')
     e = rapport['exactitude']
-    print(f"Exactitude : {e['retrouves']}/{e['total']} ({e['taux']:.1%}) ; inventés : {len(rapport['inventes'])} ; exclus : {len(rapport['exclus'])}.")
+    print(f"Exactitude : {e['retrouves']}/{e['total']} ({e['taux']:.1%}) ; inventés : {len(rapport['inventes'])} ; doublons : {len(rapport['doublons'])} ; exclus : {len(rapport['exclus'])} ; références illisibles comptées non retrouvées : {len(rapport['illisibles']['reference'])}.")
     return 0
 
 

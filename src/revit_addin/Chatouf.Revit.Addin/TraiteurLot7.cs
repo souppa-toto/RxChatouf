@@ -32,6 +32,8 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             }
             if (doc.IsModifiable) throw new ArgumentException(FileRevit.Occupe);
             if (string.IsNullOrEmpty(doc.PathName)) throw new ArgumentException("Enregistrez la copie du document avant création.");
+            var recreation=ComparaisonLot.Recreation(depot.Archives(id),doc.PathName,uid=>doc.GetElement(uid) is not null);
+            if (!recreation.Autorisee) throw new ArgumentException(recreation.Raison);
             VoileLot[] voiles=[]; SolLot[] sols=[]; string[] ids;
             ExtremiteLibreSol[] extremites=[]; SignalementSol[] signalements=[];
             JsonElement demande;
@@ -189,6 +191,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
         // Plan complet avant la transaction : type demandé de chaque élément, cible présente dans le document.
         var changements=new List<(TraceLot Trace, Element Element, ElementId Cible)>();
         var parLot=traces.ToDictionary(t=>t.IdLot,_=>(Promus:new List<long>(),DejaPromus:new List<long>(),Signales:new List<long>(),Absents:new List<long>()));
+        var motifsSignales=traces.ToDictionary(t=>t.IdLot,_=>new Dictionary<long,string>());
         foreach (var trace in traces) {
             var typesDemandes=TypesDemandes(trace);
             foreach (var origine in trace.Elements) {
@@ -199,6 +202,11 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
                 var actuel=doc.GetElement(element.GetTypeId())?.Name ?? "";
                 switch (TypesAi.Classer(demande,actuel)) {
                     case TypesAi.APromouvoir:
+                        var candidat=TypesAi.DeciderElement(origine,RelevesLot4.Lire(doc,element,[]));
+                        if (!candidat.Autorisee) {
+                            suivi.Signales.Add(origine.Id); motifsSignales[trace.IdLot][origine.Id]=candidat.Raison;
+                            break;
+                        }
                         ElementType cible=element is Floor ? TraiteurLot4.Trouver<FloorType>(doc,demande,"type de sol") : TraiteurLot4.Trouver<WallType>(doc,demande,"type de voile");
                         changements.Add((trace,element,cible.Id)); suivi.Promus.Add(origine.Id); break;
                     case TypesAi.DejaPromu: suivi.DejaPromus.Add(origine.Id); break;
@@ -206,24 +214,30 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
                 }
             }
         }
-        var candidats=traces.SelectMany(t=>t.TypesAi ?? []).Where(t=>t.StartsWith(TypesAi.Prefixe,StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        var candidats=new HashSet<ElementId>();
         var supprimes=new List<string>(); var conserves=new List<string>();
         using (var transaction=new Transaction(doc,"Chatouf promouvoir_types "+fiche.Nom)) {
             var echecs=TraiteurLot4.Demarrer(transaction);
             try {
-                foreach (var (_,element,cible) in changements) element.ChangeTypeId(cible);
+                foreach (var (_,element,cible) in changements) {
+                    var typeId=element.GetTypeId();
+                    if (doc.GetElement(typeId)?.Name.StartsWith(TypesAi.Prefixe,StringComparison.Ordinal)==true) candidats.Add(typeId);
+                    element.ChangeTypeId(cible);
+                }
                 doc.Regenerate();
-                foreach (var nom in candidats) {
-                    using var collecteur=new FilteredElementCollector(doc);
-                    var types=collecteur.WhereElementIsElementType().Where(t=>(t is WallType or FloorType) && t.Name==nom).Select(t=>t.Id).ToArray();
-                    foreach (var typeId in types) {
-                        // Suppression seulement sans aucune occurrence dans la maquette, tous lots et toutes fiches confondus.
-                        using var instances=new FilteredElementCollector(doc);
-                        if (instances.WhereElementIsNotElementType().Any(e=>e.GetTypeId()==typeId)) { conserves.Add(nom); continue; }
-                        var effaces=doc.Delete(typeId);
-                        if (effaces.Count!=1 || effaces.Single()!=typeId) throw new InvalidOperationException("Suppression du type "+nom+" : dépendants inattendus, retour arrière.");
-                        supprimes.Add(nom);
-                    }
+                var sansOccurrences=TypesAi.TypesSansOccurrences(candidats.Select(id=>id.Value),id=>{
+                    using var instances=new FilteredElementCollector(doc);
+                    return instances.WhereElementIsNotElementType().Any(e=>e.GetTypeId().Value==id);
+                }).ToHashSet();
+                foreach (var typeId in candidats) {
+                    var type=doc.GetElement(typeId);
+                    if (type is null) continue;
+                    var nom=type.Name;
+                    // Identifiants réellement quittés : un homonyme d'une autre catégorie n'est pas candidat.
+                    if (!sansOccurrences.Contains(typeId.Value)) { conserves.Add(nom); continue; }
+                    var effaces=doc.Delete(typeId);
+                    if (effaces.Count!=1 || effaces.Single()!=typeId) throw new InvalidOperationException("Suppression du type "+nom+" : dépendants inattendus, retour arrière.");
+                    supprimes.Add(nom);
                 }
                 if (transaction.Commit()!=TransactionStatus.Committed) throw new InvalidOperationException("Promotion refusée par Revit : "+string.Join("; ",echecs.Erreurs));
             } catch {
@@ -243,7 +257,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
         var reponse=JsonSerializer.Serialize(new {
             etat=tracesEcrites ? "promu" : "promu_trace_incomplete", fiche=fiche.Nom, motif=decision.Motif, raison=decision.Raison,
             lots=traces.Select(t=>new { id_lot=t.IdLot, promus=parLot[t.IdLot].Promus, deja_promus=parLot[t.IdLot].DejaPromus,
-                signales=parLot[t.IdLot].Signales, absents=parLot[t.IdLot].Absents }).ToArray(),
+                signales=parLot[t.IdLot].Signales, motifs_signales=motifsSignales[t.IdLot], absents=parLot[t.IdLot].Absents }).ToArray(),
             controles=bilans, types_supprimes=supprimes.Distinct().ToArray(), types_conserves=conserves.Distinct().ToArray(),
             duree_secondes=temps.Elapsed.TotalSeconds },DepotLots.Options);
         return new(reponse,!tracesEcrites);

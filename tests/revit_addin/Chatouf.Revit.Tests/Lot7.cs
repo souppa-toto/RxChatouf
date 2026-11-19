@@ -4,6 +4,40 @@ using System.Security.Cryptography;
 
 static partial class Suite
 {
+    private static async Task TesterRecreationLot7()
+    {
+        await Test("archives : aucune archive, plusieurs annulations et lot homonyme", () => {
+            var dossier=DossierTemporaire();
+            try {
+                var depot=new DepotLots(dossier);
+                Verifier(depot.Archives("test").Count==0,"Archive inventée sans dossier archives");
+                var premiere=new TraceLot("test","annule","document",[ElementReserve(1)]);
+                var seconde=premiere with { Elements=[ElementReserve(2)] };
+                foreach (var trace in new[]{premiere,seconde,premiere with { IdLot="test-autre" }}) {
+                    depot.Ecrire(trace with { Etat="cree" },true);
+                    depot.Archiver(trace);
+                }
+                var archives=depot.Archives("test");
+                Verifier(archives.Count==2 && archives.All(t=>t.IdLot=="test" && t.Etat=="annule"),"Mauvais lot ou archive perdue");
+                Verifier(archives.SelectMany(t=>t.Elements).Select(e=>e.Id).OrderBy(id=>id).SequenceEqual(new long[]{1,2}),"Anciens relevés perdus");
+                Verifier(depot.Archives("absent").Count==0,"Archive d'un autre lot retenue");
+                Verifier(depot.Lire("test") is null,"Archive encore active");
+                var decision=ComparaisonLot.Recreation(archives,"DOCUMENT",uid=>uid=="reserve-1");
+                Verifier(!decision.Autorisee && decision.Raison.Contains("reserve-1"),"Élément revenu d'une ancienne annulation accepté");
+            } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+        await Test("recréation : refus du même document, absents et autre document acceptés", () => {
+            var trace=new TraceLot("test","annule","document",[ElementReserve(1),ElementReserve(2)]);
+            var refuse=ComparaisonLot.Recreation([trace],"DOCUMENT",uid=>uid=="reserve-2");
+            Verifier(!refuse.Autorisee && refuse.Raison=="éléments d'un lot annulé encore présents : reserve-2 ; enregistrer ou fermer sans enregistrer, puis annuler de nouveau","Refus ou consigne absent");
+            Verifier(ComparaisonLot.Recreation([trace],"document",_=>false).Autorisee,"Absence refusée");
+            Verifier(ComparaisonLot.Recreation([],"document",_=>throw new Exception("Aucune recherche attendue")).Autorisee,"Sans archive refusé");
+            Verifier(ComparaisonLot.Recreation([trace],"autre document",_=>throw new Exception("Archive étrangère consultée")).Autorisee,"Autre document refusé");
+            return Task.CompletedTask;
+        });
+    }
+
     private static async Task TesterLot7()
     {
         await TesterReservesLot7();

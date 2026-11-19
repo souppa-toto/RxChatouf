@@ -48,6 +48,8 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             if (doc.IsModifiable) return ResultatLecture.Erreur(FileRevit.Occupe);
             // Refus des fichiers encore sans chemin : le contrôle de provenance serait ambigu.
             if (string.IsNullOrEmpty(doc.PathName)) return ResultatLecture.Erreur("Enregistrez vous-même le document autorisé par documents_ecriture avant cet essai.");
+            var recreation = ComparaisonLot.Recreation(depot.Archives(id), doc.PathName, uid => doc.GetElement(uid) is not null);
+            if (!recreation.Autorisee) return ResultatLecture.Erreur(recreation.Raison);
             Func<Element> creer = voile is not null ? PreparerVoile(doc, voile) : PreparerSol(doc, sol!);
             return Creer(doc, id, appel.Nom, creer, appel.Arguments);
         }

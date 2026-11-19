@@ -3,6 +3,58 @@ using System.Text.Json;
 
 static partial class Suite
 {
+    private static async Task TesterNettoyageTypesLot7()
+    {
+        await Test("types : nettoyage par identifiant, homonyme d'une autre catégorie conservé", () => {
+            var mur=(Id:71L, Nom:"AI_Type test", Categorie:"Mur");
+            var sol=(Id:72L, Nom:"AI_Type test", Categorie:"Sol");
+            Verifier(mur.Nom==sol.Nom && mur.Categorie!=sol.Categorie,"Contre-exemple sans homonymie");
+            // Deux voiles quittent le même type ; un troisième type reste utilisé ailleurs.
+            var recherches=new List<long>();
+            var nettoyables=TypesAi.TypesSansOccurrences([mur.Id,mur.Id,73], id=>{
+                recherches.Add(id); return id==73;
+            });
+            Verifier(nettoyables.SequenceEqual(new[]{mur.Id}),"Type occupé ou homonyme nettoyé");
+            Verifier(!recherches.Contains(sol.Id),"Homonyme étranger recherché pour suppression");
+            Verifier(recherches.SequenceEqual(new[]{mur.Id,73L}),"Identifiants non dédoublonnés");
+            Verifier(TypesAi.TypesSansOccurrences([], _=>throw new Exception("Aucun candidat attendu")).Length==0,"Type nettoyé sans promotion");
+            return Task.CompletedTask;
+        });
+    }
+
+    private static async Task TesterPromotionRetouchesLot7()
+    {
+        foreach (var cas in new[]{"commentaire", "marque", "position", "intact"})
+            await Test("promotion : relevé " + cas + " avant changement de type", () => {
+                var origine=new ReleveElement(41,"uid-test-41","Mur","AI_Type test",
+                    new(){["param_commentaire"]="initial",["param_marque"]="A"},new(),
+                    [[new(0,0,0),new(5,0,0)]],[],"v-test");
+                var actuel=cas switch {
+                    "commentaire" => origine with { Valeurs=new(origine.Valeurs){["param_commentaire"]="retouché"} },
+                    "marque" => origine with { Valeurs=new(origine.Valeurs){["param_marque"]="B"} },
+                    "position" => origine with { Boucles=[[new(.1,0,0),new(5.1,0,0)]] },
+                    _ => origine
+                };
+                // Le classement par nom seul acceptait les trois retouches.
+                Verifier(TypesAi.Classer("Type test",actuel.Type)==TypesAi.APromouvoir,"Contre-exemple sans type AI_");
+                var decision=TypesAi.DeciderElement(origine,actuel);
+                Verifier(decision.Autorisee==(cas=="intact"),"Retouche acceptée par la promotion");
+                var trace=new TraceLot("promotion-test","cree","document-test",[origine]);
+                var relus=new Dictionary<string,ReleveElement>();
+                if (decision.Autorisee) relus.Add(actuel.UniqueId,actuel with { Type="Type test" });
+                var promue=TypesAi.TracePromue(trace,relus,"date",null,decision.Autorisee ? [] : [origine.Id]);
+                if (cas=="intact") Verifier(promue.Elements[0].Type=="Type test","Élément intact non promu");
+                else {
+                    Verifier(decision.Raison=="retouché depuis la création","Motif de signalement absent");
+                    Verifier(ReferenceEquals(promue.Elements[0],origine),"Relevé d'origine remplacé");
+                    Verifier(promue.Promotion!.Signales.SequenceEqual(new[]{origine.Id}),"Élément retouché non signalé");
+                    var controle=new ControleElementLot(origine.Id,origine.UniqueId,true,ComparaisonLot.Ecarts(promue.Elements[0],actuel));
+                    Verifier(!ComparaisonLot.Annulation(promue,[controle]).Autorisee,"Retouche effacée de la garde d'annulation");
+                }
+                return Task.CompletedTask;
+            });
+    }
+
     // Tâche 6 (brief-6.md) : types de travail AI_ et promotion. Valeurs synthétiques.
     private static async Task TesterTypesAi()
     {

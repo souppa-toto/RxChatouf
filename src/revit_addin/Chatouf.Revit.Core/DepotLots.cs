@@ -17,6 +17,7 @@ public sealed record DernierControleLot(string Date, string Bilan, int NbErreur,
 public sealed record ResultatRejeuLot(TraceLot Trace, string Etat, bool Rejeu, ReleveElement[] ElementsAbsents);
 public sealed record ControleElementLot(long Id, string UniqueId, bool Existe, string[] Ecarts);
 public sealed record DecisionAnnulationLot(bool Autorisee, long[] IdsASupprimer);
+public sealed record DecisionRecreationLot(bool Autorisee, string Raison);
 
 public sealed class DepotLots
 {
@@ -69,6 +70,25 @@ public sealed class DepotLots
         finally { if (File.Exists(temporaire)) File.Delete(temporaire); }
     }
     public void Supprimer(string id) => File.Delete(Chemin(id));
+    /// <summary>Toutes les annulations de ce lot, y compris avant plusieurs recréations.</summary>
+    public IReadOnlyList<TraceLot> Archives(string idLot)
+    {
+        ValidationLot.Identifiant(idLot);
+        string[] fichiers;
+        try { fichiers = Directory.GetFiles(Path.Combine(dossier, "archives"), idLot + "-*.json"); }
+        catch (DirectoryNotFoundException) { return []; }
+        var traces = new List<TraceLot>();
+        foreach (var fichier in fichiers.OrderBy(f => f, StringComparer.Ordinal))
+        {
+            var trace = JsonSerializer.Deserialize<TraceLot>(File.ReadAllText(fichier), Options) ?? throw new IOException("Archive vide.");
+            Verifier(trace);
+            // Le motif de fichier peut aussi trouver un lot dont l'identifiant commence par idLot + '-'.
+            if (trace.IdLot != idLot) continue;
+            if (trace.Etat != "annule") throw new IOException("Archive non annulée.");
+            traces.Add(trace);
+        }
+        return traces;
+    }
     /// <summary>Conserve la trace annulée hors des traces actives, sans écraser une archive précédente.</summary>
     public string Archiver(TraceLot trace)
     {
@@ -93,6 +113,16 @@ public sealed class DepotLots
 
 public static class ComparaisonLot
 {
+    /// <summary>Une annulation non enregistrée peut laisser revenir les éléments d'une archive.</summary>
+    public static DecisionRecreationLot Recreation(IEnumerable<TraceLot> archives, string cheminDocument, Func<string, bool> existe)
+    {
+        var presents = archives.Where(t => string.Equals(t.CheminDocument, cheminDocument, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(t => t.Elements).Select(e => e.UniqueId).Distinct(StringComparer.Ordinal).Where(existe).ToArray();
+        return presents.Length == 0 ? new(true, "Aucun élément archivé présent.")
+            : new(false, "éléments d'un lot annulé encore présents : " + string.Join(", ", presents)
+                + " ; enregistrer ou fermer sans enregistrer, puis annuler de nouveau");
+    }
+
     /// <summary>Présence relevée par UniqueId côté Revit. Cette décision ne crée jamais d'élément.</summary>
     public static ResultatRejeuLot Rejeu(TraceLot trace, IEnumerable<string> uniqueIdsPresents)
     {
