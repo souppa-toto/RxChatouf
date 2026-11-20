@@ -23,7 +23,11 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             {
                 ValidationLot.Objet(appel.Arguments, "id_lot");
                 var idRapport = ValidationLot.Chaine(appel.Arguments, "id_lot"); ValidationLot.Identifiant(idRapport);
-                var trace = depot.Lire(idRapport) ?? throw new ArgumentException("Aucune trace pour ce lot.");
+                var lecture = depot.LireRapport(idRapport) ?? throw new ArgumentException("Aucune trace pour ce lot.");
+                var trace = lecture.Trace;
+                if (lecture.Archivee)
+                    return Reponse(new { trace, etat=Etat(trace), archivee=true, date_archivage=lecture.DateArchivage,
+                        document_correspondant=doc is not null && MemeDocument(doc,trace) });
                 if (doc is null || !MemeDocument(doc, trace))
                     return Reponse(new { trace, etat = Etat(trace), message = "Ouvrez le document de la trace pour vérifier les éléments.", document_correspondant = false }, true);
                 return Reponse(new { trace, etat = Etat(trace), document_correspondant = true, elements = Controler(doc, trace) });
@@ -258,21 +262,66 @@ internal sealed class TraiteurLot4(UIApplication application, Journal journal) :
             // Delete cascade vers les dépendants : liste du sketch inchangée, plus uniquement
             // les Element exacts sans catégorie et non types pour un sol (D-035).
             var autorises = ids.Select(i => i.Value).ToHashSet();
+            var dependantsEsquisses = new HashSet<long>();
+            var sourcesCotes = new Dictionary<long, List<string>>();
             foreach (var id in ids)
                 if (doc.GetElement(id) is Floor floor && doc.GetElement(floor.SketchId) is Sketch sketch)
                 {
-                    autorises.Add(sketch.Id.Value);
-                    foreach (var dependant in sketch.GetDependentElements(null))
-                        if (doc.GetElement(dependant) is CurveElement || doc.GetElement(dependant) is SketchPlane) autorises.Add(dependant.Value);
+                    var autorisesSol = new HashSet<long> { floor.Id.Value, sketch.Id.Value };
+                    var dependantsSketch = sketch.GetDependentElements(null);
+                    var idsDependants = dependantsSketch.Select(d => d.Value).ToHashSet();
+                    dependantsEsquisses.UnionWith(idsDependants);
+                    foreach (var dependant in dependantsSketch)
+                        if (doc.GetElement(dependant) is CurveElement || doc.GetElement(dependant) is SketchPlane) autorisesSol.Add(dependant.Value);
+                    autorises.UnionWith(autorisesSol);
+                    // OST_WeakDims : Automatic Sketch Dimensions (RevitAPI 2027).
+                    // Compléter les dépendants par les cotes de cette catégorie dans le document.
+                    using var cotes = new FilteredElementCollector(doc);
+                    var cotesDocument = cotes.OfClass(typeof(Dimension))
+                        .OfCategory(BuiltInCategory.OST_WeakDims).ToElementIds().Select(d => d.Value).ToHashSet();
+                    var candidatsCotes = idsDependants.Union(cotesDocument);
+                    foreach (var candidat in candidatsCotes)
+                    {
+                        if (doc.GetElement(new ElementId(candidat)) is not Dimension cote) continue;
+                        if (!sourcesCotes.TryGetValue(candidat, out var sources)) sourcesCotes[candidat] = sources = new();
+                        if (idsDependants.Contains(candidat)) sources.Add("dépendants esquisse " + sketch.Id.Value);
+                        if (cotesDocument.Contains(candidat)) sources.Add("document OST_WeakDims pour esquisse " + sketch.Id.Value);
+                        if (cote.Category?.BuiltInCategory != BuiltInCategory.OST_WeakDims) continue;
+                        // OwnerViewId expose la vue propriétaire, pas un propriétaire générique :
+                        // seule une égalité exacte avec cette esquisse est admise.
+                        var appartient = idsDependants.Contains(candidat) || cote.OwnerViewId == sketch.Id;
+                        var references = appartient ? Array.Empty<long>() : cote.References.Cast<Reference>().Select(r => r.ElementId.Value).ToArray();
+                        // Ne jamais étendre cet ensemble avec les cotes ou les objets d'un autre sol.
+                        if (ValidationLot.CoteEsquisseAutorisee(lotEstSol, true, true, appartient, references, autorisesSol))
+                            autorises.Add(candidat);
+                    }
                 }
             // Delete invalide les objets supprimés : conserver les métadonnées avant l'appel,
             // y compris celles des dépendants que GetDependentElements ne prévoirait pas.
             using var occurrences = new FilteredElementCollector(doc);
             using var types = new FilteredElementCollector(doc);
+            string Decrire(Element e)
+            {
+                var description = $"{e.Id.Value} : classe {e.GetType().Name}, catégorie {e.Category?.Name ?? "sans catégorie"}";
+                if (e is not Dimension cote) return description;
+                description += $", BuiltInCategory={e.Category?.BuiltInCategory.ToString() ?? "sans catégorie"}, dépendant esquisse={(dependantsEsquisses.Contains(e.Id.Value) ? "oui" : "non")}";
+                description += ", sources=" + (sourcesCotes.TryGetValue(e.Id.Value, out var sources) ? string.Join(" / ", sources) : "aucune");
+                description += ", OwnerViewId=" + cote.OwnerViewId.Value;
+                try
+                {
+                    var references = cote.References.Cast<Reference>().ToArray();
+                    description += ", références=[" + string.Join(" ; ", references.Take(8).Select(r => {
+                        var cible = doc.GetElement(r.ElementId);
+                        return $"{r.ElementId.Value} : classe {cible?.GetType().FullName ?? "indisponible"}, catégorie {cible?.Category?.Name ?? "sans catégorie"}";
+                    })) + (references.Length > 8 ? " ; limitées à 8 sur " + references.Length : "") + "]";
+                }
+                catch (Exception ex) { description += ", références illisibles : " + ex.GetType().Name; }
+                return description;
+            }
             var descriptions = occurrences.WhereElementIsNotElementType().Concat(types.WhereElementIsElementType())
                 .ToDictionary(e => e.Id.Value, e => new
                 {
-                    Description = $"{e.Id.Value} : classe {e.GetType().Name}, catégorie {e.Category?.Name ?? "sans catégorie"}",
+                    Description = Decrire(e),
                     ClasseExacte = e.GetType().Name, ACategorie = e.Category is not null, EstType = e is ElementType
                 });
             var supprimes = doc.Delete(ids);

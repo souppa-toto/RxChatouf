@@ -86,6 +86,89 @@ rejette que la portion traversée, avec un doute localisé. Le doute « plusieur
 vis-à-vis » concerne une concurrence sur la même portion à des épaisseurs
 admises différentes, pas une portion déjà attribuée à la même épaisseur.
 
+Les retours de décrochement sont traités localement après cet appariement.
+Les traits doivent réellement toucher les faces dessinées de deux voiles
+parallèles décalés, près de leurs extrémités, et leur être perpendiculaires
+à la tolérance angulaire configurée. Les deux voiles doivent repartir dans
+des directions opposées : un U ou une façade droite ne constitue pas un redent.
+La paire de faces du retour doit être unique, hors copies superposées, sans
+face intermédiaire, avec une épaisseur admise. Si plusieurs paires sont possibles
+et que les deux façades ont la même épaisseur nominale, les paires de cette
+épaisseur sont prioritaires. Si plusieurs subsistent, le lecteur ne tranche pas.
+Les seuils de longueur des
+sources et de longueur finale restent ceux de la configuration. Des extrémités
+libres seules ne créent jamais de retour.
+
+L'axe du retour rejoint les deux axes adjacents ; les extrémités concernées
+des façades sont ajustées à ces intersections. Le déplacement reste borné par
+la demi-épaisseur du voile rencontré, plus la tolérance de superposition.
+Les autres extrémités, épaisseurs et classements des façades restent inchangés.
+Le retour conserve une épaisseur mesurée et les règles de classement habituelles
+(calque d'isolant ou succession 20 + 3 + 11), sans hériter automatiquement du
+classement de ses voisins. Pour rechercher ces indices, son enveloppe de faces
+dessinées remplace le seul intervalle commun : les couches d'un ressaut ont
+des bouts décalés. Leurs traits ne sont pas extrapolés et les seuils ne baissent pas.
+Un seul trait, même dupliqué, ne produit ni doute de redent ni conflit avec une
+autre proposition. Au moins deux faces physiques parallèles en vis-à-vis sont
+requises. Une paire indécidable ou un raccord concurrent produit un seul doute
+« Retour de décrochement non reconnu » par paire d'extrémités de façade, avec
+position, handles et sources, copies comprises. Dans ce cas, aucun voile n'est
+supprimé ni ajusté par cette proposition : les portions reconnues par le lecteur
+historique sont conservées. Avant d'ajouter un retour, le lecteur contrôle tous
+les voiles qui resteraient dans le résultat, y compris les voiles fusionnés avec
+d'autres sources et les retours déjà ajoutés. Seules les portions locales
+effectivement remplacées par ce retour sont exclues de ce contrôle. Un voile de
+même direction (tolérance angulaire configurée), à un écart latéral inférieur
+ou égal à `tolerance_superposition`, bloque l'ajout dès que le recouvrement axial
+dépasse cette tolérance de contact. Le voile existant reste intact, sans découpe
+ni prolongement. Il couvre le retour si le manque à chaque bout ne dépasse pas
+la demi-épaisseur de la façade raccordée à ce bout, plus la tolérance de contact.
+Cette marge tient compte d'un arrêt au nu de la façade au lieu de son axe ;
+elle est calculée séparément pour les deux façades. Dans ce cas, aucun retour
+ni doute supplémentaire : les extrémités des façades rejoignent l'intersection
+de leur axe avec l'axe réel du voile existant. Au-delà de cette marge, les façades
+restent inchangées et le doute « Retour de décrochement non reconnu » porte
+les handles et les sources du retour et des voiles chevauchés. Un voile
+continu plus long partageant les faces du retour reste également conservé.
+Limite connue : un redent dont une face est portée par un trait long aux bouts
+décalés, ou dont les faces se recouvrent de moins que `recouvrement_minimal`,
+peut rester sans voile de retour ni doute. Il est alors à traiter dans la fiche.
+Autre limite connue (D-068) : un voile déjà présent sur l'axe du retour, qui ne
+dépasse les façades que d'une demi-épaisseur au plus, est remplacé par le retour
+(raccord d'axe à axe) au lieu d'être conservé, sans doute.
+Les diagnostics généraux restent disponibles. Les identifiants triés
+peuvent changer après ajout ou déplacement : refaire les décisions sur le
+nouveau brouillon, sans réutiliser la liste liée à l'ancienne empreinte.
+
+Cause du défaut corrigé : `opposition` limite l'axe au recouvrement des faces.
+Pour un ressaut de 0,50 m dont les faces de 20 cm sont décalées longitudinalement,
+ce recouvrement n'est que de 0,30 m ; les deux raccords d'axe restent ouverts.
+La recherche des couches sur ce même intervalle peut aussi manquer le classement
+extérieur. Le retour peut donc déjà exister, raccourci et « à confirmer », et
+être ensuite validé intérieur : son absence du réseau des sols ne prouve pas
+son absence du brouillon. Ce défaut ne vient pas d'une occupation de ses traits
+par les façades perpendiculaires, qui ont des indices de segments distincts.
+
+Tests synthétiques ajoutés : ressauts multicouches de 0,50 et 1,55 m avec
+réseau d'axes fermé et connexe, recouvrement initial sous le seuil, rotation
+et copie inversée d'une face, ambiguïté avec doute sans voile, absence de
+traits sans raccord inventé, façade droite et éléments éloignés inchangés.
+La correction suivante ajoute la conservation des voiles et façades en cas
+de doute, le trait isolé et sa copie, les deux faces et l'isolant dupliqués,
+le choix de l'épaisseur commune et la conservation d'un voile continu dont
+les faces ont des copies partielles au droit du redent.
+La garde contre les superpositions est couverte par le contre-exemple d'un
+voile fusionné avec des traits supplémentaires, puis par un recouvrement
+partiel au-delà de la marge (un doute) et complet (aucun doute de retour).
+Le montage P0/P1 manque de 10 cm au bout d'une façade de 20 cm : il est désormais
+couvert et ses façades sont raccordées. Les autres attentes portant sur ce même
+manque sont adaptées à la nouvelle règle. Un montage arrêté aux nus vérifie
+aussi la fermeture du réseau avec les raccords aux demi-épaisseurs, sans allonger
+le voile porteur. Ces montages vérifient l'absence de toute paire de voiles
+superposés et les extrémités des façades, ajustées seulement si le retour est couvert.
+Tests écrits sans exécution de Python par Codex ;
+exécution, comparaison des DXF réels RDC/R+1 et calcul des sols à faire par Claude.
+
 Deux sources presque parallèles à moins de `tolerance_superposition` aux deux
 extrémités du recouvrement désignent la même face physique sur cette portion.
 Leurs occupations sont partagées ; leurs handles et leurs sources sont conservés.

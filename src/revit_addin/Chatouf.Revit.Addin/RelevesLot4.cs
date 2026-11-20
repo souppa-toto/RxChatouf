@@ -41,6 +41,7 @@ internal static class RelevesLot4
             catch { valeurs[cle] = "illisible"; }
         }
         PointReleve[][] boucles;
+        MurRaccorde[][]? raccords = null;
         void Niveau(string cle, ElementId id)
         {
             if (doc.GetElement(id) is not Level niveau) throw new InvalidOperationException("Niveau du relevé introuvable.");
@@ -66,6 +67,9 @@ internal static class RelevesLot4
             if (mur.Location is not LocationCurve position || position.Curve is not Line ligne)
                 throw new InvalidOperationException("La courbe du voile n'est plus un segment droit.");
             boucles = [[Point(ligne.GetEndPoint(0)), Point(ligne.GetEndPoint(1))]];
+            raccords = Enumerable.Range(0, 2).Select(extremite => position.get_ElementsAtJoin(extremite)
+                .Cast<Element>().OfType<Wall>().Where(voisin => voisin.Id != mur.Id)
+                .Select(voisin => new MurRaccorde(voisin.Id.Value, Metres(voisin.Width))).ToArray()).ToArray();
         }
         else if (element is Floor sol)
         {
@@ -92,7 +96,7 @@ internal static class RelevesLot4
         }
         else throw new InvalidOperationException("Catégorie d'élément du lot inattendue.");
         return new(element.Id.Value, element.UniqueId, element.Category?.Name ?? "",
-            doc.GetElement(element.GetTypeId())?.Name ?? "", valeurs, mesures, boucles, avertissements);
+            doc.GetElement(element.GetTypeId())?.Name ?? "", valeurs, mesures, boucles, avertissements, Raccords: raccords);
     }
 }
 #endif

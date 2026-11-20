@@ -3,9 +3,10 @@ using System.Text.Json;
 namespace Chatouf.Revit.Core;
 
 public sealed record PointReleve(double X, double Y, double Z);
+public sealed record MurRaccorde(long Id, double EpaisseurM);
 public sealed record ReleveElement(long Id, string UniqueId, string Categorie, string Type,
     Dictionary<string, string> Valeurs, Dictionary<string, double> Mesures, PointReleve[][] Boucles, string[] Avertissements,
-    string? IdFiche = null);
+    string? IdFiche = null, MurRaccorde[][]? Raccords = null);
 public sealed record TraceLot(string IdLot, string Etat, string CheminDocument, ReleveElement[] Elements, JsonElement? Demande = null,
     string? Fiche = null, string? Empreinte = null, string? Lot = null, RefusLot[]? Refuses = null,
     string? VersionCoffre = null, DernierControleLot? DernierControle = null, ExtremiteLibreSol[]? ExtremitesLibres = null,
@@ -18,6 +19,7 @@ public sealed record ResultatRejeuLot(TraceLot Trace, string Etat, bool Rejeu, R
 public sealed record ControleElementLot(long Id, string UniqueId, bool Existe, string[] Ecarts);
 public sealed record DecisionAnnulationLot(bool Autorisee, long[] IdsASupprimer);
 public sealed record DecisionRecreationLot(bool Autorisee, string Raison);
+public sealed record LectureRapportLot(TraceLot Trace, bool Archivee, DateTimeOffset? DateArchivage);
 
 public sealed class DepotLots
 {
@@ -53,6 +55,24 @@ public sealed class DepotLots
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { }
         }
         return traces;
+    }
+    public LectureRapportLot? LireRapport(string idLot)
+    {
+        var active=Lire(idLot);
+        if (active is not null) return new(active,false,null);
+        string[] fichiers;
+        try { fichiers=Directory.GetFiles(Path.Combine(dossier,"archives"),idLot+"-*.json"); }
+        catch (DirectoryNotFoundException) { return null; }
+        foreach (var fichier in fichiers.OrderByDescending(File.GetLastWriteTimeUtc).ThenBy(f=>f,StringComparer.Ordinal))
+        {
+            var trace=JsonSerializer.Deserialize<TraceLot>(File.ReadAllText(fichier),Options) ?? throw new IOException("Archive vide.");
+            Verifier(trace);
+            if (trace.IdLot!=idLot) continue;
+            if (trace.Etat!="annule") throw new IOException("Archive non annulée.");
+            // Archiver écrit la trace finale avant son déplacement : date du fichier existant, en UTC.
+            return new(trace,true,new DateTimeOffset(File.GetLastWriteTimeUtc(fichier)));
+        }
+        return null;
     }
     public void Ecrire(TraceLot trace, bool nouveau = false)
     {
@@ -185,6 +205,15 @@ public static class ComparaisonLot
     /// </summary>
     public static string[] EcartsGeometrie(ReleveElement origine, ReleveElement actuel)
     {
+        if (origine.Boucles is [{ Length: 2 }] && actuel.Boucles is [{ Length: 2 }] && actuel.Raccords is { Length: 2 })
+        {
+            var a=origine.Boucles[0]; var b=actuel.Boucles[0].ToArray();
+            for (var i=0;i<2;i++)
+                if (Math.Abs(a[i].Z-b[i].Z)<=.001+1e-12 &&
+                    ControleLot.RaccordVoile(new(a[0].X,a[0].Y),new(a[1].X,a[1].Y),new(a[i].X,a[i].Y),b[i],actuel.Raccords[i]).Conforme)
+                    b[i]=a[i];
+            actuel=actuel with { Boucles=[b] };
+        }
         static Dictionary<string, string> Geometriques(Dictionary<string, string> valeurs) =>
             valeurs.Where(v => !v.Key.StartsWith("param_", StringComparison.Ordinal) && v.Key is not ("epingle" or "groupe_id" or "peint"))
                 .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);

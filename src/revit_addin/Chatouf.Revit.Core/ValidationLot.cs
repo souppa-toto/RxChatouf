@@ -11,6 +11,11 @@ public sealed record SolLot(string Type, string Niveau, bool Structurel, PointLo
 /// <summary>Validation en mètres, sans dépendance à Revit. Les boucles sont explicitement fermées.</summary>
 public static class ValidationLot
 {
+    public static bool CoteEsquisseAutorisee(bool lotEstSol, bool estCote, bool categorieCoteAutoEsquisse,
+        bool appartientEsquisse, IReadOnlyCollection<long> references, IReadOnlySet<long> autorises) =>
+        lotEstSol && estCote && categorieCoteAutoEsquisse &&
+        (appartientEsquisse || (references.Count > 0 && references.All(autorises.Contains)));
+
     public static bool DependantInterneSol(bool lotEstSol, string classeExacte, bool aCategorie, bool estType) =>
         lotEstSol && string.Equals(classeExacte, "Element", StringComparison.Ordinal) && !aCategorie && !estType;
 

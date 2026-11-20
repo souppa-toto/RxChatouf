@@ -18,6 +18,60 @@ static partial class Suite
     private static PointReleve[] Paires(PointLot[] b) => b.Zip(b.Skip(1), (a,z) => new[]{new PointReleve(a.X,a.Y,48.8),new PointReleve(z.X,z.Y,48.8)}).SelectMany(x=>x).ToArray();
     private static async Task TesterLot5()
     {
+        foreach (var cas in new[] { (-.10,0d,true,false),(.10,0d,true,false),(-.10,0d,false,true),(0d,.10,true,true),(-.15,0d,true,true) })
+            await Test("lot5 : raccord avant sols "+cas,()=>{
+                var origine=Base();
+                var actuel=origine with { Boucles=[[new(cas.Item1,cas.Item2,48.8),new(5,0,48.8)]], Raccords=cas.Item3 ? [[new(99,.20)],[]] : null };
+                Verifier((ComparaisonLot.EcartsGeometrie(origine,actuel).Length>0)==cas.Item4,"Garde avant sols incorrecte");
+                if (!cas.Item4) {
+                    Verifier(ComparaisonLot.EcartsGeometrie(origine,actuel with { Type="autre" }).Any(e=>e.Contains("Type")),"Type ignoré");
+                    Verifier(ComparaisonLot.EcartsGeometrie(origine,AvecValeur(actuel,"niveau_bas","autre")).Any(e=>e.Contains("niveau_bas")),"Niveau ignoré");
+                    Verifier(ComparaisonLot.EcartsGeometrie(origine,actuel with { Boucles=[[new(cas.Item1,0,49),new(5,0,48.8)]] }).Length>0,"Altitude ignorée");
+                }
+                return Task.CompletedTask;
+            });
+        await Test("lot5 : rapport actif et dernière archive datée",()=>{
+            var dossier=DossierTemporaire();
+            try {
+                var depot=new DepotLots(dossier);
+                var trace=new TraceLot("rapport-test","cree","document",[Base()]);
+                depot.Ecrire(trace,true);
+                var actif=depot.LireRapport(trace.IdLot)!;
+                Verifier(!actif.Archivee && actif.DateArchivage is null && actif.Trace.Etat=="cree","Rapport actif changé");
+                var ancien=depot.Archiver(trace with { Etat="annule" });
+                File.SetLastWriteTimeUtc(ancien,new DateTime(2020,1,1,0,0,0,DateTimeKind.Utc));
+                var archive=depot.LireRapport(trace.IdLot)!;
+                Verifier(archive.Archivee && archive.DateArchivage!.Value.Year==2020,"Archive/date absente");
+                depot.Ecrire(trace with { Elements=[] },true);
+                Verifier(!depot.LireRapport(trace.IdLot)!.Archivee,"Archive prioritaire sur trace active");
+                depot.Archiver(trace with { Etat="annule",Elements=[] });
+                var recente=depot.LireRapport(trace.IdLot)!;
+                Verifier(recente.Archivee && recente.Trace.Elements.Length==0 && recente.DateArchivage>archive.DateArchivage,"Mauvaise génération archivée");
+                Verifier(depot.LireRapport("rapport") is null,"Lot homonyme retenu");
+            } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+        await Test("lot5 : ancien relevé sans raccords", () => {
+            var ancien=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Base(),DepotLots.Options))!.AsObject();
+            ancien.Remove("raccords");
+            var relu=JsonSerializer.Deserialize<ReleveElement>(ancien.ToJsonString(),DepotLots.Options)!;
+            Verifier(relu.Raccords is null && Position(relu)=="conforme","Ancien relevé non compatible");
+            Verifier(Position(relu with { Boucles=[[new(-.10,0,48.8),new(5,0,48.8)]] })=="erreur","Tolérance élargie sans raccord");
+            return Task.CompletedTask;
+        });
+        foreach (var cas in new[] { (0d,0d,false,true),(-.10,0d,true,true),(.10,0d,true,true),
+            (-.10,0d,false,false),(0d,.10,true,false),(-.15,0d,true,false) })
+            foreach (var inverse in new[] { false, true })
+                await Test($"lot5 : raccord {cas}, inverse {inverse}", () => {
+                    var r=Base() with { Boucles=[[new(cas.Item1,cas.Item2,48.8),new(5,0,48.8)]],
+                        Raccords=cas.Item3 ? [[new(99,.20)],[]] : null };
+                    if (inverse) r=r with { Boucles=[r.Boucles[0].Reverse().ToArray()], Raccords=r.Raccords?.Reverse().ToArray() };
+                    var position=ControleLot.PositionVoile(Demande(),r);
+                    Verifier(position.Conforme==cas.Item4,"Position raccord incorrecte");
+                    if (cas.Item3 && cas.Item4) Verifier(position.Detail.Contains("raccord Revit") && position.Detail.Contains("99"),"Raccord non signalé");
+                    Verifier(Position(r)==(cas.Item4 ? "conforme" : "erreur"),"Constat position incorrect");
+                    return Task.CompletedTask;
+                });
         foreach(var cas in new[]{(0.0,3.0,"erreur"),(0.0,-.20,"conforme"),(-3.0,0.0,"erreur"),(0.0,-3.0,"erreur"),(double.NaN,0.0,"erreur")})
             await Test("lot5 : altitudes effectives "+cas,()=>{
                 var r=Base(); r.Mesures["decalage_bas_m"]=cas.Item1; r.Mesures["decalage_haut_m"]=cas.Item2;

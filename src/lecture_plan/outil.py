@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites, reperes_joint
+from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites, reperes_joint, intersection
 
 
 def grouper_doutes(doutes):
@@ -734,7 +734,8 @@ def geometrie(plan,config):
     total_length = sum(hi-lo for parts in owners.values() for lo,hi in parts)
     dominant = [a for a in angles if sum(sum(hi-lo for lo,hi in owners[k])
                 for k,angle in enumerate(angles) if aligned(a,angle)) >= .05*total_length-EPS]
-    for retained_index,((distance,i,j,pair),physical_length) in enumerate(zip(retained,retained_lengths)):
+    def construire_voile(retained_index,physical_length,enveloppe_faces=False):
+        distance,i,j,pair = retained[retained_index]
         u,n,lo,hi,ca,cb = pair
         local_covered = collections.defaultdict(list)
         local_explained = collections.defaultdict(list)
@@ -743,13 +744,21 @@ def geometrie(plan,config):
         reference = {"a":(0,0),"b":u}
         a,b = eligible[i],eligible[j]
         axis = [tuple(u[k]*t+n[k]*(ordinate(a,u,n,t)+ordinate(b,u,n,t))/2 for k in (0,1)) for t in (lo,hi)]
+        # Au redent, les couches font le même ressaut avec des bouts décalés.
+        # Chercher les indices sur l'enveloppe dessinée des deux faces, sans
+        # changer les seuils ni extrapoler les traits complémentaires.
+        evidence_lo,evidence_hi = lo,hi
+        if enveloppe_faces:
+            spans = [extent(face,u) for face in (a,b)]
+            evidence_lo = min(left for left,right in spans)
+            evidence_hi = max(right for left,right in spans)
         exterior = False
         reason = "Aucun indice suffisant pour distinguer intérieur et extérieur."
         nearby = []
         for s in useful:
             if s["calque"] not in [config["calque_structure"]]+config["calques_complementaires"] or not parallel(reference,s,tolerance): continue
             slo,shi = extent(s,u)
-            start,end = max(lo,slo),min(hi,shi)
+            start,end = max(evidence_lo,slo),min(evidence_hi,shi)
             if end-start <= EPS: continue
             # Une source superposée à une face retenue est elle aussi couverte.
             index = eligible_indices.get(id(s))
@@ -802,12 +811,14 @@ def geometrie(plan,config):
         confidence_reason = "; ".join(confidence_reasons) if confidence_reasons else "recouvrement d'au moins 80 %, épaisseur à 2 mm près, orientation dominante et appariement non ambigu"
         source_indices = {k for face in (i,j) for k,_,_ in sharing(face,u,lo,hi)}
         sources = indices_sources(source_indices)
-        walls.append({"axe":axis,"longueur":math.dist(*axis),"epaisseur":distance,"classement":"extérieur" if exterior else "à confirmer",
+        return {"axe":axis,"longueur":math.dist(*axis),"epaisseur":distance,"classement":"extérieur" if exterior else "à confirmer",
                       "confiance":"faible" if confidence_reasons else "forte","motif":reason+" Confiance : "+confidence_reason+".",
                       "handles_sources":sorted({s["handle"] for s in sources if s["handle"]}),"sources":sources,
                       "_origines":list(axis),"_retained":[retained_index],
                       "_groups":{retained_groups[retained_index]},
-                      "_covered":local_covered,"_explained":local_explained})
+                      "_covered":local_covered,"_explained":local_explained}
+    for retained_index,physical_length in enumerate(retained_lengths):
+        walls.append(construire_voile(retained_index,physical_length))
     double_motif = "Face libre dont le vis-à-vis est déjà utilisé : mur double ou mur plus épais possible, à confirmer."
     double_parts = collections.defaultdict(list)
     extra_portions = []
@@ -904,6 +915,202 @@ def geometrie(plan,config):
             wall["handles_sources"] = sorted(set(wall["handles_sources"]+fragment["handles_sources"]))
             wall["sources"] += [s for s in fragment["sources"] if s not in wall["sources"]]
             break
+    # Les retours de redent ont des faces de même ressaut, décalées aussi
+    # longitudinalement : leur intersection seule ne rejoint pas les façades.
+    # Partir des contacts DESSINÉS avec les faces des voiles déjà reconnus.
+    # Aucune paire de bouts libres ne suffit à inventer un raccord.
+    anchors = list(merged)
+    anchor_axes = [dict(zip(("a","b"),w["axe"])) for w in anchors]
+    contact_tolerance = config["tolerance_superposition"]
+    redents = collections.defaultdict(set)
+    for i,s in enumerate(eligible):
+        su,_ = basis(s)
+        contacts = [[],[]]
+        for wi,wall in enumerate(anchors):
+            wu,_ = basis(anchor_axes[wi])
+            if abs(dot(su,wu)) > math.sin(math.radians(tolerance))+EPS: continue
+            faces = set(wall["_covered"]) | set(wall["_explained"])
+            for end,p in enumerate((s["a"],s["b"])):
+                extremity = min((0,1),key=lambda k:math.dist(p,wall["axe"][k]))
+                q = wall["axe"][extremity]
+                if abs(dot((p[0]-q[0],p[1]-q[1]),wu)) > max(config["epaisseurs"])+contact_tolerance: continue
+                if any(near_segment(p,eligible[k]["a"],eligible[k]["b"]) <= contact_tolerance+EPS for k in faces):
+                    contacts[end].append((wi,extremity))
+        for first in contacts[0]:
+            for second in contacts[1]:
+                wi,we = first; vj,ve = second
+                if wi == vj or not parallel(anchor_axes[wi],anchor_axes[vj],tolerance): continue
+                a,b = anchors[wi],anchors[vj]
+                # Deux façades qui repartent du même côté forment un U, pas
+                # un ressaut. Leurs directions vers l'intérieur sont opposées.
+                inward_a = tuple(a["axe"][1-we][k]-a["axe"][we][k] for k in (0,1))
+                inward_b = tuple(b["axe"][1-ve][k]-b["axe"][ve][k] for k in (0,1))
+                if dot(inward_a,inward_b) >= 0: continue
+                offset = abs(dot(tuple(a["axe"][we][k]-b["axe"][ve][k] for k in (0,1)),su))
+                if offset <= (a["epaisseur"]+b["epaisseur"])/2+contact_tolerance: continue
+                redents[tuple(sorted((first,second)))].add(i)
+    proposals = []
+    for ends,indices in sorted(redents.items()):
+        # Un trait seul (même dupliqué) n'est pas un retour ambigu et ne doit
+        # pas non plus bloquer un vrai redent par un conflit de propositions.
+        if not any(j > i and j not in copies[i] and opposition(eligible[i],eligible[j],tolerance)
+                   for i in indices for j in indices): continue
+        choices = []
+        evidence = set(indices)
+        for i in sorted(indices):
+            u,_ = basis(eligible[i])
+            evidence.update(k for k,_,_ in sharing(i,u,*extent(eligible[i],u)))
+        for i in sorted(indices):
+            for j in sorted(indices):
+                if j <= i or j in copies[i]: continue
+                a,b = eligible[i],eligible[j]
+                cp = opposition(a,b,tolerance)
+                if not cp: continue
+                u,n,lo,hi,ca,cb = cp
+                distances = gaps(a,b,u,n,lo,hi)
+                if distances[0]*distances[1] <= 0 or not all(admitted(abs(d),config) for d in distances): continue
+                if min(lengths[i],lengths[j]) < config["longueur_minimale_segment"]-EPS: continue
+                if not a["handle"] or not b["handle"]: continue
+                # Même garde des faces intermédiaires que l'appariement normal,
+                # mais un retour ambigu est refusé en entier, sans compléter
+                # arbitrairement une portion déjà choisie par l'ordre glouton.
+                crossed = False
+                for k,c in enumerate(eligible):
+                    if k in (i,j) or not parallel(a,c,tolerance): continue
+                    left,right = extent(c,u)
+                    start,end = max(lo,left),min(hi,right)
+                    if end-start <= EPS: continue
+                    duplicate_parts = [copy_range(face,k,u) for face in (i,j) if k in copies[face]]
+                    cuts = [start,end]
+                    for face in (a,b):
+                        d0,d1 = gaps(face,c,u,n,start,end)
+                        if abs(d1-d0) > EPS:
+                            for boundary in (-EPS,EPS):
+                                t = start+(boundary-d0)*(end-start)/(d1-d0)
+                                if start < t < end: cuts.append(t)
+                    cuts.sort()
+                    for left,right in zip(cuts,cuts[1:]):
+                        t = (left+right)/2
+                        ya,yb,yc = (ordinate(s,u,n,t) for s in (a,b,c))
+                        if min(ya,yb)+EPS < yc < max(ya,yb)-EPS and subtract_intervals(left,right,duplicate_parts):
+                            crossed = True; evidence.add(k)
+                if crossed: continue
+                axis = [tuple(u[k]*t+n[k]*(ordinate(a,u,n,t)+ordinate(b,u,n,t))/2 for k in (0,1)) for t in (lo,hi)]
+                hits = [intersection(*axis,*anchors[wi]["axe"]) for wi,_ in ends]
+                if any(p is None for p in hits): continue
+                start,end = sorted(dot(p,u) for p in hits)
+                if end-start < minimum-EPS: continue
+                distance = sum(abs(d) for d in distances)/2
+                if any(math.dist(p,anchors[wi]["axe"][we]) > distance/2+contact_tolerance+EPS
+                       for p,(wi,we) in zip(hits,ends)): continue
+                if any(math.dist(p,anchors[wi]["axe"][1-we]) < minimum-EPS
+                       for p,(wi,we) in zip(hits,ends)): continue
+                # Le prolongement du retour reste à l'intérieur des épaisseurs
+                # des façades, jamais au travers d'un vide non dessiné.
+                if any(near_segment(p,*axis) > anchors[wi]["epaisseur"]/2+contact_tolerance+EPS
+                       for p,(wi,_) in zip(hits,ends)): continue
+                full_distances = gaps(a,b,u,n,start,end)
+                if not all(admitted(abs(d),config) for d in full_distances): continue
+                distance = sum(abs(d) for d in full_distances)/2
+                candidate = (distance,i,j,pair_values(a,b,u,n,start,end))
+                choices.append((candidate,hits))
+        distinct = []
+        for choice in sorted(choices,key=lambda item:quality(item[0])):
+            if not any(same_pair(old[0],choice[0],require_overlap=False) for old in distinct):
+                distinct.append(choice)
+        # La continuité de l'épaisseur structurelle départage les couches ;
+        # jamais le nombre de copies ni l'ordre glouton des appariements.
+        facade_thicknesses = {nominal(anchors[wi]["epaisseur"]) for wi,_ in ends}
+        if len(distinct) > 1 and len(facade_thicknesses) == 1:
+            compatible = [choice for choice in distinct if nominal(choice[0][0]) in facade_thicknesses]
+            if compatible: distinct = compatible
+        proposals.append((ends,indices,evidence,distinct))
+    removed = set()
+    additions = []
+    for ends,indices,evidence,choices in proposals:
+        # Une même extrémité ou une même face attribuable à deux redents est
+        # ambiguë elle aussi : ne pas dépendre de l'ordre des propositions.
+        conflict = any(other_ends != ends and
+                       (set(ends) & set(other_ends) or
+                        any(i == j or j in copies[i] for i in indices for j in other_indices))
+                       for other_ends,other_indices,_,_ in proposals)
+        local = [w for w in anchors if all(retained[k][1] in evidence and retained[k][2] in evidence
+                                          for k in w["_retained"])]
+        # Une copie courte peut appartenir à un voile continu beaucoup plus
+        # long. Le remplacer par le seul ressaut détruirait le reste du voile.
+        # Sans découpe démontrée, conserver toute la géométrie et signaler.
+        extends_existing = False
+        overlapping = []
+        if len(choices) == 1:
+            cp = choices[0][0][3]
+            margin = max(anchors[wi]["epaisseur"] for wi,_ in ends)/2+contact_tolerance
+            extends_existing = any(dot(p,cp[0]) < cp[2]-margin-EPS or dot(p,cp[0]) > cp[3]+margin+EPS
+                                   for w in local for p in w["axe"])
+            if not conflict:
+                # Seules les portions locales effectivement remplacées sont
+                # exclues : contrôler tous les voiles qui resteraient, quelles
+                # que soient leurs sources, ainsi que les retours déjà ajoutés.
+                replaced = {id(w) for w in local} if not extends_existing else set()
+                axis = dict(zip(("a","b"),choices[0][1]))
+                u,n = basis(axis)
+                lo,hi = extent(axis,u)
+                # Chaque bout dispose de la demi-épaisseur de SA façade :
+                # un axe existant peut s'arrêter au nu, avant l'axe de raccord.
+                bounds = sorted((dot(p,u),anchors[wi]["epaisseur"]/2+contact_tolerance)
+                                for p,(wi,_) in zip(choices[0][1],ends))
+                covered_hits = None
+                for w in anchors+additions:
+                    if id(w) in removed or id(w) in replaced: continue
+                    existing = dict(zip(("a","b"),w["axe"]))
+                    if not parallel(axis,existing,tolerance): continue
+                    left,right = extent(existing,u)
+                    start,end = max(lo,left),min(hi,right)
+                    if end-start <= contact_tolerance+EPS: continue
+                    if any(abs(d)>contact_tolerance+EPS for d in gaps(axis,existing,u,n,start,end)): continue
+                    overlapping.append(w)
+                    if left <= lo+bounds[0][1]+EPS and right >= hi-bounds[1][1]-EPS:
+                        hits = [intersection(*w["axe"],*anchors[wi]["axe"]) for wi,_ in ends]
+                        if all(p is not None for p in hits):
+                            covered_hits = hits
+                            break
+                # Le voile porteur reste intact. Seules les façades rejoignent
+                # son axe réel, comme lorsqu'un retour est ajouté.
+                if covered_hits is not None:
+                    for p,(wi,we) in zip(covered_hits,ends):
+                        facade = anchors[wi]
+                        facade["axe"][we] = p
+                        facade["longueur"] = math.dist(*facade["axe"])
+                    continue
+        if len(choices) != 1 or conflict or extends_existing or overlapping:
+            sources = indices_sources(evidence)
+            for w in overlapping:
+                sources += [s for s in w["sources"] if s not in sources]
+            p = tuple(sum(eligible[i]["a"][k]+eligible[i]["b"][k] for i in indices)/(2*len(indices)) for k in (0,1))
+            motif = ("Retour de décrochement non reconnu : faces communes à un voile continu plus long."
+                     if extends_existing else
+                     "Retour de décrochement non reconnu : recouvrement partiel avec un voile existant."
+                     if overlapping else "Retour de décrochement non reconnu : choix des faces ou raccord ambigu.")
+            entry = doute(motif,p,[s["handle"] for s in sources])
+            entry["sources"] = sources
+            doubts.append(entry)
+            continue
+        # Aucune suppression ni mutation n'a lieu tant que le retour n'est
+        # pas reconnu sans ambiguïté. Un doute ajoute seulement un diagnostic.
+        removed.update(id(w) for w in local)
+        candidate,hits = choices[0]
+        distance,i,j,cp = candidate
+        retained_index = len(retained)
+        retained.append(candidate)
+        retained_groups.append(len(groups)+retained_index)
+        original_pair = opposition(eligible[i],eligible[j],tolerance)
+        wall = construire_voile(retained_index,original_pair[3]-original_pair[2],enveloppe_faces=True)
+        wall["motif"] += " Retour de décrochement raccordé aux axes des deux voiles adjacents."
+        additions.append(wall)
+        for p,(wi,we) in zip(hits,ends):
+            facade = anchors[wi]
+            facade["axe"][we] = p
+            facade["longueur"] = math.dist(*facade["axe"])
+    merged = [w for w in merged if id(w) not in removed]+additions
     covered = collections.defaultdict(list)
     explained = collections.defaultdict(list)
     for wall in merged:

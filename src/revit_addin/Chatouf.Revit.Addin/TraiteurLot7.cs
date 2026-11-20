@@ -216,6 +216,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
         }
         var candidats=new HashSet<ElementId>();
         var supprimes=new List<string>(); var conserves=new List<string>();
+        var dependantsTypes=new List<object>();
         using (var transaction=new Transaction(doc,"Chatouf promouvoir_types "+fiche.Nom)) {
             var echecs=TraiteurLot4.Demarrer(transaction);
             try {
@@ -229,15 +230,43 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
                     using var instances=new FilteredElementCollector(doc);
                     return instances.WhereElementIsNotElementType().Any(e=>e.GetTypeId().Value==id);
                 }).ToHashSet();
+                // Les éléments effacés ne sont plus lisibles après Delete : capturer leurs métadonnées avant.
+                using var inventaire=new FilteredElementCollector(doc);
+                using var inventaireInstances=new FilteredElementCollector(doc);
+                var descriptions=inventaire.WhereElementIsElementType().ToElements()
+                    .Concat(inventaireInstances.WhereElementIsNotElementType().ToElements())
+                    .ToDictionary(e=>e.Id.Value,e=>new { id=e.Id.Value, classe=e.GetType().FullName ?? "", categorie=e.Category?.Name ?? "" });
                 foreach (var typeId in candidats) {
                     var type=doc.GetElement(typeId);
                     if (type is null) continue;
                     var nom=type.Name;
                     // Identifiants réellement quittés : un homonyme d'une autre catégorie n'est pas candidat.
-                    if (!sansOccurrences.Contains(typeId.Value)) { conserves.Add(nom); continue; }
-                    var effaces=doc.Delete(typeId);
-                    if (effaces.Count!=1 || effaces.Single()!=typeId) throw new InvalidOperationException("Suppression du type "+nom+" : dépendants inattendus, retour arrière.");
-                    supprimes.Add(nom);
+                    void Conserver(long[] ids, string motif) {
+                        conserves.Add(nom);
+                        var detail=new { type=nom, dependants=ids.Select(id=>descriptions.TryGetValue(id,out var d)
+                            ? d : new { id, classe="", categorie="" }).ToArray(), motif };
+                        dependantsTypes.Add(detail);
+                        journal.Ecrire("promouvoir_types : type conservé "+JsonSerializer.Serialize(detail,DepotLots.Options));
+                    }
+                    if (!sansOccurrences.Contains(typeId.Value)) { Conserver([],"Occurrences restantes."); continue; }
+                    using var suppression=new SubTransaction(doc);
+                    suppression.Start();
+                    ICollection<ElementId> effaces;
+                    try { effaces=doc.Delete(typeId); }
+                    catch (Exception e) {
+                        suppression.RollBack();
+                        Conserver([],"Delete a échoué : "+e.GetType().FullName+" : "+e.Message);
+                        continue;
+                    }
+                    var nettoyage=TypesAi.DeciderSuppression(typeId.Value,effaces.Select(id=>id.Value).ToArray());
+                    if (nettoyage.Supprimer) {
+                        if (suppression.Commit()!=TransactionStatus.Committed) throw new InvalidOperationException("Suppression non validée.");
+                        supprimes.Add(nom);
+                    } else {
+                        // Les descriptions sont déjà des valeurs indépendantes des objets Revit.
+                        suppression.RollBack();
+                        Conserver(nettoyage.Dependants,"Delete ne renvoie pas uniquement le type demandé.");
+                    }
                 }
                 if (transaction.Commit()!=TransactionStatus.Committed) throw new InvalidOperationException("Promotion refusée par Revit : "+string.Join("; ",echecs.Erreurs));
             } catch {
@@ -259,6 +288,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
             lots=traces.Select(t=>new { id_lot=t.IdLot, promus=parLot[t.IdLot].Promus, deja_promus=parLot[t.IdLot].DejaPromus,
                 signales=parLot[t.IdLot].Signales, motifs_signales=motifsSignales[t.IdLot], absents=parLot[t.IdLot].Absents }).ToArray(),
             controles=bilans, types_supprimes=supprimes.Distinct().ToArray(), types_conserves=conserves.Distinct().ToArray(),
+            types_dependants=dependantsTypes,
             duree_secondes=temps.Elapsed.TotalSeconds },DepotLots.Options);
         return new(reponse,!tracesEcrites);
     }

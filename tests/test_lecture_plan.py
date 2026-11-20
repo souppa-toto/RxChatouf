@@ -865,5 +865,304 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(r['voiles'][0]['confiance'],'forte')
         self.assertIn('recouvrement',r['voiles'][0]['motif'])
 
+    def redent(self,decalage,angle=0,retours=True,ambigu=False,copie=False):
+        """Six côtés fermables ; chaque couche dessine le même ressaut.
+
+        Les coins éloignés ont leurs axes déjà raccordés afin que la fermeture
+        du réseau ne dépende que du retour étudié.
+        """
+        c,s=math.cos(math.radians(angle)),math.sin(math.radians(angle))
+        def transform(p):
+            return (c*p[0]-s*p[1],s*p[0]+c*p[1])
+        def trait(handle,a,b,layer='SYN_STRUCTURE'):
+            return line(handle,transform(a),transform(b),layer)
+        entities=[]
+        for index,t in enumerate((0,.2,-.03,-.14)):
+            entities+=trait(f'A{index}',(0,t),(4+t,t))
+            entities+=trait(f'B{index}',(4+t,-decalage+t),(8,-decalage+t))
+            if retours:
+                entities+=trait(f'R{index}',(4+t,t),(4+t,-decalage+t))
+        for index,t in enumerate((-.1,.1)):
+            entities+=trait(f'C{index}',(8+t,-decalage+.1),(8+t,4))
+            entities+=trait(f'D{index}',(0,4+t),(8,4+t))
+            entities+=trait(f'E{index}',(t,.1),(t,4))
+        entities+=trait('IC',(8.13,-decalage+.1),(8.13,4),'SYN_ISOLANT')
+        entities+=trait('ID',(0,4.13),(8,4.13),'SYN_ISOLANT')
+        entities+=trait('IE',(-.13,.1),(-.13,4),'SYN_ISOLANT')
+        if ambigu:
+            # Trait intermédiaire connecté aux faces des deux façades : aucun
+            # choix de deux faces voisines d'épaisseur admise n'est possible.
+            entities+=trait('RX',(4.1,.2),(4.1,-decalage))
+        if copie:
+            entities+=trait('RC',(4.2,-decalage+.2),(4.2,.2))
+            entities+=trait('RD',(4,-decalage),(4,0))
+            entities+=trait('RI',(3.97,-decalage-.03),(3.97,-.03))
+        return entities,transform
+
+    def verifier_redent(self,decalage,angle=0,copie=False):
+        entities,transform=self.redent(decalage,angle,copie=copie)
+        result=self.analyze(entities)
+        returns=[w for w in result['voiles'] if 'R0' in w['handles_sources'] and 'R1' in w['handles_sources']]
+        self.assertEqual(len(returns),1)
+        wall=returns[0]
+        self.assertAlmostEqual(wall['longueur'],decalage,places=7)
+        self.assertAlmostEqual(wall['epaisseur'],.2,places=7)
+        self.assertEqual(wall['classement'],'extérieur')
+        expected=[transform((4.1,.1)),transform((4.1,-decalage+.1))]
+        for p in expected:
+            self.assertLess(min(math.dist(p,q) for q in wall['axe']),1e-7)
+        if copie: self.assertTrue({'RC','RD'} <= set(wall['handles_sources']))
+        self.assertFalse(any('Retour de décrochement non reconnu' in d['motif'] for d in result['doutes']))
+        self.assertEqual(len(result['voiles']),6)
+        # Graphe réellement fermé et connexe, et pas seulement présence d'un
+        # segment perpendiculaire : chaque sommet a deux arêtes incidentes.
+        graph={}
+        for w in result['voiles']:
+            self.assertEqual(w['classement'],'extérieur')
+            a,b=[tuple(round(v,7) for v in p) for p in w['axe']]
+            graph.setdefault(a,[]).append(b); graph.setdefault(b,[]).append(a)
+        self.assertTrue(all(len(neighbours)==2 for neighbours in graph.values()))
+        seen=set(); pending=[next(iter(graph))]
+        while pending:
+            p=pending.pop()
+            if p in seen: continue
+            seen.add(p); pending.extend(graph[p])
+        self.assertEqual(len(seen),len(graph))
+
+    def test_redent_multicouche_050_reseau_ferme(self):
+        self.verifier_redent(.50)
+
+    def test_redent_multicouche_155_reseau_ferme(self):
+        self.verifier_redent(1.55)
+
+    def test_redent_ajoute_si_recouvrement_initial_trop_court(self):
+        self.verifier_redent(.45)
+
+    def test_redent_oblique_et_face_dupliquee(self):
+        self.verifier_redent(.50,angle=37,copie=True)
+
+    def test_redent_faces_ambigues_doute_sans_voile(self):
+        entities,_=self.redent(.50,ambigu=True)
+        result=self.analyze(entities)
+        self.assertFalse(any(any(h.startswith('R') for h in w['handles_sources']) for w in result['voiles']))
+        doubts=[d for d in result['doutes'] if 'Retour de décrochement non reconnu' in d['motif']]
+        self.assertEqual(len(doubts),1)
+        self.assertIsNotNone(doubts[0]['position'])
+        self.assertTrue({'R0','R1','RX'} <= set(doubts[0]['handles_sources']))
+        self.assertTrue(doubts[0]['sources'])
+
+    def test_redent_ambigu_conserve_voiles_et_facades(self):
+        entities,_=self.redent(1.55)
+        # Le lecteur historique conserve deux portions de retour de part et
+        # d'autre de ce trait intermédiaire ; le nouveau doute ne les efface pas.
+        entities+=line('RX',(4.1,-.8),(4.1,-.7))
+        result=self.analyze(entities)
+        returns=[w for w in result['voiles'] if {'R0','R1'} <= set(w['handles_sources'])]
+        self.assertEqual(sorted(w['axe'] for w in returns),
+                         [[[4.1,-1.35],[4.1,-.8]],[[4.1,-.7],[4.1,0]]])
+        facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.2,-1.45],[8,-1.45]])
+        doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
+        self.assertEqual(len(doubts),1)
+        self.assertTrue({'R0','R1','RX'} <= set(doubts[0]['handles_sources']))
+
+    def test_redent_trait_isole_meme_duplique_sans_doute_nouveau(self):
+        entities,_=self.redent(.50,retours=False)
+        before=self.analyze(entities)
+        entities+=line('R0',(4,0),(4,-.5))
+        for extra in ([],line('RC',(4,-.5),(4,0))):
+            with self.subTest(copie=bool(extra)):
+                result=self.analyze(entities+extra)
+                self.assertEqual(result['voiles'],before['voiles'])
+                self.assertFalse(any(d['motif'].startswith('Retour de décrochement non reconnu') for d in result['doutes']))
+
+    def test_redent_multicouche_deux_faces_et_isolant_dupliques(self):
+        self.verifier_redent(1.55,copie=True)
+
+    def test_redent_trait_isole_ne_bloque_pas_un_vrai_retour(self):
+        entities,_=self.redent(1.55)
+        entities+=line('F0',(4,-3),(8,-3))+line('F1',(4,-2.8),(8,-2.8))
+        # Ce seul trait relie A à F et partage le bout de A avec le vrai
+        # retour A/B : sa proposition isolée ne doit pas créer de conflit.
+        entities+=line('T',(4,0),(4,-3))
+        result=self.analyze(entities)
+        returns=[w for w in result['voiles'] if {'R0','R1'} <= set(w['handles_sources'])]
+        self.assertEqual(len(returns),1)
+        self.assertEqual(returns[0]['axe'],[[4.1,-1.45],[4.1,.1]])
+        self.assertFalse(any(d['motif'].startswith('Retour de décrochement non reconnu') for d in result['doutes']))
+
+    def test_redent_prefere_epaisseur_commune_des_facades(self):
+        entities=line('A0',(0,0),(4.2,0))+line('A1',(0,.2),(4,.2))
+        entities+=line('B0',(3.84,1.5),(8,1.5))+line('B1',(4,1.7),(8,1.7))
+        # Deux paires voisines admises : 16 cm et 20 cm. Seule la seconde
+        # prolonge l'épaisseur commune des deux façades.
+        entities+=line('R0',(3.84,0),(3.84,1.5))+line('R1',(4,0),(4,1.5))
+        entities+=line('R2',(4.2,0),(4.2,1.7))+line('RC',(4.2,1.7),(4.2,0))
+        result=self.analyze(entities)
+        returns=[w for w in result['voiles'] if any(h.startswith('R') for h in w['handles_sources'])]
+        self.assertEqual(len(returns),1)
+        self.assertEqual(returns[0]['epaisseur'],.2)
+        self.assertEqual(returns[0]['axe'],[[4.1,.1],[4.1,1.6]])
+        self.assertTrue({'R1','R2','RC'} <= set(returns[0]['handles_sources']))
+        self.assertFalse(any(d['motif'].startswith('Retour de décrochement non reconnu') for d in result['doutes']))
+
+    def test_redent_copie_partielle_ne_tronque_pas_voile_continu(self):
+        entities,_=self.redent(1.55)
+        entities+=line('RL0',(4,-1.55),(4,5))+line('RL1',(4.2,-1.35),(4.2,5.2))
+        result=self.analyze(entities)
+        continuous=[w for w in result['voiles'] if {'RL0','RL1'} <= set(w['handles_sources'])]
+        self.assertEqual(len(continuous),1)
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,5]])
+        self.assertEqual(continuous[0]['longueur'],6.35)
+        doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
+        # Le manque de 10 cm est la demi-épaisseur de la façade : le voile
+        # continu est conservé, mais il porte désormais le raccord sans doute.
+        self.assertEqual(doubts,[])
+        self.assertTrue({'R0','R1','RL0','RL1'} <= set(continuous[0]['handles_sources']))
+        facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.1,-1.45],[8,-1.45]])
+
+    def verifier_aucune_superposition_orthogonale(self,result):
+        """Contrôler toutes les paires des montages horizontaux/verticaux."""
+        tolerance=result['configuration']['tolerance_superposition']
+        walls=result['voiles']
+        for wall in walls:
+            a,b=wall['axe']
+            self.assertTrue(abs(a[0]-b[0])<1e-8 or abs(a[1]-b[1])<1e-8)
+        for first,second in itertools.combinations(walls,2):
+            for lateral,axial in ((0,1),(1,0)):
+                points=first['axe']+second['axe']
+                if max(p[lateral] for p in points)-min(p[lateral] for p in points)>tolerance+1e-8:
+                    continue
+                lo,hi=sorted(p[axial] for p in first['axe'])
+                left,right=sorted(p[axial] for p in second['axe'])
+                self.assertLessEqual(min(hi,right)-max(lo,left),tolerance+1e-8,
+                                     (first['axe'],second['axe']))
+
+    def test_redent_ne_superpose_pas_retour_au_voile_fusionne(self):
+        entities,_=self.redent(1.55)
+        entities+=line('P0',(4,0),(4,5))+line('P1',(4.2,0),(4.2,5.2))
+        result=self.analyze(entities)
+        continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
+        self.assertEqual(len(continuous),1)
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,5]])
+        self.assertTrue({'R0','R1','P0','P1'} <= set(continuous[0]['handles_sources']))
+        self.verifier_aucune_superposition_orthogonale(result)
+        doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
+        # Le retour dépasse de 10 cm en bas : ce cas entre dans la nouvelle
+        # marge d'une demi-épaisseur, sans modifier le voile fusionné.
+        self.assertEqual(doubts,[])
+        facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.1,-1.45],[8,-1.45]])
+
+    def test_redent_recouvrement_au_nu_ou_complet_sans_doute(self):
+        # Les faces longues portent les copies du retour. Dans le premier
+        # cas, il manque une demi-épaisseur ; les deux cas sont couverts.
+        for bottom0,bottom1,expected_bottom in ((-1.55,-1.35,-1.35),(-3,-3,-3)):
+            with self.subTest(bas_du_voile=expected_bottom):
+                entities,_=self.redent(1.55)
+                entities+=line('L0',(4,bottom0),(4,5))+line('L1',(4.2,bottom1),(4.2,5.2))
+                result=self.analyze(entities)
+                continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
+                self.assertEqual(len(continuous),1)
+                self.assertEqual(continuous[0]['axe'],[[4.1,expected_bottom],[4.1,5]])
+                self.assertAlmostEqual(continuous[0]['longueur'],5-expected_bottom)
+                self.verifier_aucune_superposition_orthogonale(result)
+                doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
+                self.assertEqual(doubts,[])
+                self.assertTrue({'R0','R1','L0','L1'} <= set(continuous[0]['handles_sources']))
+                facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+                self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
+                self.assertEqual(facades['B0']['axe'],[[4.1,-1.45],[8,-1.45]])
+
+    def test_redent_voile_continu_aux_nus_reseau_ferme(self):
+        from lecture_plan.sols import anneaux_voiles
+        entities,_=self.redent(1.55)
+        # Le voile traverse A et s'arrête aux nus de B et D. Il ferme les
+        # deux parties du réseau avec les raccords aux demi-épaisseurs.
+        entities+=line('P0',(4,0),(4,3.9))+line('P1',(4.2,0),(4.2,4.1))
+        result=self.analyze(entities)
+        continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
+        self.assertEqual(len(continuous),1)
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,3.9]])
+        self.assertAlmostEqual(continuous[0]['longueur'],5.25)
+        self.assertTrue({'R0','R1','P0','P1'} <= set(continuous[0]['handles_sources']))
+        self.assertFalse(any(d['motif'].startswith('Retour de décrochement non reconnu') for d in result['doutes']))
+        facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.1,-1.45],[8,-1.45]])
+        self.verifier_aucune_superposition_orthogonale(result)
+        self.assertEqual(len(result['voiles']),6)
+        rings=anneaux_voiles(result['voiles'])
+        self.assertEqual(len(rings),2)
+        self.assertEqual({ident for _,ids,_ in rings for ident in ids},
+                         {w['id'] for w in result['voiles']})
+        self.assertTrue(all(continuous[0]['id'] in ids for _,ids,_ in rings))
+        # Le calcul des anneaux ne doit pas avoir prolongé le voile publié.
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,3.9]])
+
+    def test_redent_recouvrement_au_dela_marge_doute_sans_prolongement(self):
+        entities,_=self.redent(.45)
+        # Le vis-à-vis initial de 25 cm est sous le seuil. Le voile continu
+        # commence à +2 cm : il manque 37 cm au retour, bien au-delà de 10 cm.
+        entities+=line('P0',(4,.02),(4,5))+line('P1',(4.2,.02),(4.2,5.2))
+        result=self.analyze(entities)
+        continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
+        self.assertEqual(len(continuous),1)
+        self.assertEqual(continuous[0]['axe'],[[4.1,.02],[4.1,5]])
+        self.verifier_aucune_superposition_orthogonale(result)
+        doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
+        self.assertEqual(len(doubts),1)
+        self.assertIn('recouvrement partiel',doubts[0]['motif'])
+        self.assertTrue({'R0','R1','P0','P1'} <= set(doubts[0]['handles_sources']))
+        self.assertTrue({'R0','R1','P0','P1'} <= {s['handle'] for s in doubts[0]['sources']})
+        facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.2,-.35],[8,-.35]])
+
+    def test_redent_sans_traits_aucun_raccord_invente(self):
+        entities,_=self.redent(.50,retours=False)
+        result=self.analyze(entities)
+        self.assertEqual(len(result['voiles']),5)
+        self.assertFalse(any('décrochement' in d['motif'] for d in result['doutes']))
+
+    def test_facade_droite_multicouche_inchangee(self):
+        entities=[]
+        for index,t in enumerate((0,.2,.23,.34)):
+            entities+=line(f'F{index}',(0,t),(4,t))
+        result=self.analyze(entities)
+        self.assertEqual(len(result['voiles']),1)
+        wall=result['voiles'][0]
+        self.assertEqual(wall['axe'],[[0,.1],[4,.1]])
+        self.assertEqual(wall['epaisseur'],.2)
+        self.assertEqual(wall['classement'],'extérieur')
+        self.assertEqual(wall['confiance'],'forte')
+        self.assertEqual(wall['handles_sources'],['F0','F1'])
+        self.assertEqual(result['joints'],[])
+        self.assertEqual(result['cages'],[])
+        self.assertEqual(result['doutes'],[])
+
+    def test_redent_preserve_les_elements_eloignes(self):
+        other=line('Z0',(20,0),(24,0))+line('Z1',(20,.2),(24,.2))
+        other+=line('Z2',(30,0),(34,0))+line('Z3',(30,.15),(34,.15))
+        other+=entity('TEXT','ZJ',[(10,22),(20,1),(1,'JD')])
+        without,_=self.redent(.50,retours=False)
+        with_return,_=self.redent(.50)
+        before=self.analyze(without+other)
+        after=self.analyze(with_return+other)
+        def distant(result):
+            # Les identifiants sont renumérotés par tri ; comparer la géométrie,
+            # les sources et les diagnostics, sans confondre ID et contenu.
+            walls=[{k:v for k,v in w.items() if k!='id'} for w in result['voiles'] if w['axe'][0][0]>=20]
+            doubts=[{k:v for k,v in d.items() if k!='id'} for d in result['doutes']
+                    if d['position'] and d['position'][0]>=20]
+            joints=[{k:v for k,v in j.items() if k not in ('id','voiles_proches','voiles_joint_proposes','voiles_coupes')}
+                    for j in result['joints'] if j['position'][0]>=20]
+            return walls,doubts,joints
+        self.assertEqual(distant(before),distant(after))
+
 
 if __name__=='__main__': unittest.main()

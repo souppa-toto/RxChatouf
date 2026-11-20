@@ -1,11 +1,14 @@
 """Tâche 7 du lot 7A : mesure d'exactitude contre la référence (brief-7.md). Valeurs synthétiques."""
 import json
+import math
+from copy import deepcopy
 from itertools import permutations
 from pathlib import Path
 import tempfile
 import unittest
 
-from comparer_reference import comparer, main
+from comparer_reference import comparer, main, translater
+from comparer_reference import affiner_calage
 
 
 def mur(ident, a, b, epaisseur=.2, type_='EC_VOILE_BA_20', bas='RDC', haut='R+1', dbas=0.0, dhaut=0.0):
@@ -32,7 +35,230 @@ RECT = [(0, 0), (10, 0), (10, 8), (0, 8)]
 REFERENCE = [mur(1, (0, 0), (20, 0)), mur(2, (20, 0), (20, 8)), sol(3, RECT)]
 
 
+def essai_rigide(elements, angle=-.55, dx=34.34, dy=144.84):
+    """Construction indépendante du transformateur testé."""
+    resultat = deepcopy(elements)
+    for e in resultat:
+        points = [e['debut'], e['fin']] if e['categorie'] == 'murs' else [p for b in e['boucles'] for p in b]
+        for p in points:
+            x, y = p['x_m'], p['y_m']
+            theta = math.radians(angle)
+            p['x_m'] = x * math.cos(theta) - y * math.sin(theta) + dx
+            p['y_m'] = x * math.sin(theta) + y * math.cos(theta) + dy
+    return resultat
+
+
 class ComparerReference(unittest.TestCase):
+    def test_calage_robuste_un_mur_deplace_de_10_cm(self):
+        refs = [mur(i, (i * 7, i * 9), (i * 7 + i + 2, i * 9)) for i in range(1, 6)]
+        refs.append(mur(6, (50, 0), (50, 8)))
+        locaux = deepcopy(refs)
+        for k in ('debut', 'fin'):
+            locaux[4][k]['y_m'] += .1
+        essai = essai_rigide(locaux, angle=0, dx=34, dy=145)
+        r = comparer(refs, essai, calage='auto')
+        c = r['parametres']['calage']
+        self.assertEqual(c['etat'], 'appliqué')
+        self.assertLess(math.hypot(c['dx'] - 34, c['dy'] - 145), .001)
+        self.assertAlmostEqual(c['angle_deg'], 0, places=6)
+        self.assertEqual(c['murs_concordants'], 5)
+        self.assertEqual(r['exactitude']['retrouves'], 5)
+        self.assertEqual([m['reference'] for m in r['manquants']], [5])
+        self.assertEqual(r['inventes'], [5])
+        self.assertAlmostEqual(r['manquants'][0]['ecart_proche']['distance_laterale_m'], .1)
+
+    def test_calage_robuste_un_mur_deplace_rotation_et_raccords(self):
+        refs = [mur(i, (i * 7, i * 9), (i * 7 + i + 2, i * 9)) for i in range(1, 6)]
+        refs.append(mur(6, (50, 0), (50, 8)))
+        for raccord in (-.1, .1):
+            with self.subTest(raccord=raccord):
+                locaux = deepcopy(refs)
+                for i, e in enumerate(locaux):
+                    # Raccord asymétrique : raccourcissement ou prolongement axial.
+                    coord = 'x_m' if i < 5 else 'y_m'
+                    e['debut'][coord] -= raccord
+                for k in ('debut', 'fin'):
+                    locaux[4][k]['y_m'] += .1
+                essai = essai_rigide(locaux, angle=-.55, dx=34, dy=145)
+                r = comparer(refs, essai, calage='auto')
+                c = r['parametres']['calage']
+                self.assertEqual(c['etat'], 'appliqué')
+                self.assertLess(math.hypot(c['dx'] - 34, c['dy'] - 145), .001)
+                self.assertAlmostEqual(c['angle_deg'], -.55, places=6)
+                self.assertEqual(c['murs_concordants'], 5)
+                # Les raccords restent soumis aux règles finales, plus strictes.
+                attendu = comparer(essai_rigide(refs, angle=-.55, dx=34, dy=145), essai)
+                for champ in ('exactitude', 'retrouves', 'inventes'):
+                    self.assertEqual(r[champ], attendu[champ])
+                self.assertEqual([m['reference'] for m in r['manquants']],
+                                 [m['reference'] for m in attendu['manquants']])
+                deplace = next(m for m in r['manquants'] if m['reference'] == 5)
+                self.assertAlmostEqual(deplace['ecart_proche']['distance_laterale_m'], .1)
+
+    def test_calage_robuste_deux_murs_deplaces_sur_dix(self):
+        refs = [mur(i, (i * 7, i * i * 3), (i * 7 + 5, i * i * 3)) for i in range(1, 9)]
+        refs.extend([mur(9, (90, 2), (90, 8)), mur(10, (100, 20), (100, 28))])
+        locaux = deepcopy(refs)
+        for i, ecart in ((0, .05), (7, .15)):
+            for k in ('debut', 'fin'):
+                locaux[i][k]['y_m'] += ecart
+        for angle in (0, -.55):
+            with self.subTest(angle=angle):
+                essai = essai_rigide(locaux, angle=angle, dx=34, dy=145)
+                r = comparer(refs, essai, calage='auto')
+                c = r['parametres']['calage']
+                self.assertEqual(c['etat'], 'appliqué')
+                self.assertLess(math.hypot(c['dx'] - 34, c['dy'] - 145), .001)
+                self.assertAlmostEqual(c['angle_deg'], angle, places=6)
+                self.assertEqual(c['murs_concordants'], 8)
+                self.assertEqual(r['exactitude']['retrouves'], 8)
+                self.assertEqual([m['reference'] for m in r['manquants']], [1, 8])
+                self.assertEqual(r['inventes'], [1, 8])
+                self.assertEqual([m['ecart_proche']['distance_laterale_m'] for m in r['manquants']],
+                                 [.05, .15])
+
+    def test_affinage_robuste_ecarte_un_angle_aberrant_sur_mur_court(self):
+        refs = [mur(i, (i * 3, i * 3), (i * 3 + 2, i * 3)) for i in range(1, 6)]
+        refs.append(mur(6, (20, 0), (20, 2)))
+        locaux = deepcopy(refs)
+        theta = math.radians(.16)
+        locaux[4]['fin']['x_m'] = 15 + 2 * math.cos(theta)
+        locaux[4]['fin']['y_m'] = 15 + 2 * math.sin(theta)
+        essai = essai_rigide(locaux, angle=0, dx=34, dy=145)
+        # Résidu latéral inférieur à 3 cm : seul le rejet angulaire protège le calage.
+        dx, dy, angle = affiner_calage(refs, essai, 34, 145, 0)
+        self.assertLess(math.hypot(dx - 34, dy - 145), .001)
+        self.assertAlmostEqual(angle, 0, places=6)
+
+    def test_affinage_robuste_revient_au_vote_si_paires_insuffisantes(self):
+        refs = [mur(1, (0, 0), (2, 0)), mur(2, (5, 5), (7, 5)),
+                mur(3, (10, 0), (10, 2))]
+        locaux = deepcopy(refs)
+        for i, ecart in ((0, -.1), (1, .1)):
+            for k in ('debut', 'fin'):
+                locaux[i][k]['y_m'] += ecart
+        essai = essai_rigide(locaux, angle=0, dx=34, dy=145)
+        vote = (34.02, 145, 0)
+        self.assertEqual(affiner_calage(refs, essai, *vote), vote)
+
+    def test_affinage_robuste_revient_au_vote_si_normales_paralleles(self):
+        refs = [mur(i, (i * 3, i * 3), (i * 3 + 2, i * 3)) for i in range(1, 4)]
+        refs.extend([mur(4, (15, 0), (15, 2)), mur(5, (20, 0), (20, 2))])
+        locaux = deepcopy(refs)
+        for i, ecart in ((3, -.1), (4, .1)):
+            for k in ('debut', 'fin'):
+                locaux[i][k]['x_m'] += ecart
+        essai = essai_rigide(locaux, angle=0, dx=34, dy=145)
+        vote = (34, 145.02, 0)
+        self.assertEqual(affiner_calage(refs, essai, *vote), vote)
+
+    def test_calage_rigide_auto_et_manuel(self):
+        essai = essai_rigide(REFERENCE)
+        # Sens des extrémités indifférent : directions modulo 180°.
+        essai[1]['debut'], essai[1]['fin'] = essai[1]['fin'], essai[1]['debut']
+        for mode in ('auto', '34.34,144.84,-0.55'):
+            with self.subTest(mode=mode):
+                r = comparer(REFERENCE, essai, calage=mode)
+                self.assertEqual(r['exactitude']['taux'], 1)
+                c = r['parametres']['calage']
+                self.assertEqual(c['etat'], 'appliqué')
+                self.assertAlmostEqual(c['angle_deg'], -.55, places=6)
+                self.assertAlmostEqual(c['dx'], 34.34, places=6)
+                self.assertAlmostEqual(c['dy'], 144.84, places=6)
+
+    def test_calage_rigide_raccords_sans_assouplir_comparaison(self):
+        for raccord in (-.1, .1):
+            with self.subTest(raccord=raccord):
+                raccordes = deepcopy(REFERENCE)
+                # Raccords asymétriques : le centre des segments est déplacé.
+                raccordes[0]['debut']['x_m'] -= raccord
+                raccordes[1]['fin']['y_m'] += raccord
+                essai = essai_rigide(raccordes)
+                r = comparer(REFERENCE, essai, calage='auto')
+                c = r['parametres']['calage']
+                self.assertEqual(c['etat'], 'appliqué')
+                self.assertEqual(c['murs_concordants'], 2)
+                self.assertAlmostEqual(c['dx'], 34.34, places=6)
+                self.assertAlmostEqual(c['dy'], 144.84, places=6)
+                self.assertAlmostEqual(c['angle_deg'], -.55, places=6)
+                # Même verdict qu'une comparaison déjà dans le bon repère.
+                attendu = comparer(essai_rigide(REFERENCE), essai)
+                for champ in ('exactitude', 'retrouves', 'inventes'):
+                    self.assertEqual(r[champ], attendu[champ])
+                self.assertEqual([m['reference'] for m in r['manquants']], [1, 2])
+                self.assertEqual(r['exactitude']['retrouves'], 1)  # le sol seulement
+
+    def test_calage_rotation_bornee(self):
+        essai = essai_rigide(REFERENCE, angle=7)
+        r = comparer(REFERENCE, essai, calage='auto')
+        c = r['parametres']['calage']
+        self.assertEqual((c['etat'], c['dx'], c['dy'], c['angle_deg']), ('refusé', 0, 0, 0))
+        self.assertIn('borne', c['raison'])
+        self.assertEqual(comparer(REFERENCE, essai, calage='auto', rotation_max_calage_deg=8)['exactitude']['taux'], 1)
+        self.assertEqual(comparer(REFERENCE, essai, calage='34.34,144.84,7')['exactitude']['taux'], 1)
+
+    def test_calage_rigide_cli(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            d = Path(dossier)
+            (d / 'ref.json').write_text(json.dumps(REFERENCE), encoding='utf-8')
+            (d / 'essai.json').write_text(json.dumps(essai_rigide(REFERENCE)), encoding='utf-8')
+            for options in ([], ['--calage=34.34,144.84,-0.55']):
+                self.assertEqual(main([str(d / 'ref.json'), str(d / 'essai.json'),
+                                       '--sortie', str(d / 'rapport.json')] + options), 0)
+                rapport = json.loads((d / 'rapport.json').read_text(encoding='utf-8'))
+                self.assertEqual(rapport['exactitude']['taux'], 1)
+                self.assertAlmostEqual(rapport['parametres']['calage']['angle_deg'], -.55)
+
+    def test_calage_translation_modes(self):
+        essai = translater(REFERENCE, 34.45, 145.07)
+        for mode, taux in [('auto', 1), ('aucun', 0), ('34.45,145.07', 1)]:
+            with self.subTest(mode=mode):
+                r = comparer(REFERENCE, essai, calage=mode)
+                self.assertEqual(r['exactitude']['taux'], taux)
+                if taux:
+                    self.assertAlmostEqual(r['parametres']['calage']['dx'], 34.45)
+                    self.assertAlmostEqual(r['parametres']['calage']['dy'], 145.07)
+        self.assertEqual(REFERENCE[0]['debut']['x_m'], 0)
+
+    def test_calage_refuse(self):
+        essai = [mur(10, (30, 40), (32, 43)), mur(11, (50, 60), (54, 67))]
+        r = comparer(REFERENCE, essai, calage='auto')
+        c = r['parametres']['calage']
+        self.assertEqual((c['etat'], c['dx'], c['dy']), ('refusé', 0, 0))
+        self.assertIn('raison', c)
+        self.assertEqual(r['exactitude'], comparer(REFERENCE, essai)['exactitude'])
+
+    def test_calage_nul(self):
+        ancien = comparer(REFERENCE, REFERENCE)
+        nouveau = comparer(REFERENCE, REFERENCE, calage='auto')
+        self.assertEqual(nouveau['parametres']['calage']['etat'], 'appliqué')
+        ancien.pop('parametres')
+        nouveau.pop('parametres')
+        self.assertEqual(ancien, nouveau)
+
+    def test_calage_preserve_erreur_locale_et_fiche(self):
+        refs = [mur(i, (i * 7, i * 9), (i * 7 + i + 2, i * 9)) for i in range(1, 6)]
+        essai = translater(refs, 34.45, 145.07)
+        essai[-1:] = translater(essai[-1:], 0, .5)
+        r = comparer(refs, essai, calage='auto')
+        self.assertEqual(r['exactitude']['retrouves'], 4)
+        self.assertEqual(r['inventes'], [5])
+        self.assertEqual(r['manquants'][0]['reference'], 5)
+        fiche = {'voiles': [{'debut': essai[-1]['debut'], 'fin': essai[-1]['fin'],
+                             'epaisseur': .2, 'lot': 'test'}]}
+        self.assertEqual(comparer(refs, essai, fiche=fiche, calage='auto')['dans_fiche'], [5])
+
+    def test_calage_parametres_invalides(self):
+        for mode in ('1', 'nan,0', '1,2,3,4', '1,2,nan', 'inconnu'):
+            with self.assertRaises(ValueError):
+                comparer(REFERENCE, REFERENCE, calage=mode)
+        for seuil in (0, 1.1, float('nan')):
+            with self.assertRaises(ValueError):
+                comparer(REFERENCE, REFERENCE, part_min_calage=seuil)
+        for borne in (0, 90, float('nan')):
+            with self.assertRaises(ValueError):
+                comparer(REFERENCE, REFERENCE, rotation_max_calage_deg=borne)
+
     def test_reference_contre_elle_meme(self):
         r = comparer(REFERENCE, REFERENCE)
         self.assertEqual(r['exactitude'], {'retrouves': 3, 'total': 3, 'taux': 1.0})

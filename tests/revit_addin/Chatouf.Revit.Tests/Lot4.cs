@@ -10,6 +10,32 @@ static partial class Suite
 
     private static async Task TesterLot4()
     {
+        foreach (var cas in new (bool Sol, bool Cote, bool Auto, long[] References, bool Attendu)[] {
+            (true,true,true,[1,2,3,4],true),
+            (true,true,true,[1,5],false),
+            (true,true,true,[],false),
+            (true,true,false,[1,2],false),
+            (true,false,true,[1,2],false),
+            (false,true,true,[1,2],false)
+        })
+            await Test($"lot4 : cote automatique esquisse {cas}", () => {
+                Verifier(ValidationLot.CoteEsquisseAutorisee(cas.Sol,cas.Cote,cas.Auto,false,cas.References,
+                    new HashSet<long>{1,2,3,4})==cas.Attendu,"Garde de cote incorrecte");
+                return Task.CompletedTask;
+            });
+        foreach (var cas in new (bool Sol, bool Cote, bool Auto, bool Appartient, long[] References, bool Attendu)[] {
+            (true,true,true,true,[5],true),
+            (true,true,true,false,[1,2],true),
+            (true,true,true,false,[5],false),
+            (true,true,false,true,[1,2],false),
+            (true,false,true,true,[1,2],false),
+            (false,true,true,true,[1,2],false)
+        })
+            await Test($"lot4 : appartenance cote esquisse {cas}", () => {
+                Verifier(ValidationLot.CoteEsquisseAutorisee(cas.Sol,cas.Cote,cas.Auto,cas.Appartient,
+                    cas.References,new HashSet<long>{1,2,3,4})==cas.Attendu,"Garde appartenance incorrecte");
+                return Task.CompletedTask;
+            });
         foreach (var cas in new (bool Sol, string Classe, bool Categorie, bool Type, bool Attendu)[]
         {
             (Sol: true, Classe: "Element", Categorie: false, Type: false, Attendu: true),

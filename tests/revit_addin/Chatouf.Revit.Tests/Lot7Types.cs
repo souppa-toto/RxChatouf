@@ -5,6 +5,17 @@ static partial class Suite
 {
     private static async Task TesterNettoyageTypesLot7()
     {
+        foreach (var cas in new[] {
+            (Effaces:new long[]{41}, Supprimer:true, Dependants:Array.Empty<long>()),
+            (Effaces:new long[]{41,42,43}, Supprimer:false, Dependants:new long[]{42,43}),
+            (Effaces:Array.Empty<long>(), Supprimer:false, Dependants:Array.Empty<long>()),
+            (Effaces:new long[]{42}, Supprimer:false, Dependants:new long[]{42}) })
+            await Test("types : décision de suppression ["+string.Join(",",cas.Effaces)+"]", () => {
+                var decision=TypesAi.DeciderSuppression(41,cas.Effaces);
+                Verifier(decision.Supprimer==cas.Supprimer,"Décision de suppression incorrecte");
+                Verifier(decision.Dependants.SequenceEqual(cas.Dependants),"Dépendants incorrects");
+                return Task.CompletedTask;
+            });
         await Test("types : nettoyage par identifiant, homonyme d'une autre catégorie conservé", () => {
             var mur=(Id:71L, Nom:"AI_Type test", Categorie:"Mur");
             var sol=(Id:72L, Nom:"AI_Type test", Categorie:"Sol");

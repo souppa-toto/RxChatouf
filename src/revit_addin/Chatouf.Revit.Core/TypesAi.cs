@@ -8,6 +8,9 @@ public sealed record DecisionPromotion(bool Autorisee, string? Motif, string Rai
 /// </summary>
 public static class TypesAi
 {
+    public static (bool Supprimer, long[] Dependants) DeciderSuppression(long typeId, IReadOnlyCollection<long> effaces) =>
+        (effaces.Count == 1 && effaces.Contains(typeId), effaces.Where(id => id != typeId).Distinct().ToArray());
+
     public const string Prefixe = "AI_";
     public const string APromouvoir = "a_promouvoir", DejaPromu = "deja_promu", Inattendu = "inattendu";
     public const int MotifMax = 500;

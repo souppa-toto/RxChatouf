@@ -239,6 +239,40 @@ public static class ControleLot
             double.IsFinite(attendu)&&double.IsFinite(actuel)&&Math.Abs(actuel-attendu)<0.001,
             "Remettre le décalage à "+Nombre(attendu)+" m.");
     }
+    public static (bool Conforme, string Detail) RaccordVoile(PointLot debut, PointLot fin, PointLot attendu,
+        PointReleve point, IReadOnlyCollection<MurRaccorde>? raccords)
+    {
+        var dx=fin.X-debut.X; var dy=fin.Y-debut.Y;
+        var longueur=Math.Sqrt(dx*dx+dy*dy);
+        if (!double.IsFinite(point.Z) || !double.IsFinite(longueur) || longueur<=0) return (false, "");
+        var voisin=raccords?.Where(m=>double.IsFinite(m.EpaisseurM) && m.EpaisseurM>0)
+            .OrderByDescending(m=>m.EpaisseurM).FirstOrDefault();
+        if (voisin is null) return (false, "");
+        var x=point.X-attendu.X; var y=point.Y-attendu.Y;
+        var ecart=Math.Sqrt(x*x+y*y);
+        var conforme=Math.Abs(x*dy-y*dx)/longueur<.01 && ecart<=voisin.EpaisseurM/2+.01;
+        return (conforme,conforme ? $"raccord Revit : {Nombre(ecart)} m, mur {voisin.Id}" : "");
+    }
+
+    public static (bool Conforme, string Detail) PositionVoile(VoileLot demande, ReleveElement r)
+    {
+        if (r.Boucles.Length != 1 || r.Boucles[0].Length != 2) return (false, "");
+        (bool Conforme, string Detail) Extremite(PointLot attendu, int index)
+        {
+            var point = r.Boucles[0][index];
+            if (!double.IsFinite(point.Z)) return (false, "");
+            if (Proche(attendu, point)) return (true, "");
+            return RaccordVoile(demande.Debut,demande.Fin,attendu,point,r.Raccords is { Length: 2 } ? r.Raccords[index] : null);
+        }
+        foreach (var inverse in new[] { false, true })
+        {
+            var a = Extremite(demande.Debut, inverse ? 1 : 0);
+            var b = Extremite(demande.Fin, inverse ? 0 : 1);
+            if (a.Conforme && b.Conforme) return (true, string.Join(" ; ", new[] { a.Detail, b.Detail }.Where(s => s.Length > 0)));
+        }
+        return (false, "");
+    }
+
     public static Constat[] Voile(VoileLot demande, ReleveElement? actuel, ContexteControle contexte)
     {
         if(actuel is null) return [Absent()];
@@ -248,12 +282,10 @@ public static class ControleLot
             Valeur(r,"niveau_bas")==demande.NiveauBas&&Valeur(r,"niveau_haut")==demande.NiveauHaut,"Remettre les niveaux "+niveaux+"."));
         c.Add(Decalage(r,"decalage_haut_m",demande.DecalageHaut));
         c.Add(Decalage(r,"decalage_bas_m",demande.DecalageBas));
-        var position=r.Boucles.Length==1 && r.Boucles[0].Length==2 &&
-            ((Proche(demande.Debut,r.Boucles[0][0])&&Proche(demande.Fin,r.Boucles[0][1])) ||
-             (Proche(demande.Debut,r.Boucles[0][1])&&Proche(demande.Fin,r.Boucles[0][0])));
+        var position=PositionVoile(demande,r);
         string Points(IEnumerable<PointReleve> points) => string.Join("; ",points.Select(p=>$"({Nombre(p.X)}, {Nombre(p.Y)})"));
         c.Add(Faire(r.Id,"DEM-POSITION",$"({Nombre(demande.Debut.X)}, {Nombre(demande.Debut.Y)}) ; ({Nombre(demande.Fin.X)}, {Nombre(demande.Fin.Y)})",
-            Points(r.Boucles.SelectMany(b=>b)),position,"Replacer les extrémités sur les coordonnées demandées à 1 cm près."));
+            Points(r.Boucles.SelectMany(b=>b))+(position.Detail.Length>0 ? " ; "+position.Detail : ""),position.Conforme,"Replacer les extrémités sur les coordonnées demandées à 1 cm près."));
         var bas=Mesure(r,"niveau_bas_altitude_m")+Mesure(r,"decalage_bas_m");
         var haut=Mesure(r,"niveau_haut_altitude_m")+Mesure(r,"decalage_haut_m");
         var niveauUnique=double.IsFinite(bas)&&double.IsFinite(haut)&&haut>bas&&contexte.AltitudesNiveauxM.All(double.IsFinite)&&

@@ -168,14 +168,14 @@ function Fiches {
     Write-Host "Fiches copiées : $copiees ; déjà présentes et identiques : $identiques ; dossier $dossierFiches."
 }
 
-function Appeler([string]$outil, [hashtable]$arguments) {
+function Appeler([string]$outil, [hashtable]$arguments, [double]$delaiSecondes = 600) {
     $script:compteur++
     $corps = $json.Serialize(@{ jsonrpc='2.0'; id=$script:compteur; method='tools/call'; params=@{name=$outil; arguments=$arguments} })
-    return Envoyer $corps $outil
+    return Envoyer $corps $outil $delaiSecondes
 }
-function Envoyer([string]$corps, [string]$etiquette) {
+function Envoyer([string]$corps, [string]$etiquette, [double]$delaiSecondes = 600) {
     $client = New-Object Net.Http.HttpClient
-    $client.Timeout = [TimeSpan]::FromSeconds(600)
+    $client.Timeout = [TimeSpan]::FromSeconds($delaiSecondes)
     $client.DefaultRequestHeaders.ExpectContinue = $false
     $requete = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Post, "http://127.0.0.1:$script:port/mcp")
     $requete.Headers.TryAddWithoutValidation('Authorization', "Bearer $script:jeton") | Out-Null
@@ -199,6 +199,57 @@ function Envoyer([string]$corps, [string]$etiquette) {
     finally { if ($reponse) { $reponse.Dispose() }; $requete.Dispose(); $client.Dispose() }
 }
 function Texte($r) { return [string]$r['content'][0]['text'] }
+function Maintenant-Attente { return [DateTime]::UtcNow }
+function Pause-Ecriture { Start-Sleep -Seconds 5 }
+function Ecriture([string]$outil, [hashtable]$arguments, [string[]]$lotsPromotion = @()) {
+    $debut = Maintenant-Attente
+    $limite = $debut.AddMinutes(15)
+    $r = Appeler $outil $arguments
+    if ((Texte $r) -cne "Écriture peut-être en cours : interrogez rapport_lot avec le même identifiant, sans renvoyer l'écriture.") { return $r }
+    $ids = @()
+    if ($outil -eq 'creer_lot') { $ids = @($arguments.fiche + '-' + $arguments.lot) }
+    elseif ($outil -eq 'annuler_lot') { $ids = @($arguments.id_lot) }
+    elseif ($outil -eq 'promouvoir_types') {
+        $ids = @($lotsPromotion | Select-Object -Unique | ForEach-Object { $arguments.fiche + '-' + $_ })
+    }
+    Exiger ($ids.Count -gt 0) 'Écriture non confirmée : ne rien renvoyer, relire la trace.'
+    $finis = @{}
+    while ((Maintenant-Attente) -lt $limite) {
+        Pause-Ecriture
+        foreach ($id in $ids) {
+            if ($finis.ContainsKey($id) -or (Maintenant-Attente) -ge $limite) { continue }
+            try { $lu = Appeler 'rapport_lot' @{ id_lot=$id } ([Math]::Max(.001, ($limite-(Maintenant-Attente)).TotalSeconds)) }
+            catch { throw 'Lecture de suivi non confirmée : ne rien renvoyer ; relire la trace avec rapport_lot avant toute reprise.' }
+            if ([bool]$lu['isError']) { continue }
+            $rapport = Succes $lu
+            if (-not $rapport.ContainsKey('trace')) { continue }
+            $trace = $rapport['trace']; $etat = $trace['etat']
+            if ($outil -eq 'creer_lot' -and $etat -in @('cree','cree_partiel','annule','elements_absents')) {
+                Exiger ($etat -in @('cree','cree_partiel')) "Écriture terminée en état $etat : ne rien renvoyer, relire la trace $id."
+                $finis[$id]=$trace
+            } elseif ($outil -eq 'annuler_lot' -and $etat -eq 'annule') {
+                if ($rapport.ContainsKey('archivee') -and $rapport['archivee']) {
+                    $dateArchive=[DateTimeOffset]::MinValue
+                    if (-not $rapport.ContainsKey('date_archivage') -or -not [DateTimeOffset]::TryParse([string]$rapport['date_archivage'],[ref]$dateArchive) -or $dateArchive.UtcDateTime -lt $debut) { continue }
+                }
+                $finis[$id]=$trace
+            }
+            elseif ($outil -eq 'promouvoir_types' -and $etat -in @('cree','cree_partiel') -and $trace.ContainsKey('promotion') -and $trace['promotion'] -and [DateTimeOffset]::Parse($trace['promotion']['date']).UtcDateTime -ge $debut) { $finis[$id]=$trace }
+        }
+        if ($finis.Count -ne $ids.Count) { continue }
+        Noter 'réponse tardive, état relu par rapport_lot'
+        if ($outil -eq 'creer_lot') {
+            $trace=$finis[$ids[0]]
+            $crees=@($trace['elements']).Count
+            $refuses=if ($trace.ContainsKey('refuses') -and $trace['refuses']) { @($trace['refuses']) } else { @() }
+            $resultat=@{ etat=$trace['etat']; trace=$trace; nb_crees=$crees; nb_demandes=($crees+@($refuses).Count); nb_refuses=@($refuses).Count; refuses=@($refuses); duree_secondes=((Maintenant-Attente)-$debut).TotalSeconds }
+            foreach ($cle in @('nb_crees','nb_demandes','nb_refuses')) { if ($trace.ContainsKey($cle)) { $resultat[$cle]=$trace[$cle] } }
+        } elseif ($outil -eq 'annuler_lot') { $resultat=@{ etat='annule'; trace=$finis[$ids[0]]; message='Annulation confirmée par rapport_lot.' } }
+        else { $resultat=@{ etat='promu'; types_supprimes=@(); types_conserves=@(); traces=@($finis.Values) }; Noter 'Promotion confirmée par les traces ; détail du nettoyage des types indisponible.' }
+        return @{ isError=$false; content=@(@{ text=$json.Serialize($resultat) }) }
+    }
+    throw 'Attente de 15 min dépassée : ne rien renvoyer ; relire la trace avec rapport_lot avant toute reprise.'
+}
 function Succes($r) {
     Exiger (-not [bool]$r['isError']) ('Outil en erreur : ' + (Texte $r))
     return $json.DeserializeObject((Texte $r))
@@ -235,7 +286,7 @@ function Publier-Fiche($fiche) {
     return (Empreinte-Fichier $chemin)
 }
 function Lot([string]$nom, [string]$empreinte, [string]$lot) {
-    $r = Succes (Appeler 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = $lot })
+    $r = Succes (Ecriture 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = $lot })
     if ($r.ContainsKey('rejeu') -and $r['rejeu']) {
         Noter "Lot $lot : état $($r['etat']), rejeu (aucune recréation)."
     } else {
@@ -253,7 +304,7 @@ function Controler([string]$idLot) {
     $r = Succes (Appeler 'controler_lot' @{ id_lot = $idLot })
     $erreurs = @($r['constats'] | Where-Object { $_['classement'] -eq 'erreur' })
     Noter "Contrôle $idLot : bilan $($r['bilan']), $($erreurs.Count) erreur(s)."
-    foreach ($e in $erreurs | Select-Object -First 20) { Noter "  $($e['regle']) élément $($e['id_element']) : attendu $($e['attendu']), obtenu $($e['obtenu'])" }
+    foreach ($e in $erreurs | Select-Object -First 20) { Noter "  $($e['regle']) élément $($e['id_element']) : attendu $($e['attendu']), relevé $($e['releve'])" }
     return $erreurs.Count
 }
 function Lire-Tout([string]$fichier) {
@@ -305,9 +356,9 @@ function Scenario-S1 {
     Noter "Fiche synthétique $nom publiée, empreinte $empreinte."
     $essai = Lot $nom $empreinte 'voiles-essai'
     Exiger ($essai['etat'] -eq 'cree' -and [int]$essai['nb_crees'] -eq 5) 'Cinq voiles attendus.'
-    Refus (Appeler 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = 'sols-s1' }) 'EF-11'
+    Refus (Ecriture 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = 'sols-s1' }) 'EF-11'
     Exiger ((Controler "$nom-voiles-essai") -eq 0) 'Erreur au contrôle du lot d''essai.'
-    $rejeu = Succes (Appeler 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = 'voiles-essai' })
+    $rejeu = Succes (Ecriture 'creer_lot' @{ fiche = $nom; empreinte = $empreinte; lot = 'voiles-essai' })
     Exiger ($rejeu['rejeu'] -eq $true -and $rejeu['etat'] -eq 'cree') 'Rejeu vérifié attendu.'
     foreach ($lot in @('voiles-reste', 'joints')) { Lot $nom $empreinte $lot | Out-Null; Exiger ((Controler "$nom-$lot") -eq 0) "Erreur au contrôle de $lot." }
     $sols = Lot $nom $empreinte 'sols-s1'
@@ -316,17 +367,17 @@ function Scenario-S1 {
     $pages = Lire-Tout 's1-lecture.json'
     $travail = @($pages | ForEach-Object { $_['elements'] } | Where-Object { $_.ContainsKey('type') -and $_['type'] -like 'AI_*' })
     Exiger ($travail.Count -ge 6) 'Éléments au type de travail AI_ attendus (5 voiles, 1 sol).'
-    $promotion = Succes (Appeler 'promouvoir_types' @{ fiche = $nom; empreinte = $empreinte })
+    $promotion = Succes (Ecriture 'promouvoir_types' @{ fiche = $nom; empreinte = $empreinte } @('voiles-essai','voiles-reste','joints','sols-s1'))
     Exiger ($promotion['etat'] -eq 'promu') 'Promotion attendue.'
     Noter ("Promotion : types supprimés " + (@($promotion['types_supprimes']) -join ', ') + ' ; conservés ' + (@($promotion['types_conserves']) -join ', '))
     foreach ($lot in @('sols-s1', 'joints', 'voiles-reste', 'voiles-essai')) {
-        $r = Succes (Appeler 'annuler_lot' @{ id_lot = "$nom-$lot" })
+        $r = Succes (Ecriture 'annuler_lot' @{ id_lot = "$nom-$lot" })
         Noter "Annulation $lot : $($r['message'])"
     }
 }
 function Scenario-S2 {
     $f = Fiche-Reelle
-    Refus (Appeler 'creer_lot' @{ fiche = $Fiche; empreinte = ('0' * 64); lot = 'voiles-essai' }) 'empreinte'
+    Refus (Ecriture 'creer_lot' @{ fiche = $Fiche; empreinte = ('0' * 64); lot = 'voiles-essai' }) 'empreinte'
     Exiger ($f.empreinte -ne ('0' * 64)) 'Empreinte réelle nulle.'
 }
 function Scenario-S3 {
@@ -359,7 +410,7 @@ function Scenario-S5 {
 }
 function Scenario-S6 {
     $f = Fiche-Reelle
-    $r = Appeler 'creer_lot' @{ fiche = $Fiche; empreinte = $f.empreinte; lot = 'voiles-essai' }
+    $r = Ecriture 'creer_lot' @{ fiche = $Fiche; empreinte = $f.empreinte; lot = 'voiles-essai' }
     Exiger ([bool]$r['isError'] -and (Texte $r) -match 'elements_absents') 'Après fermeture sans enregistrer, elements_absents attendu.'
     $lu = $json.DeserializeObject((Texte $r))
     Noter "Rejeu : état $($lu['etat']), $(@($lu['elements_absents']).Count) élément(s) absent(s). Annulez le lot avant de le recréer."

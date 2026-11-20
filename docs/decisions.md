@@ -483,3 +483,9 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision :** après deux corrections (D-066), la revue limitée relève encore un cas : un mur posé dans le même alignement qui déborde de la référence est classé doublon à la place du mur exact, et il empêche de retrouver la référence (ce second défaut existait déjà avant les corrections). L'utilisateur autorise une correction 3 ciblée par Codex, au-delà des deux corrections du workflow, puis une revue limitée.
 - **Règle retenue :** une référence se retrouve avec les murs contenus dans son étendue (à la tolérance près). Un mur qui déborde n'empêche pas la correspondance et n'est jamais un doublon de cette référence. Un mur long seul ne retrouve toujours pas deux références (comportement inchangé, hors du périmètre).
 - **Conséquence :** si la revue est `approve`, livraison des tâches 5, 6, 7 et 9 sur demande de l'utilisateur.
+
+## D-068 — Lecteur DXF : remplacement d'un voile déjà présent sur l'axe d'un retour accepté comme limite connue (2026-11-20)
+
+- **Décision :** la revue limitée des corrections 3 et 4 du lecteur (`revue-t10.md`, journal `codex-revue-t10f.log`) relève un seul défaut, reproduit par Claude. Un voile déjà présent sur l'axe d'un retour, qui ne dépasse les façades que d'une demi-épaisseur au plus, est remplacé par le retour au lieu d'être conservé. L'utilisateur choisit de l'**accepter comme limite connue**, sans correction 5.
+- **Raison :** l'écart est de 10 cm dans l'épaisseur des façades et donne un raccord d'axe à axe, la convention que Revit applique de toute façon. Le cas est absent des DXF réels. Le lecteur a déjà eu quatre corrections.
+- **Conséquence :** limite notée dans `src/lecture_plan/README.md`. Corrections 3 et 4 du lecteur acceptées. Restent à traiter : le constat 2 de `revue-t10.md` (comparateur) et les 3 redents silencieux dans la fiche.

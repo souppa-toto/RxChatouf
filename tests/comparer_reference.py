@@ -6,8 +6,34 @@ sont passées en argument et écrites dans le rapport.
 
     python tests/comparer_reference.py reference.json essai.json [--fiche fiche.json]
         [--exclure-petits-sols NIVEAU SURFACE_M2]... --sortie rapport.json
+
+Calage CLI : --calage auto|aucun|DX,DY[,ANGLE_DEG] (auto par défaut),
+--part-min-calage 0.5, --rotation-max-calage-deg 5 (borne du mode auto seulement).
+Rotation en degrés autour de l'origine, puis translation en mètres de la référence
+vers l'essai, appliquées aux murs et à toutes les boucles des sols. Sans angle : 0°.
+Pour des valeurs négatives, utiliser --calage=-12.3,-45.6,-0.5.
+La fiche et l'essai conservent leur repère d'origine.
+L'API comparer conserve calage='aucun' par compatibilité avec les contrôles absolus
+existants ; passer calage='auto' explicitement pour estimer le repère.
+L'angle vient du vote des directions modulo 180°, pondéré par les longueurs.
+Le vote des extrémités initialise la translation (pas de 10 cm), puis une
+alternance appariement/directions/moindres carrés sur les normales affine le calage.
+Après chaque estimation, les paires résiduelles à plus de 3 cm ou 0,1° sont
+écartées des estimations suivantes, sans les exclure de la comparaison finale.
+Si ce filtrage laisse trop peu de paires ou des normales mal conditionnées,
+le candidat du vote est conservé et soumis au même seuil d'acceptation.
+Le seuil porte sur les axes concordants des murs de l'essai (types et niveaux
+équivalents, angle à 0,2°, distance perpendiculaire à 1 cm, recouvrement d'au
+moins la moitié du plus court segment). Les illisibles restent au dénominateur.
+Les raccords longitudinaux n'affectent donc pas ce seuil ; les règles finales de
+comparaison restent strictement inchangées et peuvent encore déclarer ces murs
+manquants. Avec des axes tous parallèles, la composante tangentielle reste celle
+du vote. Une géométrie répétitive peut rendre le repère ambigu.
+En cas de refus, dx=dy=angle_deg=0 ; nombre et part décrivent le candidat refusé.
+Une transformation nulle acceptée est rapportée comme appliquée.
 """
 import argparse
+from collections import defaultdict
 import json
 import math
 from pathlib import Path
@@ -19,6 +45,215 @@ COUVERTURE_MIN = 0.99
 SURFACE_RELATIVE_MAX = 0.01
 PAS_ECHANTILLON_M = 0.02
 PREFIXE_TRAVAIL = 'AI_'
+PART_MIN_CALAGE = 0.5
+ROTATION_MAX_CALAGE_DEG = 5.0
+PAS_VOTE_CALAGE_M = 0.1
+DISTANCE_APPARIEMENT_CALAGE_M = 0.25
+RESIDU_MAX_CALAGE_M = 0.03
+RESIDU_ANGLE_MAX_CALAGE_DEG = 0.1
+PAIRES_MIN_AFFINAGE_CALAGE = 2
+ITERATIONS_CALAGE_MAX = 20
+
+
+def translater(elements, dx, dy, angle_deg=0.0):
+    """Rotation autour de l'origine, puis translation ; copie sans mutation."""
+    c, s = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    def deplacer(p):
+        x, y = point(p)
+        x, y = c * x - s * y + dx, s * x + c * y + dy
+        return dict(p, x_m=x, y_m=y) if isinstance(p, dict) else [x, y]
+    resultat = []
+    for e in elements:
+        copie = dict(e)
+        if not e.get('illisible'):
+            if e['categorie'] == 'murs':
+                copie.update(debut=deplacer(e['debut']), fin=deplacer(e['fin']))
+            else:
+                copie['boucles'] = [[deplacer(p) for p in b] for b in e['boucles']]
+        resultat.append(copie)
+    return resultat
+
+
+def direction(m):
+    a, b = point(m['debut']), point(m['fin'])
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def angle_modulo(angle):
+    return (angle + 90) % 180 - 90
+
+
+def longueur(m):
+    return math.dist(point(m['debut']), point(m['fin']))
+
+
+def compatibles_calage(r, e):
+    return types_equivalents(r['type'], e['type']) and memes_niveaux(r, e)
+
+
+def apparier_axes(refs, murs, dx, dy, angle, distance):
+    """Un axe de référence par mur d'essai ; raccords longitudinaux ignorés.
+
+    Recouvrement d'au moins la moitié du segment le plus court. Cette règle
+    sert uniquement au calage, jamais au classement final des éléments.
+    """
+    transformes = translater(refs, dx, dy, angle)
+    paires = []
+    for e in murs:
+        candidats = []
+        for r, t in zip(refs, transformes):
+            if not compatibles_calage(r, e):
+                continue
+            axe = Axe(point(t['debut']), point(t['fin']))
+            if not axe.parallele(point(e['debut']), point(e['fin'])):
+                continue
+            g, d = sorted(axe.abscisse(point(e[k])) for k in ('debut', 'fin'))
+            if min(d, axe.longueur) - max(g, 0) < .5 * min(longueur(e), axe.longueur):
+                continue
+            ecart = max(abs(axe.laterale(point(e[k]))) for k in ('debut', 'fin'))
+            if ecart <= distance + 1e-9:
+                candidats.append((ecart, r['id'], r))
+        if candidats:
+            paires.append((min(candidats, key=lambda x: x[:2])[2], e))
+    return paires
+
+
+def affiner_calage(refs, murs, dx, dy, angle):
+    """Moindres carrés sur les normales avec rejet itératif des paires aberrantes.
+
+    Seuils fixes : 3 cm laisse une marge à la première estimation biaisée,
+    puis le réajustement peut révéler d'autres écarts. Le seuil angulaire
+    de 0,1° protège aussi l'estimation sur les segments courts. Ces seuils
+    servent uniquement au calage ; aucune tolérance finale n'est modifiée.
+    Les rejets sont mémorisés pour ne jamais réintroduire une paire écartée.
+    """
+    vote = dx, dy, angle
+    exclus = set()
+    nouveaux_exclus = set()
+    for _ in range(ITERATIONS_CALAGE_MAX):
+        paires = [(r, e) for r, e in apparier_axes(
+            refs, murs, dx, dy, angle, DISTANCE_APPARIEMENT_CALAGE_M)
+            if (r['id'], e['id']) not in exclus]
+        if exclus and len(paires) < PAIRES_MIN_AFFINAGE_CALAGE:
+            return vote
+        if not paires:
+            break
+        poids = [min(longueur(r), longueur(e)) for r, e in paires]
+        nouvel_angle = angle + sum(w * angle_modulo(direction(e) - direction(r) - angle)
+                                   for (r, e), w in zip(paires, poids)) / sum(poids)
+        aa = ab = bb = bx = by = 0.0
+        for (r, e), w in zip(paires, poids):
+            t = translater([r], dx, dy, nouvel_angle)[0]
+            axe = Axe(point(e['debut']), point(e['fin']))
+            nx, ny = -axe.u[1], axe.u[0]
+            residu = -sum(axe.laterale(point(t[k])) for k in ('debut', 'fin')) / 2
+            aa += w * nx * nx
+            ab += w * nx * ny
+            bb += w * ny * ny
+            bx += w * nx * residu
+            by += w * ny * residu
+        det = aa * bb - ab * ab
+        if det > 1e-10 * (aa + bb) ** 2:
+            ux, uy = (bb * bx - ab * by) / det, (aa * by - ab * bx) / det
+        elif exclus:
+            # Ne pas conserver une composante estimée avec les paires rejetées.
+            return vote
+        else:
+            # Axes parallèles : conserver la composante tangentielle issue du vote.
+            ux, uy = bx / (aa + bb), by / (aa + bb)
+        dx, dy = dx + ux, dy + uy
+        stable = math.hypot(ux, uy) < 1e-8 and abs(nouvel_angle - angle) < 1e-8
+        angle = nouvel_angle
+        nouveaux_exclus = set()
+        for r, e in paires:
+            t = translater([r], dx, dy, angle)[0]
+            axe = Axe(point(e['debut']), point(e['fin']))
+            residu = max(abs(axe.laterale(point(t[k]))) for k in ('debut', 'fin'))
+            ecart_angle = abs(angle_modulo(direction(e) - direction(r) - angle))
+            if (residu > RESIDU_MAX_CALAGE_M + 1e-9
+                    or ecart_angle > RESIDU_ANGLE_MAX_CALAGE_DEG + 1e-9):
+                nouveaux_exclus.add((r['id'], e['id']))
+        exclus.update(nouveaux_exclus)
+        # Même une estimation stable doit être recalculée après un rejet.
+        if stable and not nouveaux_exclus:
+            break
+    if nouveaux_exclus:
+        # Limite d'itérations : aucun résultat encore influencé par les rejets.
+        return vote
+    return dx, dy, angle
+
+
+def caler(reference, essai, mode, part_min, rotation_max=ROTATION_MAX_CALAGE_DEG):
+    """Calage rigide référence vers essai, sans échelle ni symétrie."""
+    if not math.isfinite(part_min) or not 0 < part_min <= 1:
+        raise ValueError('part_min_calage doit appartenir à ]0, 1].')
+    if not math.isfinite(rotation_max) or not 0 < rotation_max < 90:
+        raise ValueError('rotation_max_calage_deg doit appartenir à ]0, 90[.')
+    refs = [r for r in reference if r['categorie'] == 'murs' and not r.get('illisible') and longueur(r) > 1e-9]
+    murs = [e for e in essai if e['categorie'] == 'murs' and not e.get('illisible') and longueur(e) > 1e-9]
+    total = sum(e['categorie'] == 'murs' for e in essai)
+    dx = dy = angle = 0.0
+    raison = None
+    if mode == 'auto':
+        directions = defaultdict(list)
+        for r in refs:
+            for e in murs:
+                if compatibles_calage(r, e):
+                    delta = angle_modulo(direction(e) - direction(r))
+                    poids = longueur(r) * longueur(e)
+                    cle = round(delta / ANGLE_MAX_DEG)
+                    for voisin in (-1, 0, 1):
+                        directions[cle + voisin].append((delta, poids))
+        if directions:
+            cle = min(directions, key=lambda k: (-sum(w for _, w in directions[k]), abs(k), k))
+            groupe = directions[cle]
+            angle = sum(a * w for a, w in groupe) / sum(w for _, w in groupe)
+        votes = defaultdict(list)
+        for r in translater(refs, 0, 0, angle):
+            for e in murs:
+                if not compatibles_calage(r, e) or abs(angle_modulo(direction(e) - direction(r))) > ANGLE_MAX_DEG:
+                    continue
+                for kr in ('debut', 'fin'):
+                    for ke in ('debut', 'fin'):
+                        a, b = point(r[kr]), point(e[ke])
+                        v = (b[0] - a[0], b[1] - a[1])
+                        # Cases voisines : ne pas séparer les votes à une frontière d'arrondi.
+                        cle = tuple(round(c / PAS_VOTE_CALAGE_M) for c in v)
+                        for i in (-1, 0, 1):
+                            for j in (-1, 0, 1):
+                                votes[cle[0] + i, cle[1] + j].append(v)
+        if votes:
+            cle = min(votes, key=lambda k: (-len(votes[k]), k))
+            paires = votes[cle]
+            dx, dy = (sum(v[i] for v in paires) / len(paires) for i in (0, 1))
+            dx, dy, angle = affiner_calage(refs, murs, dx, dy, angle)
+        else:
+            raison = 'Aucune paire de murs de types et niveaux équivalents.'
+    elif mode != 'aucun':
+        try:
+            valeurs = list(map(float, mode.split(',')))
+            if len(valeurs) == 2:
+                valeurs.append(0.0)
+            dx, dy, angle = valeurs
+            if not all(map(math.isfinite, (dx, dy, angle))):
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise ValueError('Calage attendu : auto, aucun ou DX,DY[,ANGLE_DEG].') from None
+    nombre = len(apparier_axes(refs, murs, dx, dy, angle, TOLERANCE_M))
+    part = nombre / total if total else 0.0
+    etat = 'aucun' if mode == 'aucun' else 'appliqué'
+    if mode == 'auto' and abs(angle) > rotation_max + 1e-9:
+        raison = f'Rotation estimée {angle:.6g}° supérieure à la borne ±{rotation_max:g}°.'
+    if mode == 'auto' and (raison or not total or part < part_min):
+        etat = 'refusé'
+        raison = raison or f'Part concordante {part:.1%} inférieure au minimum {part_min:.1%}.'
+        dx = dy = angle = 0.0
+    rapport = {'mode': mode, 'dx': dx, 'dy': dy, 'repere': 'reference_vers_essai',
+               'angle_deg': angle, 'rotation_max_deg': rotation_max,
+               'murs_concordants': nombre, 'part': part, 'part_min': part_min, 'etat': etat}
+    if raison:
+        rapport['raison'] = raison
+    return translater(reference, dx, dy, angle), rapport
 
 
 # --- Lecture -----------------------------------------------------------------------------------
@@ -279,7 +514,9 @@ def dans_fiche(e, fiche):
 
 # --- Comparaison ------------------------------------------------------------------------------
 
-def comparer(reference, essai, fiche=None, exclusions=()):
+def comparer(reference, essai, fiche=None, exclusions=(), calage='aucun', part_min_calage=PART_MIN_CALAGE,
+             rotation_max_calage_deg=ROTATION_MAX_CALAGE_DEG):
+    reference, rapport_calage = caler(reference, essai, calage, part_min_calage, rotation_max_calage_deg)
     illisibles = {'reference': [e for e in reference if e.get('illisible')], 'essai': [e for e in essai if e.get('illisible')]}
     reference = [e for e in reference if not e.get('illisible')]
     essai = [e for e in essai if not e.get('illisible')]
@@ -325,6 +562,7 @@ def comparer(reference, essai, fiche=None, exclusions=()):
     dans = [e['id'] for e in sans_correspondant if e['id'] not in doublons and fiche is not None and dans_fiche(e, fiche)]
     total = len(comptes) + len(illisibles['reference'])
     return {
+        'parametres': {'calage': rapport_calage},
         'exactitude': {'retrouves': len(retrouves), 'total': total, 'taux': round(len(retrouves) / total, 4) if total else 0.0},
         'exclus': exclus, 'retrouves': retrouves, 'manquants': manquants,
         'inventes': sorted(e['id'] for e in sans_correspondant if e['id'] not in dans),
@@ -338,6 +576,9 @@ def main(argv=None):
     parser.add_argument('reference')
     parser.add_argument('essai')
     parser.add_argument('--fiche')
+    parser.add_argument('--calage', default='auto', help='auto (défaut), aucun ou DX,DY[,ANGLE_DEG] : rotation puis translation de la référence vers l’essai')
+    parser.add_argument('--part-min-calage', type=float, default=PART_MIN_CALAGE)
+    parser.add_argument('--rotation-max-calage-deg', type=float, default=ROTATION_MAX_CALAGE_DEG)
     parser.add_argument('--exclure-petits-sols', nargs=2, action='append', default=[], metavar=('NIVEAU', 'SURFACE_M2'))
     parser.add_argument('--sortie', required=True)
     args = parser.parse_args(argv)
@@ -351,13 +592,21 @@ def main(argv=None):
             parser.error(f'Seuil de surface invalide : {seuil}')
         exclusions.append((niveau, valeur))
     fiche = json.loads(Path(args.fiche).read_text(encoding='utf-8')) if args.fiche else None
-    rapport = comparer(charger(args.reference), charger(args.essai), fiche, exclusions)
+    try:
+        rapport = comparer(charger(args.reference), charger(args.essai), fiche, exclusions, args.calage,
+                           args.part_min_calage, args.rotation_max_calage_deg)
+    except ValueError as erreur:
+        parser.error(str(erreur))
+    calage = rapport['parametres']['calage']
     rapport['parametres'] = {'tolerance_m': TOLERANCE_M, 'angle_max_deg': ANGLE_MAX_DEG, 'couverture_min': COUVERTURE_MIN,
                              'surface_relative_max': SURFACE_RELATIVE_MAX, 'pas_echantillon_m': PAS_ECHANTILLON_M,
                              'exclusions': [{'niveau': n, 'surface_max_m2': s} for n, s in exclusions],
-                             'reference': str(args.reference), 'essai': str(args.essai), 'fiche': args.fiche}
+                             'reference': str(args.reference), 'essai': str(args.essai), 'fiche': args.fiche, 'calage': calage}
     Path(args.sortie).write_text(json.dumps(rapport, ensure_ascii=False, indent=2), encoding='utf-8')
     e = rapport['exactitude']
+    print(f"Calage : {calage['etat']} ({calage['mode']}, référence vers essai : rotation {calage['angle_deg']:.6g}°, translation {calage['dx']:.6g}, {calage['dy']:.6g} m) ; {calage['murs_concordants']} axes concordants ({calage['part']:.1%}).", end=' ')
+    if calage.get('raison'):
+        print(calage['raison'], end=' ')
     print(f"Exactitude : {e['retrouves']}/{e['total']} ({e['taux']:.1%}) ; inventés : {len(rapport['inventes'])} ; doublons : {len(rapport['doublons'])} ; exclus : {len(rapport['exclus'])} ; références illisibles comptées non retrouvées : {len(rapport['illisibles']['reference'])}.")
     return 0
 

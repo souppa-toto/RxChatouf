@@ -46,6 +46,11 @@ function Empreinte-Dossier([string]$base) {
 # --- Faux Revit : réponses plausibles des outils, sans serveur ---------------------------------
 $script:traces=@{}; $script:appels=New-Object 'System.Collections.Generic.List[string]'
 $script:creations=0
+$script:tardif=$false; $script:jamaisFinal=$false; $script:lecturesTardives=0
+$script:annulationTardive=$false; $script:archiveAncienne=$false
+$script:horloge=[DateTime]::UtcNow
+function Maintenant-Attente { return $script:horloge }
+function Pause-Ecriture { $script:horloge=$script:horloge.AddSeconds(5) }
 $script:fauxAbsents=$false; $script:fauxTitre='ESSAI_LOT7'; $script:fauxElements=@()
 function Reponse($objet, [bool]$erreur = $false) {
     $texte=if($objet -is [string]) { $objet } else { $json.Serialize($objet) }
@@ -72,12 +77,29 @@ function Appeler([string]$outil, [hashtable]$a) {
             $n=if($a.lot -like 'sols-*') { 1 } else { @($f['lots'][$a.lot]).Count }
             $script:traces[$id]=$n
             $script:creations++
+            if ($script:tardif -and $a.lot -eq 'voiles-reste') {
+                return Reponse "Écriture peut-être en cours : interrogez rapport_lot avec le même identifiant, sans renvoyer l'écriture." $true
+            }
             return Reponse @{ etat='cree'; id_lot=$id; nb_demandes=$n; nb_crees=$n; nb_refuses=0; refuses=@(); constats=@(); duree_secondes=0.5 }
+        }
+        'rapport_lot' {
+            if ($script:annulationTardive) {
+                $date=if($script:archiveAncienne) { $script:horloge.AddDays(-1) } else { $script:horloge }
+                return Reponse @{trace=@{id_lot=$a.id_lot;etat='annule';elements=@()};archivee=$true;date_archivage=$date.ToString('O')}
+            }
+            $script:lecturesTardives++
+            $etat=if ($script:jamaisFinal -or $script:lecturesTardives -eq 1) { 'en_attente' } else { 'cree' }
+            $elements=@(for($i=0;$i -lt $script:traces[$a.id_lot];$i++) { @{id=$i} })
+            return Reponse @{ trace=@{id_lot=$a.id_lot; etat=$etat; elements=$elements; refuses=@()} }
         }
         'controler_lot' { return Reponse @{ id_lot=$a.id_lot; bilan='a_reprendre'; constats=@(@{ regle='BIM-COM-001'; classement='a_reprendre' }) } }
         'lire_elements' { return Reponse @{ total=@($script:fauxElements).Count; suivant=$null; elements=@($script:fauxElements) } }
         'promouvoir_types' { return Reponse @{ etat='promu'; types_supprimes=@('AI_EC_VOILE_BA_20'); types_conserves=@() } }
-        'annuler_lot' { $script:traces.Remove($a.id_lot); return Reponse @{ message='Lot annulé et trace archivée.' } }
+        'annuler_lot' {
+            $script:traces.Remove($a.id_lot)
+            if ($script:annulationTardive) { return Reponse "Écriture peut-être en cours : interrogez rapport_lot avec le même identifiant, sans renvoyer l'écriture." $true }
+            return Reponse @{ message='Lot annulé et trace archivée.' }
+        }
         'lire_contexte' { return Reponse @{ document=@{ titre=$script:fauxTitre } } }
         default { throw "Outil inattendu : $outil" }
     }
@@ -194,6 +216,15 @@ try {
     Exiger (Test-Path -LiteralPath (Join-Path $Sortie 's1-lecture.json')) 'Lecture S1 non écrite.'
     Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('TERMINÉ : scénario S1')) 'Rapport S1 absent.'
     Write-Host 'OK : scénario S1 (garde EF-11, rejeu, lecture, promotion, annulation).'
+    $script:annulationTardive=$true; $script:appels.Clear()
+    $script:session='20261115-120001-000'; $script:lignes.Clear(); Lancer-Scenario
+    Exiger (@($script:appels | Where-Object { $_ -eq 'annuler_lot' }).Count -eq 4) 'Annulation tardive renvoyée.'
+    Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('TERMINÉ : scénario S1')) 'S1 non poursuivi après archives récentes.'
+    $script:archiveAncienne=$true; $script:appels.Clear()
+    Doit-Refuser { Ecriture 'annuler_lot' @{id_lot='archive-test'} } '15 min'
+    Exiger (@($script:appels | Where-Object { $_ -eq 'annuler_lot' }).Count -eq 1) 'Ancienne archive : annulation renvoyée.'
+    $script:annulationTardive=$false; $script:archiveAncienne=$false
+    Write-Host 'OK : annulation tardive archivée récente, archive ancienne refusée, aucun renvoi.'
 
     # Fiche réelle simulée pour S2, S3, S5, S6.
     $Fiche='reelle-test'
@@ -214,6 +245,20 @@ try {
     Exiger (@($script:lignes | Where-Object { $_ -like '*rejeu (aucune recréation)*' }).Count -eq 5) 'S3 relancé : rejeux absents du journal.'
     Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('TERMINÉ : scénario S3')) 'S3 relancé : seconde passe en échec.'
     Write-Host 'OK : S3 exécuté deux fois, cinq rejeux sans recréation.'
+    $script:tardif=$true; $script:traces.Clear(); $script:appels.Clear(); $script:lignes.Clear()
+    $reelle['lots']['voiles-reste']=@('v-tardif-1','v-tardif-2')
+    [IO.File]::WriteAllText((Join-Path $dossierFiches 'reelle-test.json'),$json.Serialize($reelle),$utf8)
+    Lancer-Scenario
+    Exiger ($script:lecturesTardives -eq 2) 'Attente puis état final non relus.'
+    Exiger (@($script:appels | Where-Object { $_ -eq 'creer_lot' }).Count -eq 5) 'Écriture tardive renvoyée.'
+    Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('réponse tardive, état relu par rapport_lot')) 'Mention tardive absente.'
+    Exiger (@($script:lignes | Where-Object { $_ -like '*voiles-reste*2/2 créés*' }).Count -eq 1) 'Comptage de trace absent.'
+    $script:jamaisFinal=$true; $script:traces.Clear(); $script:appels.Clear(); $script:lignes.Clear()
+    Doit-Refuser { Lancer-Scenario } 'Ne renvoyez pas'
+    Exiger (@($script:appels | Where-Object { $_ -eq 'creer_lot' }).Count -eq 2) 'Écriture renvoyée pendant le délai.'
+    Exiger ([IO.File]::ReadAllText((Join-Path $Sortie 'rapport.txt')).Contains('15 min')) 'Délai non signalé.'
+    $script:tardif=$false; $script:jamaisFinal=$false
+    Write-Host 'OK : S3 réponse tardive et délai maximal, sans renvoi des écritures.'
     $script:fauxTitre='ESSAI_LOT7'; $Scenario='S4'; $script:lignes.Clear(); Doit-Refuser { Lancer-Scenario }
     $script:fauxTitre='REFERENCE_RDC'
     $script:fauxElements=@((Mur 11 500 500 508 500),(Mur 12 508 500 508 506),(SolLu 13))
