@@ -1,6 +1,18 @@
 # STATUS
 
-Dernière mise à jour : 2026-11-20
+Dernière mise à jour : 2026-11-21
+
+## Point du 2026-11-21 — sols du RDC
+
+**Sol dessiné par l'utilisateur** dans `ESSAI_LOT7.rvt` (ouvert, **non enregistré**, Revit toujours ouvert) après S3 avec `RDC-travail-2`. Relu en lecture seule : 1 107,13 m², tout au nu intérieur, aucun voile ajouté ; V0059 prolongé à la main (V0065 et V0045 ont aussi bougé, cause non établie pour V0045). Analyse dans `essai-t10.md`.
+
+**Correction des sols (D-069), faite par Codex, ACCEPTÉE** (`verdict-sols-t10.md`) : voiles intérieurs intégrés au réseau, faces fusionnées à travers eux (voiles mixtes façade/cloison), prolongement porté à 1,75 × l'épaisseur, contours nettoyés avant la découpe par les zones. `verifier_lot7.ps1` code 0 (197 Python, 298/298 C#). Sur la fiche réelle, hors Revit : 2 sols (48,08 et 1 125,67 m²), **0 extrémité libre**, 31 sommets identiques au sol de l'utilisateur. Non commité, non installé.
+
+**Prochaine action :**
+1. Revue finale Codex de D-069 et D-070 (Codex indisponible jusqu'au 2026-11-25 à 20:37) : constats de la première revue corrigés par la correction 2, vérifiés par Claude.
+2. Encoche = **cage** fermée (façade V0041 + V0048, V0050, V0053). **Correction D-070 faite par Claude** (exception, Codex bloqué), **ACCEPTÉE** (`verdict-cage-manuelle-t10.md`) : ligne `cage;CM0001;x;y;<voiles de bord>;…;oui` dans le CSV de décisions, voiles en partie cage acceptés. `verifier_lot7.ps1` code 0 (199 Python, 299/299 C#). Essai `RDC-travail-3` dans le scratchpad (non publié) : 2 sols (48,08 et **1 109,91 m²**), 0 extrémité libre, 0 signalement ; trémie au nu intérieur (D-063 gardé). **`RDC-travail-3` publiée le 2026-11-21 à 18:55** dans `%LOCALAPPDATA%\ChatoufRevitiches` (SHA-256 `e532eeac…a7ca3`, `verifier-fiche` code 0, identique à l'essai sauf la date ; brouillon et décisions dans `sorties/lot7-fiches/rdc-travail-3/`). Revue Codex de D-069 et D-070 après le 2026-11-25 20:37.
+3. Dalle du RDC : **`EC_DALLE_BA_23`** confirmé par l'utilisateur (déjà dans la fiche ; le sol manuel est en `EC_DALLE_BA_20`).
+4. ~~Fermer ESSAI, recompiler, installer~~ : Revit fermé par l'utilisateur ; add-in recompilé (Revit 2027, `net10`, écriture, 0 avertissement) avec D-069 et D-070 non commités, paquet rafraîchi, réinstallé le 2026-11-21 à 18:56 (traces archivées dans `lots-ancien-20261121-185647-…`, DLL installées identiques au build). `ESSAI_LOT7.rvt` identique à `DEPART_RDC.rvt` (empreinte vérifiée) : pas de recopie. **S3 avec `RDC-travail-3` le 2026-11-21 à 19:06 : RÉUSSI** (69,7 s, code 0) : voiles 5/5 et 69/69, joints et cages 0/0, `sols-rdc` et `sols-r1` 2/2 chacun, **48,08 et 1 109,91 m²** (une boucle chacun, la cage découpe le contour par la façade), identiques au calcul hors Revit. Contrôles : 0 erreur, seul écart BIM-COM-001 (mode constructif, à renseigner par l'humain). Lecture 78 éléments, 0 illisible. `ESSAI_LOT7.rvt` ouvert, non enregistré. **Suite : regard de l'utilisateur sur la maquette ; commit à décider ; revue Codex de D-069 et D-070 après le 2026-11-25 20:37.**
 
 ## Point du 2026-11-20 (soir)
 
@@ -9,7 +21,8 @@ Lecteur DXF, tâche 10 : corrections 1, 3 et 4 du lecteur et correction 1 du com
 **Prochaine action :**
 1. ~~Revue limitée des corrections 3 et 4 du lecteur~~ : faite, un constat accepté comme limite connue (D-068) ; lecteur accepté.
 2. ~~Constat 2 de `revue-t10.md` (comparateur)~~ : correction 2 faite par Codex, ACCEPTÉE (197 tests Python, S5 réel inchangé). Paquet `sorties/lot7-local-2027/` à rafraîchir.
-3. Trancher dans la fiche les 3 redents silencieux, puis reprendre S4, S5 et S6.
+3. ~~Fiche~~ : `RDC-travail-2` publiée le 2026-11-20 (`fiche-travail-rdc-2.md`, V0004 extérieur et V0007 intérieur par décision de l'utilisateur ; 1 sol, 9 extrémités libres). Commit `e7dda9b` (non poussé).
+4. **Suite :** nouvelle copie d'essai depuis `DEPART_RDC.rvt`, puis S3 avec `-Fiche RDC-travail-2`. L'utilisateur dessine les sols manquants dans Revit, puis Claude relit le document et analyse ce que le calcul a manqué.
 
 ## Reprise immédiate — correction 1 de D-066
 

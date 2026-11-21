@@ -285,13 +285,14 @@ Chaque voile est retrouvé par `UniqueId` et comparé à son relevé conservé ;
 Les axes et les épaisseurs utilisés par le calcul viennent de `LocationCurve` et du type actuel dans la maquette.
 
 Le cœur `ContoursSols.Calculer(segments, zones, reglages)` travaille en mètres, sans Revit.
-Il coupe les axes aux intersections, fusionne les sommets à la plus grande demi-épaisseur près et prolonge une extrémité libre jusqu'à l'axe le plus proche dans la limite stricte de son épaisseur.
-Il extrait les faces bornées minimales, écarte les espaces de joint de largeur inférieure à 0,50 m et les petites faces, puis décale chaque bord au nu intérieur.
+Il coupe les axes aux intersections, fusionne les sommets à la plus grande demi-épaisseur près et prolonge les extrémités libres, y compris les angles ouverts selon la règle mutuelle, jusqu'à `FacteurProlongement × épaisseur` de chaque voile prolongé (`ReglagesContoursSols` : défaut 1,75, nombre fini ≥ 1).
+Les voiles `exterieur`, `joint` et `interieur` forment le réseau des sols : les faces bornées séparées uniquement par des intérieurs sont fusionnées avant les seuils d'aire et de largeur de joint (0,50 m), les zones et les trémies ; chaque bord réel est décalé au nu selon son épaisseur, quel que soit son classement, et seuls les voiles des contours et des trémies figurent dans `VoilesBord`.
+Les cloisons libres ne créent ni trou ni signalement ; seules les extrémités des voiles `exterieur`, `joint` et `cage` qui ne touchent rien dans le graphe complet sont signalées, et le réseau des cages reste distinct, sans voiles intérieurs.
 Le réglage `aire_min_sol` de `reglages.json` fixe l'aire minimale en m² (défaut : 1 ; nombre fini positif ou nul).
-Les voiles `interieur` ne participent pas au calcul. Les anneaux fermés de classe `cage` donnent les trémies au nu intérieur des voiles de cage ; une cage ouverte est signalée.
+Les anneaux fermés de classe `cage` donnent les trémies au nu intérieur des voiles de cage ; une cage ouverte est signalée.
 Les zones découpent les faces sans épaisseur de bord et ne s'appliquent qu'au sol dont le niveau est `niveaux.bas`.
 Le décalage de zone remplace celui du sol ; les parties hors zone gardent le décalage de la fiche.
-Une cage qui touche le bord du sol produit une découpe du contour ; les ouvertures strictement intérieures restent des trémies dans l'esquisse.
+Une cage qui touche le bord du sol produit une découpe du contour ; les ouvertures strictement intérieures restent des trémies dans l'esquisse. Les voiles `interieur` listés dans `voiles` d'une cage de la fiche (cage déclarée à la main ou voile qui ne borde la cage que sur une partie) entrent dans le réseau des cages et ferment la trémie ; les autres voiles intérieurs, par exemple ceux qui sont dans la cage, en restent exclus (D-070).
 
 Un groupe de transactions rassemble le lot ; chaque sol a sa transaction et sa sous-transaction, avec refus individuel.
 Les sols sont structurels, au type et au niveau demandés, avec un décalage vérifié après application.
@@ -302,7 +303,7 @@ Le contrôle compare chaque sol à sa demande, décalage compris, compte les dem
 Les anciens `SolLot` se relisent avec un décalage nul ; les appels unitaires du lot 4 gardent leur format.
 
 Les cas synthétiques sont dans `tests/revit_addin/Chatouf.Revit.Tests/Lot7Sols.cs` : rectangle, L, U, double joint, cages, zones, réseau ouvert, prolongement, épaisseurs différentes, garde EF-11 et compatibilité des traces.
-Cette passe n'exécute aucune compilation ni aucun test : les six compilations, les contrôles console, les tests Python et la validation dans Revit restent à effectuer par Claude.
+Correction des sols du 2026-11-21 : cœur compilé en .NET 8 et .NET 10, 293/293 contrôles C# réussis ; les six compilations de l'add-in, les tests Python et la validation dans Revit restent à effectuer par Claude pour cette correction.
 
 ### Rejeu, annulation et règles de fiche (tâche 5)
 

@@ -13,19 +13,102 @@ static partial class Suite
     private static SegmentSol[] AnneauSol(PointLot[] p, string prefixe = "facade", string classe = "exterieur", double epaisseur = .24) =>
         Enumerable.Range(0, p.Length-1).Select(i => new SegmentSol(prefixe+i, p[i], p[i+1], epaisseur, classe)).ToArray();
     private static void PresSol(double a, double b) => Verifier(Math.Abs(a-b) <= .001, $"Attendu {b}, obtenu {a}");
+    private static void VerifierContourSolNettoye(PointLot[] contour)
+    {
+        Verifier(contour.Length>=4 && contour[0]==contour[^1],"Fermeture explicite perdue");
+        var nombre=contour.Length-1;
+        for(var i=0;i<nombre;i++) {
+            var a=contour[(i+nombre-1)%nombre]; var b=contour[i]; var c=contour[i+1];
+            Verifier(Math.Sqrt(Math.Pow(c.X-b.X,2)+Math.Pow(c.Y-b.Y,2))>=.005,"Côté de moins de 5 mm");
+            var ecart=Math.Abs((c.X-a.X)*(b.Y-a.Y)-(c.Y-a.Y)*(b.X-a.X))/
+                Math.Sqrt(Math.Pow(c.X-a.X,2)+Math.Pow(c.Y-a.Y,2));
+            Verifier(ecart>=.001,"Sommet aligné conservé");
+        }
+    }
     private static ResultatContoursSols CalculSols(IEnumerable<SegmentSol> s, ZoneSol[]? z = null, ReglagesContoursSols? r = null)
     {
         var calcul = ContoursSols.Calculer(s.ToArray(), z ?? [], r ?? new());
         foreach (var sol in calcul.Sols) {
             ValidationLot.Contours(sol.Contour, sol.Tremies);
             Verifier(ContoursSols.AireSignee(sol.Contour)>0 && sol.Tremies.All(t=>ContoursSols.AireSignee(t)<0), "Orientation");
+            Verifier(Math.Abs(sol.Surface-ContoursSols.AireSignee(sol.Contour)-sol.Tremies.Sum(t=>ContoursSols.AireSignee(t)))<1e-9,
+                "Surface incohérente avec les contours renvoyés");
         }
         return calcul;
     }
     private static async Task TesterLot7Sols()
     {
         await TesterReglesSolsReserve();
+        await TesterVoilesMixtesSols();
         var rectangle = AnneauSol(BoucleSol(0,0, 8,0, 8,6, 0,6));
+        await Test("sols : zone triangulaire minuscule écartée sans interrompre le calcul", () => {
+            var zone=new ZoneSol("coin-minuscule",BoucleSol(-1,-1, 1.244,-1, -1,1.244),.37);
+            var r=CalculSols(rectangle,[zone]);
+            Verifier(r.Sols.Length==1 && r.Sols[0].Zone is null,"Sol principal absent");
+            Verifier(r.Signalements!.Length==1 && r.Signalements[0].Regle=="SOL-ECARTE","Découpe minuscule non signalée");
+            // L'hypoténuse x+y=0,244 coupe le nu x=y=0,12 en deux côtés de 4 mm.
+            Verifier(Math.Abs(r.Sols[0].Surface-(7.76*5.76-.004*.004/2))<1e-9,"Partie écartée incorrecte");
+            Verifier(r.ExtremitesLibres.Length==0,"Façade ouverte à tort");
+            return Task.CompletedTask;
+        });
+        await Test("sols : ressaut de zone de 3 mm partagé sans fente ni chevauchement", () => {
+            // Aucun sommet de zone aux intersections exactes avec les nus y=0,12 et y=5,88.
+            var zone=new ZoneSol("gauche",BoucleSol(-1,0, 4,0, 4,3, 4.003,3, 4.003,6, -1,6),.37);
+            var r=CalculSols(rectangle,[zone]);
+            Verifier(r.Sols.Length==2 && r.Signalements!.Length==0,"Deux partitions sans signalement attendues");
+            Verifier(Math.Abs(r.Sols.Sum(s=>s.Surface)-7.76*5.76)<1e-6,"Fente entre les partitions");
+            var gauche=r.Sols.Single(s=>s.Zone==zone.Id); var droite=r.Sols.Single(s=>s.Zone is null);
+            var bordsG=gauche.Contour.Zip(gauche.Contour.Skip(1),(a,b)=>(a,b)).ToArray();
+            var bordsD=droite.Contour.Zip(droite.Contour.Skip(1),(a,b)=>(a,b)).ToArray();
+            foreach(var bord in new[]{(new PointLot(4,.12),new PointLot(4,3)),
+                (new PointLot(4,3),new PointLot(4.003,3)),(new PointLot(4.003,3),new PointLot(4.003,5.88))}) {
+                bool Proche(PointLot a,PointLot b)=>Math.Abs(a.X-b.X)<1e-9 && Math.Abs(a.Y-b.Y)<1e-9;
+                Verifier(bordsG.Any(b=>Proche(b.a,bord.Item1) && Proche(b.b,bord.Item2)) &&
+                    bordsD.Any(b=>Proche(b.a,bord.Item2) && Proche(b.b,bord.Item1)),"Frontière commune modifiée");
+            }
+            var demandes=r.Sols.Select(s=>new SolLot("Type test","Niveau test",true,s.Contour,s.Tremies)).ToArray();
+            var releves=demandes.Select((s,i)=>new ReleveElement(i+1,"zone-"+i,"Sol",s.Type,new(),new(),
+                new[]{s.Contour}.Concat(s.Tremies).Select(Paires).ToArray(),[],"sol-"+(i+1))).ToArray();
+            var trace=new TraceLot("zones-nettoyage","cree","document",releves,
+                JsonSerializer.SerializeToElement(new { sols=demandes.Select((s,i)=>new { id_fiche="sol-"+(i+1),sol=s }).ToArray() },DepotLots.Options),Fiche:"synthétique");
+            var constats=ControleLot.DepuisFiche(trace,releves).Where(c=>c.Regle=="BIM-SOL-007").ToArray();
+            Verifier(constats.Length==2 && constats.All(c=>c.Classement==ControleLot.Conforme),"Chevauchement entre les partitions");
+            return Task.CompletedTask;
+        });
+        await Test("sols : nettoyage du rectangle simple conserve exactement ses quatre sommets", () => {
+            var sol=CalculSols(rectangle).Sols.Single();
+            Verifier(sol.Contour.Length==5,"Rectangle simplifié à tort");
+            VerifierContourSolNettoye(sol.Contour);
+            foreach(var p in BoucleSol(.12,.12, 7.88,.12, 7.88,5.88, .12,5.88))
+                Verifier(sol.Contour.Any(q=>Math.Abs(p.X-q.X)<1e-12 && Math.Abs(p.Y-q.Y)<1e-12),"Coin déplacé");
+            PresSol(sol.Surface,7.76*5.76); return Task.CompletedTask;
+        });
+        await Test("sols : façade à deux épaisseurs proches et deux T nettoyée", () => {
+            var facade=AnneauSol(BoucleSol(0,0, 4,0, 8,0, 8,6, 0,6),epaisseur:.2);
+            facade[0]=facade[0] with { Epaisseur=.2004 };
+            var voiles=facade.Concat(new[]{new SegmentSol("cloison-a",new(2,0),new(2,2),.2,"interieur"),
+                new SegmentSol("cloison-b",new(6,0),new(6,2),.2,"interieur")}).ToArray();
+            // Changer le point de départ du parcours vérifie aussi la jonction de fermeture.
+            foreach(var ordre in new[]{voiles,voiles.Skip(1).Concat(voiles.Take(1)).ToArray()}) {
+                var r=CalculSols(ordre); var sol=r.Sols.Single();
+                Verifier(sol.Contour.Length==5 && sol.Tremies.Length==0,"Rectangle attendu après nettoyage");
+                VerifierContourSolNettoye(sol.Contour);
+                PresSol(sol.Surface,7.8*5.8-.0002*3.9);
+                Verifier(sol.VoilesBord.Order().SequenceEqual(facade.Select(v=>v.IdFiche).Order()),"Provenance modifiée");
+                Verifier(r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Signalement inattendu");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : nettoyage des petits ressauts de trémie et surface nette recalculée", () => {
+            var cage=AnneauSol(BoucleSol(2,2, 4,2, 6,2, 6,5, 2,5),"c","cage",.2);
+            cage[0]=cage[0] with { Epaisseur=.2004 };
+            var sol=CalculSols(rectangle.Concat(cage)).Sols.Single();
+            Verifier(sol.Tremies.Length==1 && sol.Tremies[0].Length==5,"Trémie non nettoyée");
+            VerifierContourSolNettoye(sol.Contour); VerifierContourSolNettoye(sol.Tremies[0]);
+            PresSol(sol.Surface,7.76*5.76-(3.8*2.8-.0002*1.9));
+            Verifier(sol.VoilesBord.Order().SequenceEqual(rectangle.Concat(cage).Select(v=>v.IdFiche).Order()),"Voiles de trémie perdus");
+            return Task.CompletedTask;
+        });
         await Test("sols : rectangle au nu intérieur", () => {
             var r=CalculSols(rectangle); Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Face rectangle");
             PresSol(r.Sols[0].Surface,7.76*5.76); PresSol(r.Sols[0].Contour.Min(p=>p.X),.12);
@@ -77,9 +160,9 @@ static partial class Suite
             Verifier(r.Sols.Length==2 && r.Sols.Single(s=>s.Zone is null).Tremies.Length==1,"Zone intérieure");
             PresSol(r.Sols.Sum(s=>s.Surface),7.76*5.76); return Task.CompletedTask;
         });
-        await Test("sols : intérieur ignoré", () => {
+        await Test("sols : faces fusionnées à travers un intérieur", () => {
             var r=CalculSols(rectangle.Append(new("interieur",new(4,0),new(4,6),.24,"interieur")));
-            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Voile intérieur pris en compte"); return Task.CompletedTask;
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Faces non fusionnées"); return Task.CompletedTask;
         });
         await Test("sols : extrémité à cinq centimètres prolongée", () => {
             var s=rectangle.ToArray(); s[0]=s[0] with { Fin=new(7.95,0) };
@@ -138,6 +221,27 @@ static partial class Suite
             Verifier((sansVoile.Signalements??[]).Count(x=>x.Regle=="SOL-CAGE" && x.Objet=="C1")==1 && sansVoile.Sols[0].Tremies.Length==0,"Cage sans voile");
             return Task.CompletedTask;
         });
+        await Test("sols : cage bordée par des voiles intérieurs en partie seulement (D-070)", () => {
+            // Deux bords continuent en cloisons au-delà de la cage ; deux voiles intérieurs sont dans la cage.
+            var voiles=new[]{
+                new SegmentSol("m0",new(0,2),new(6,2),.24,"interieur"),
+                new SegmentSol("c1",new(2.5,2),new(2.5,4.5),.24,"interieur"),
+                new SegmentSol("m2",new(5,4.5),new(0,4.5),.24,"interieur"),
+                new SegmentSol("esc1",new(1,2),new(1,3.5),.24,"interieur"),
+                new SegmentSol("esc2",new(1,3.5),new(2,3.5),.24,"interieur")};
+            var facade=rectangle.Single(s=>s.Debut.X==0 && s.Fin.X==0).IdFiche;
+            var contour=BoucleSol(0,2, 2.5,2, 2.5,4.5, 0,4.5);
+            var r=ContoursSols.Calculer(rectangle.Concat(voiles).ToArray(),[],new(),[new CageSol("CM0001",contour,[facade,"m0","c1","m2"])]);
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0 && (r.Signalements??[]).Length==0,"Cage mixte : un sol sans signalement attendu");
+            PresSol(r.Sols[0].Surface,7.76*5.76-2.26*2.26);
+            Verifier(!r.Sols[0].Contour.Any(p=>p.X>.13 && p.X<2.37 && p.Y>2.13 && p.Y<4.37),"Sol dans la trémie");
+            // Sans la liste des voiles de bord, les voiles intérieurs ne ferment pas la cage : comportement antérieur.
+            var sansListe=ContoursSols.Calculer(rectangle.Concat(voiles).ToArray(),[],new(),[new CageSol("CM0001",contour)]);
+            Verifier((sansListe.Signalements??[]).Count(x=>x.Regle=="SOL-CAGE" && x.Objet=="CM0001")==1 &&
+                sansListe.Sols.Length==1 && sansListe.Sols[0].Tremies.Length==0,"SOL-CAGE attendu sans voiles listés");
+            PresSol(sansListe.Sols[0].Surface,7.76*5.76);
+            return Task.CompletedTask;
+        });
         await Test("sols : angles ouverts refermés par prolongement mutuel", () => {
             // Les deux voiles d'un angle s'arrêtent à 10 cm du coin, en deçà de leur épaisseur (0,24 m).
             SegmentSol[] Rect(double retrait) => [
@@ -146,8 +250,8 @@ static partial class Suite
             var r=CalculSols(Rect(.10));
             Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Angles non refermés");
             PresSol(r.Sols[0].Surface,9.76*7.76);
-            // Au-delà de l'épaisseur, rien n'est inventé : extrémités signalées, aucun sol.
-            var loin=CalculSols(Rect(.30));
+            // Au-delà de 1,75 fois l'épaisseur (0,42 m), rien n'est inventé.
+            var loin=CalculSols(Rect(.45));
             Verifier(loin.Sols.Length==0 && loin.ExtremitesLibres.Length==8,"Angle trop ouvert refermé à tort");
             // Une extrémité libre face à un voile sans extrémité libre proche reste libre (pas de prolongement mutuel inventé).
             var seul=CalculSols([new("a",new(0,0),new(4,0),.24,"exterieur"),new("b",new(4.1,.1),new(4.1,3),.24,"exterieur")]);
@@ -250,6 +354,135 @@ static partial class Suite
                 foreach(var trace in new TraceLot?[]{null,traces["joints"] with {Lot="cages",DernierControle=new("date","erreur",1,0,0)}})
                     RefusLot(()=>FicheValidee.VerifierPrerequisSol("cages",trace,"document",f.Nom,f.Empreinte));
             } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+    }
+    private static async Task TesterVoilesMixtesSols()
+    {
+        var rectangle=AnneauSol(BoucleSol(0,0, 10,0, 10,8, 0,8),epaisseur:.2);
+        await Test("sols : retour mixte de 0,50 m sur un intérieur de 6 m", () => {
+            var voiles=AnneauSol(BoucleSol(0,0, 6,0, 6,.5, 10,.5, 10,8, 0,8),epaisseur:.2);
+            voiles[1]=voiles[1] with { Fin=new(6,6), Classe="interieur" };
+            foreach(var epaisseur in new[]{.2,.4}) {
+                voiles[1]=voiles[1] with { Epaisseur=epaisseur };
+                var r=CalculSols(voiles);
+                Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Retour non fermé ou cloison signalée");
+                PresSol(r.Sols[0].Surface,9.8*7.8-(3.9+epaisseur/2)*.5);
+                Verifier(r.Sols[0].Tremies.Length==0 && r.Sols[0].VoilesBord.Length==6 &&
+                    r.Sols[0].VoilesBord.Contains(voiles[1].IdFiche),"Retour absent des vrais bords");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : encoche bordée de trois intérieurs hors du sol", () => {
+            var voiles=AnneauSol(BoucleSol(0,0, 10,0, 10,8, 6,8, 6,6, 4,6, 4,8, 0,8),epaisseur:.2);
+            foreach(var i in new[]{3,4,5}) voiles[i]=voiles[i] with { Classe="interieur" };
+            var r=CalculSols(voiles);
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Encoche");
+            PresSol(r.Sols[0].Surface,9.8*7.8-2.2*2);
+            Verifier(r.Sols[0].VoilesBord.Length==8 && r.Sols[0].Contour.Contains(new PointLot(6.1,5.9)),"Nu de l'encoche absent");
+            return Task.CompletedTask;
+        });
+        var cloisons=new[]{new SegmentSol("traversante",new(5,0),new(5,8),.2,"interieur"),
+            new SegmentSol("libre",new(0,4),new(3,4),.2,"interieur")};
+        await Test("sols : cloisons traversante et libre sans trou ni signalement", () => {
+            var r=CalculSols(rectangle.Concat(cloisons));
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Cloisons");
+            PresSol(r.Sols[0].Surface,9.8*7.8);
+            Verifier(r.Sols[0].Tremies.Length==0 && r.Sols[0].VoilesBord.Order().SequenceEqual(rectangle.Select(s=>s.IdFiche).Order()),"Cloisons dans les bords");
+            return Task.CompletedTask;
+        });
+        await Test("sols : anneau intérieur disjoint fusionné sans trou", () => {
+            var r=CalculSols(rectangle.Concat(AnneauSol(BoucleSol(2,2, 4,2, 4,4, 2,4),"piece","interieur",.2)));
+            Verifier(r.Sols.Length==1 && r.Sols[0].Tremies.Length==0 && r.Sols[0].VoilesBord.Length==4 &&
+                r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Anneau intérieur");
+            PresSol(r.Sols[0].Surface,9.8*7.8); return Task.CompletedTask;
+        });
+        await Test("sols : séparation extérieure ou joint conservée même avec intérieur superposé", () => {
+            foreach(var classe in new[]{"exterieur","joint"}) {
+                var separation=cloisons[0] with { IdFiche="separation", Classe=classe };
+                var r=CalculSols(rectangle.Concat(cloisons).Append(separation));
+                Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0,"Séparation effacée");
+                foreach(var sol in r.Sols) {
+                    PresSol(sol.Surface,4.8*7.8);
+                    Verifier(sol.VoilesBord.Contains("separation") && !sol.VoilesBord.Contains("libre"),"Bords de séparation");
+                }
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : seuil et largeur appliqués après fusion", () => {
+            var r=CalculSols(rectangle.Concat(cloisons).Append(new("bande",new(.4,0),new(.4,8),.2,"interieur")),r:new(AireMinSol:70));
+            Verifier(r.Sols.Length==1 && r.Signalements!.Length==0,"Seuil appliqué avant fusion");
+            PresSol(r.Sols[0].Surface,9.8*7.8); return Task.CompletedTask;
+        });
+        await Test("sols : zones et cage après fusion des cloisons", () => {
+            var cage=AnneauSol(BoucleSol(2,2, 4,2, 4,4, 2,4),"c","cage",.2);
+            // La cloison traverse aussi la cage : elle ne doit pas modifier son réseau.
+            var r=CalculSols(rectangle.Concat(cage).Concat(cloisons).Append(new("dans-cage",new(3,0),new(3,8),.2,"interieur")),
+                [new("gauche",BoucleSol(-1,-1, 5,-1, 5,9, -1,9),.3)]);
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Zones/cage");
+            PresSol(r.Sols.Sum(s=>s.Surface),9.8*7.8-1.8*1.8);
+            Verifier(r.Sols.Single(s=>s.Zone=="gauche").Tremies.Length==1 &&
+                r.Sols.All(s=>!s.VoilesBord.Intersect(new[]{"traversante","libre","dans-cage"}).Any()) &&
+                cage.All(c=>r.Sols.Single(s=>s.Zone=="gauche").VoilesBord.Contains(c.IdFiche)),"Bords et trémie après fusion");
+            return Task.CompletedTask;
+        });
+        await Test("sols : extrémités extérieures et cage touchant un intérieur non signalées", () => {
+            foreach(var classe in new[]{"exterieur","joint","cage"}) {
+                var r=CalculSols([new("controle",new(0,0),new(2,0),.2,classe),
+                    new("cible",new(2,-2),new(2,2),.2,"interieur")]);
+                Verifier(r.ExtremitesLibres.Length==1 && r.ExtremitesLibres[0]==new ExtremiteLibreSol("controle",new(0,0)),"Contact ignoré ou intérieur signalé");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : prolongement en T de 0,30 m pour 20 cm", () => {
+            var r=CalculSols(rectangle.Append(new("separation",new(5,.3),new(5,8),.2,"exterieur")));
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0,"T non raccordé");
+            PresSol(r.Sols.Sum(s=>s.Surface),2*4.8*7.8); return Task.CompletedTask;
+        });
+        await Test("sols : angle ouvert de 0,32 m et 0,10 m fermé aux axes", () => {
+            var voiles=rectangle.ToArray();
+            voiles[0]=voiles[0] with { Fin=new(9.68,0) };
+            voiles[1]=voiles[1] with { Debut=new(10,.1) };
+            var r=CalculSols(voiles);
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Angle non raccordé");
+            PresSol(r.Sols[0].Surface,9.8*7.8);
+            Verifier(r.Sols[0].Contour.Contains(new PointLot(9.9,.1)),"Angle au nu attendu");
+            return Task.CompletedTask;
+        });
+        await Test("sols : intérieur cible et prolongé pour fermer une façade", () => {
+            var voiles=rectangle.ToArray();
+            voiles[0]=voiles[0] with { Fin=new(9.7,0) };
+            voiles[1]=voiles[1] with { Classe="interieur", Fin=new(10,7.7) };
+            var r=CalculSols(voiles);
+            Verifier(r.Sols.Length==1 && r.ExtremitesLibres.Length==0,"Intérieur non prolongé ou non ciblé");
+            PresSol(r.Sols[0].Surface,9.8*7.8); return Task.CompletedTask;
+        });
+        await Test("sols : limite de prolongement incluse et réglable, au-delà reste libre", () => {
+            foreach(var cas in new[]{(Ecart:.35,Facteur:1.75,Ferme:true),(Ecart:.45,Facteur:1.75,Ferme:false),
+                (Ecart:.30,Facteur:1.0,Ferme:false),(Ecart:.45,Facteur:2.5,Ferme:true)}) {
+                var voiles=rectangle.ToArray(); voiles[0]=voiles[0] with { Fin=new(10-cas.Ecart,0) };
+                var r=CalculSols(voiles,r:new(FacteurProlongement:cas.Facteur));
+                Verifier(r.Sols.Length==(cas.Ferme?1:0) && r.ExtremitesLibres.Length==(cas.Ferme?0:2),"Limite non respectée");
+                if(cas.Ferme) PresSol(r.Sols[0].Surface,9.8*7.8);
+                else Verifier(r.ExtremitesLibres.Any(e=>e.IdFiche==voiles[0].IdFiche && e.Point==voiles[0].Fin),"Extrémité trop éloignée déplacée");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : angle limité par l'épaisseur de chacun des deux voiles", () => {
+            var voiles=rectangle.ToArray();
+            voiles[0]=voiles[0] with { Fin=new(9.68,0) };
+            voiles[1]=voiles[1] with { Debut=new(10,.3), Epaisseur=.1 };
+            var r=CalculSols(voiles);
+            Verifier(r.Sols.Length==0 && r.ExtremitesLibres.Length==2,"Limite du second voile ignorée");
+            return Task.CompletedTask;
+        });
+        await Test("sols : facteur invalide refusé par ArgumentException", () => {
+            foreach(var facteur in new[]{.5,double.NaN,double.PositiveInfinity,double.NegativeInfinity}) {
+                var refuse=false;
+                try { CalculSols(rectangle,r:new(FacteurProlongement:facteur)); }
+                catch(ArgumentException) { refuse=true; }
+                Verifier(refuse,"Facteur invalide accepté");
+            }
             return Task.CompletedTask;
         });
     }

@@ -476,6 +476,7 @@ verdicts de validation : employer ceux du tableau ci-dessous.
 |---|---|---|---|
 | `voile` | identifiant du brouillon | `verdict` : `non`, `oui`, `exterieur`, `interieur`, `joint`, `cage` | Exclusion, conservation de la classe proposée, ou choix explicite de classe |
 | `cage` | identifiant proposé | `verdict` : `oui` ou `non` | Confirmation ou exclusion ; vide vaut exclusion |
+| `cage` | nouvel identifiant `CM0001`, `CM0002`… | `x1`, `y1` : point dans la cage ; `x2` : voiles de bord séparés par des espaces ou des virgules ; `verdict` : `oui` | Cage absente du brouillon (D-070) : plus petit anneau des axes listés autour du point, prolongés jusqu'à 1,75 fois leur épaisseur. Les voiles gardent leur classe ; un voile peut border la cage sur une partie seulement. Refus si un voile est inconnu ou exclu, hors de l'anneau, ou si le point n'est dans aucun anneau |
 | `joint`, `doute`, `groupe` | identifiant existant | `verdict` | Décision conservée dans la fiche ; aucun voile n'est inventé par une décision de groupe |
 | `niveau` | `bas`, puis `haut` | `x1` : nom du niveau | Deux lignes obligatoires, sans altitude |
 | `dalle` | `superieure` | `x1` : épaisseur en mètres | Obligatoire si un voile intérieur est gardé |

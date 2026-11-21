@@ -100,7 +100,10 @@ public sealed class FicheValidee
     {
         if (!contenu.TryGetProperty("cages",out var cages) || cages.ValueKind!=JsonValueKind.Array) return [];
         return cages.EnumerateArray().Select(c=>new CageSol(ValidationLot.Chaine(c,"id"),
-            c.GetProperty("contour").EnumerateArray().Select(Point).ToArray())).ToArray();
+            c.GetProperty("contour").EnumerateArray().Select(Point).ToArray(),
+            c.TryGetProperty("voiles",out var v) && v.ValueKind==JsonValueKind.Array
+                ? v.EnumerateArray().Select(x=>x.GetString() ?? throw new ArgumentException("Voile de cage invalide.")).ToArray()
+                : null)).ToArray();
     }
     public string ClasseVoile(string id) => ValidationLot.Chaine(contenu.GetProperty("voiles").EnumerateArray()
         .Single(v=>ValidationLot.Chaine(v,"id")==id),"classement");

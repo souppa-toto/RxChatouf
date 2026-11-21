@@ -87,3 +87,20 @@ Premier essai refusé sans écriture (document actif encore ESSAI_LOT7). Après 
 
 ## S5 — 2026-11-20 06:26
 Contrôles automatiques réussis, mais mesure : **0/104 retrouvés**, 64 inventés, 15 exclus. Analyse de Claude : les types ne sont pas en cause (`AI_` équivalent). Les murs de la référence et de l'essai ont la même forme et la même orientation (angles dominants 26°/116°/127°/37° contre 25°/126°/115°/36°), mais **une translation d'environ (+34,45 ; +145,07) m** sépare les deux (référence x −24,6…40,8, y −117,0…−72,3 ; essai x 9,9…75,2, y 27,9…72,8). L'add-in crée aux coordonnées du DXF dans le repère interne du projet ; la référence n'a pas son origine au même endroit. Aucune décision ne traite ce calage. Question posée à l'utilisateur.
+
+## Sol dessiné par l'utilisateur — relecture du 2026-11-21
+Après S3 avec `RDC-travail-2` (2026-11-20 22:28 : 74 voiles, `sols-rdc` et `sols-r1` créés mais limités à 48,08 m², 9 extrémités libres), l'utilisateur a dessiné le sol du RDC à la main dans `ESSAI_LOT7.rvt` (ouvert, **non enregistré**). Lecture seule `lire_elements` par Claude (77 éléments) comparée à la lecture de fin de S3 :
+- **Nouveau sol** 4158781, `EC_DALLE_BA_20`, `RDC Archi - PH SS1`, une boucle de 35 côtés, **1 107,13 m²**. Chacun des 35 côtés est à 0,100 m de l'axe d'un voile de 20 cm et dans sa longueur : **sol au nu intérieur sur tout le contour**. Le type diffère de la fiche (`EC_DALLE_BA_23` pour `sols-rdc`).
+- **Aucun voile ajouté.** Selon l'utilisateur, un seul voile a été prolongé à la main : V0059 (4158668). La lecture montre pourtant trois voiles modifiés : V0059 et V0065 (4158674) arrivent maintenant à leur coin commun (62,5085 ; 65,394), après un prolongement de 0,32 m et de 0,10 m ; V0045 (4158655) s'est allongé de 0,30 m jusqu'à l'axe de V0046. Explication probable pour V0065 : Revit a raccordé seul les deux voiles quand V0059 a atteint le coin. Pour V0045, situé à environ 30 m de là, la cause n'est pas établie.
+- Les 5 voiles extérieurs qui ne portent pas ce sol (V0001, V0002, V0013, V0021, V0023) entourent la partie de 48,08 m² que le calcul avait fermée seule (x 10 à 20,7 ; y 62,9 à 72,6).
+
+**Ce que le calcul a manqué :**
+1. **Classement.** Six voiles qui portent le sol sont classés `interieur` dans la fiche, donc exclus du réseau (`ContoursSols.cs` ligne 30) : V0029, V0042 et V0046, qui sont les retours des redents (environ 0,5 m et 1,55 m) et se prolongent ensuite à l'intérieur sur une seule ligne du DXF (7,0 à 7,5 m) ; V0048, V0050 et V0053, qui entourent une encoche de 5,46 × 3,39 m laissée hors du sol. Les jonctions en T sont déjà coupées par `Construire` : seul le classement bloque. Un voile peut donc être **en partie façade et en partie intérieur**.
+2. **Deux écarts plus grands que l'épaisseur.** V0045 s'arrête à 0,30 m de l'axe de V0046 ; l'angle V0059/V0065 est ouvert de 0,32 m sur V0059. `Prolonger` limite le prolongement à l'épaisseur du voile (0,20 m) : il ne referme ni l'un ni l'autre.
+
+## S3 avec `RDC-travail-3` — 2026-11-21 19:06 : RÉUSSI
+Corrections D-069 et D-070 installées (18:56, non commitées, DLL identiques au build) ; `ESSAI_LOT7.rvt` identique à `DEPART_RDC.rvt`, ouvert par l'utilisateur. Journal : `sorties/lot7-local-2027/resultats-s3-fiche3.log`.
+- `voiles-essai` 5/5, `voiles-reste` 69/69 (52,0 s, réponse tardive relue par `rapport_lot`), joints et cages 0/0.
+- `sols-rdc` (`EC_DALLE_BA_23`) et `sols-r1` (`EC_DALLE_BA_20`) : 2/2 chacun, **48,08 et 1 109,91 m²**, une boucle chacun. Identique au calcul hors Revit ; la cage CM0001, contre la façade, découpe le contour au nu intérieur (D-063).
+- Contrôles : 0 erreur ; seul écart BIM-COM-001 (mode constructif, à renseigner par l'humain). Lecture : 78 éléments, 0 illisible.
+- Écart restant avec le sol dessiné par l'utilisateur (1 107,13 m²) : les 4 sommets de la cage (D-063 gardé).

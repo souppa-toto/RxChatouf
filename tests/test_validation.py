@@ -374,6 +374,56 @@ class ValidationTests(unittest.TestCase):
         fiche=self.produire(nom='sans_cage')
         self.assertEqual(fiche['cages'],[]); self.assertEqual(fiche['lots']['cages'],[])
 
+    def ajouter_cage_manuelle(self):
+        """Cage absente du brouillon : façade, deux voiles mixtes et un retour intérieur (D-070)."""
+        self.plan['voiles']+=[mur('F001',[20,20],[30,20]),
+                              mur('M001',[21,20],[21,26],'à confirmer'),
+                              mur('M002',[24,20],[24,22.5],'à confirmer'),
+                              mur('M003',[21,22.5],[26,22.5],'à confirmer'),
+                              mur('M004',[22,21],[22,22],'à confirmer')]
+        self.rows += [{'type':'voile','id':'F001','verdict':'exterieur'}]
+        self.rows += [{'type':'voile','id':i,'verdict':'interieur'} for i in ('M001','M002','M003','M004')]
+        self.rows.append({'type':'cage','id':'CM0001','x1':'22,5','y1':'21.2','x2':'F001 M001, M002 M003','verdict':'oui'})
+
+    def test_cage_manuelle_voiles_mixtes(self):
+        self.ajouter_cage_manuelle()
+        fiche=self.produire(nom='cage_manuelle')
+        self.assertEqual(len(fiche['cages']),1); cage=fiche['cages'][0]
+        self.assertEqual(cage['id'],'CM0001'); self.assertEqual(cage['voiles'],['F001','M001','M002','M003'])
+        self.assertEqual(sorted(map(tuple,cage['contour'])),[(21,20),(21,22.5),(24,20),(24,22.5)])
+        portions={p['id']:sorted((tuple(p['debut']),tuple(p['fin']))) for p in cage['portions_bord']}
+        self.assertEqual(portions,{'F001':[(21,20),(24,20)],'M001':[(21,20),(21,22.5)],
+                                   'M002':[(24,20),(24,22.5)],'M003':[(21,22.5),(24,22.5)]})
+        classes={w['id']:w['classement'] for w in fiche['voiles']}
+        self.assertEqual([classes[i] for i in ('F001','M001','M002','M003','M004')],
+                         ['exterieur','interieur','interieur','interieur','interieur'])
+        self.assertEqual(fiche['lots']['cages'],[])
+        self.assertTrue(any(d['type']=='cage' and d['id']=='CM0001' and d['x2']=='F001 M001, M002 M003'
+                            for d in fiche['decisions']))
+        self.assertEqual(verifier_fiche(self.output/'cage_manuelle.json')['nom'],'cage_manuelle')
+
+    def test_cage_manuelle_refus(self):
+        cas=[('inconnu',{'x2':'F001 M001 M002 X999'},'X999'),
+             ('dehors',{'x1':'50','y1':'50'},'aucun anneau'),
+             ('liste',{'x2':'F001 M001 M002 M003 M004'},'M004'),
+             ('verdict',{'verdict':'non'},'verdict oui'),
+             ('identifiant',{'id':'C9'},'cage inconnue')]
+        for nom,changement,message in cas:
+            with self.subTest(nom=nom):
+                self.rows=self.rows[:7]; self.plan['voiles']=self.plan['voiles'][:2]
+                self.ajouter_cage_manuelle(); self.rows[-1].update(changement)
+                with self.assertRaisesRegex(ValueError,message): self.produire(nom='refus_'+nom)
+        with self.subTest(nom='ouvert'):
+            self.rows=self.rows[:7]; self.plan['voiles']=self.plan['voiles'][:2]
+            self.ajouter_cage_manuelle()
+            # M002 s'arrête à 1 m de M003 : au-delà de 1,75 fois l'épaisseur, rien n'est refermé.
+            self.plan['voiles'][-3]=mur('M002',[24,20],[24,21.5],'à confirmer')
+            with self.assertRaisesRegex(ValueError,'aucun anneau'): self.produire(nom='refus_ouvert')
+        with self.subTest(nom='double'):
+            self.rows=self.rows[:7]; self.plan['voiles']=self.plan['voiles'][:2]
+            self.ajouter_cage_manuelle(); self.rows.append(dict(self.rows[-1]))
+            with self.assertRaisesRegex(ValueError,'dupliquée'): self.produire(nom='refus_double')
+
     def test_nom_existant_et_sortie_depot_refuses(self):
         self.produire()
         before={p.name:p.read_bytes() for p in self.output.iterdir()}

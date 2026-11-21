@@ -2,12 +2,14 @@ namespace Chatouf.Revit.Core;
 
 public sealed record SegmentSol(string IdFiche, PointLot Debut, PointLot Fin, double Epaisseur, string Classe);
 public sealed record ZoneSol(string Id, PointLot[] Contour, double DecalageM);
-public sealed record ReglagesContoursSols(double AireMinSol = 1, double Decalage = 0);
+public sealed record ReglagesContoursSols(double AireMinSol = 1, double Decalage = 0, double FacteurProlongement = 1.75);
 public sealed record SolCalcule(PointLot[] Contour, PointLot[][] Tremies, double Surface, double Decalage,
     string[] VoilesBord, string? Zone);
 public sealed record ExtremiteLibreSol(string IdFiche, PointLot Point);
-/// <summary>Cage confirmée sur la fiche : son contour repère et borne l'espace de la trémie.</summary>
-public sealed record CageSol(string Id, PointLot[] Contour);
+/// <summary>Cage confirmée sur la fiche : son contour repère et borne l'espace de la trémie.
+/// <paramref name="Voiles"/> : voiles de bord de la fiche ; un voile intérieur listé borde la cage
+/// sur une partie de sa longueur et entre dans le réseau des cages (D-070).</summary>
+public sealed record CageSol(string Id, PointLot[] Contour, string[]? Voiles = null);
 /// <summary>Partie non créée qu'il faut montrer à l'utilisateur (règle du constat, objet, détail).</summary>
 public sealed record SignalementSol(string Regle, string Objet, string Detail);
 public sealed record ResultatContoursSols(SolCalcule[] Sols, ExtremiteLibreSol[] ExtremitesLibres,
@@ -17,6 +19,10 @@ public sealed record ResultatContoursSols(SolCalcule[] Sols, ExtremiteLibreSol[]
 public static class ContoursSols
 {
     private const double Epsilon = 1e-8;
+    // En mètres : fusion des sommets à moins de 5 mm, au-dessus de la tolérance des courbes Revit.
+    private const double ToleranceFusionSommets = .005;
+    // En mètres : un sommet à moins de 1 mm de la droite de ses voisins est aligné.
+    private const double ToleranceAlignementSommets = .001;
     private sealed record Trait(PointLot A, PointLot B, double Epaisseur, string[] Ids);
     private sealed record Arete(int A, int B, double Epaisseur, string[] Ids);
     private sealed record Face(PointLot[] Contour, Trait[] Bords);
@@ -25,11 +31,12 @@ public static class ContoursSols
     public static ResultatContoursSols Calculer(IReadOnlyList<SegmentSol> segments, IReadOnlyList<ZoneSol> zones,
         ReglagesContoursSols reglages, IReadOnlyList<CageSol>? cagesFiche = null)
     {
-        if (!double.IsFinite(reglages.AireMinSol) || reglages.AireMinSol < 0 || !double.IsFinite(reglages.Decalage))
+        if (!double.IsFinite(reglages.AireMinSol) || reglages.AireMinSol < 0 || !double.IsFinite(reglages.Decalage) ||
+            !double.IsFinite(reglages.FacteurProlongement) || reglages.FacteurProlongement < 1)
             throw new ArgumentException("Réglages de sols invalides.");
-        var utiles = segments.Where(s => s.Classe != "interieur").ToArray();
+        var utiles = segments.ToArray();
         foreach (var s in utiles)
-            if (s.Classe is not ("exterieur" or "joint" or "cage") || string.IsNullOrWhiteSpace(s.IdFiche) ||
+            if (s.Classe is not ("exterieur" or "joint" or "cage" or "interieur") || string.IsNullOrWhiteSpace(s.IdFiche) ||
                 !Fini(s.Debut) || !Fini(s.Fin) || !double.IsFinite(s.Epaisseur) || s.Epaisseur <= 0 || Distance(s.Debut,s.Fin) <= Epsilon)
                 throw new ArgumentException("Segment de voile invalide : " + s.IdFiche);
         if (utiles.Select(s=>s.IdFiche).Distinct(StringComparer.Ordinal).Count()!=utiles.Length)
@@ -43,20 +50,25 @@ public static class ContoursSols
         Trait[] Traits(bool cage) => utiles.Where(s=>(s.Classe=="cage")==cage)
             .Select(s=>new Trait(s.Debut,s.Fin,s.Epaisseur,[s.IdFiche])).ToArray();
         var signalements = new List<SignalementSol>();
-        var enveloppe = Construire(Traits(false), true);
+        var enveloppe = Construire(Traits(false), true, reglages.FacteurProlongement);
+        var idsInterieurs = utiles.Where(s=>s.Classe=="interieur").Select(s=>s.IdFiche).ToHashSet(StringComparer.Ordinal);
         var idsCages = utiles.Where(s=>s.Classe=="cage").Select(s=>s.IdFiche).ToHashSet(StringComparer.Ordinal);
         // Les voiles extérieurs et de joint peuvent fermer une cage (D-063) : réseau commun.
-        var reseauCages = Construire(Traits(false).Concat(Traits(true)).ToArray(), true);
-        var libres = Extremites(enveloppe)
-            .Concat(Extremites(reseauCages).Where(e=>idsCages.Contains(e.IdFiche))).Distinct().ToArray();
-        var faces = Faces(enveloppe).ToArray();
+        // Un voile intérieur listé comme bord d'une cage de la fiche la ferme aussi (D-070).
+        var bordsFiche = (cagesFiche ?? []).SelectMany(c=>c.Voiles ?? []).ToHashSet(StringComparer.Ordinal);
+        var reseauCages = Construire(Traits(false).Where(t=>!t.Ids.All(idsInterieurs.Contains) || t.Ids.Any(bordsFiche.Contains))
+            .Concat(Traits(true)).ToArray(), true, reglages.FacteurProlongement);
+        var complet = Construire(Traits(false).Concat(Traits(true)).ToArray(), true, reglages.FacteurProlongement);
+        var libres = Extremites(complet).Where(e=>!idsInterieurs.Contains(e.IdFiche)).Distinct().ToArray();
+        var faces = FusionnerFaces(enveloppe, idsInterieurs);
         // Une face plus étroite que 0,50 m est l'espace d'un joint : écartée sans signal.
         foreach (var f in faces.Where(f=>Largeur(f.Contour)>=.50-Epsilon && AireSignee(f.Contour)<reglages.AireMinSol))
             signalements.Add(Ecartee(f.Contour,f.Bords,"aire inférieure au seuil"));
         var bases = faces.Where(f=>AireSignee(f.Contour)>=reglages.AireMinSol && Largeur(f.Contour)>=.50-Epsilon)
-            .Select(Decaler).ToArray();
+            .Select(Decaler).Select(NettoyerFace).ToArray();
         // Les cages ne sont pas soumises au seuil d'aire des sols : un petit espace reste une trémie.
-        var trous = Tremies(reseauCages, idsCages, cagesFiche, Construire(Traits(true), true), signalements);
+        var trous = Tremies(reseauCages, idsCages, cagesFiche,
+            Construire(Traits(true), true, reglages.FacteurProlongement), signalements);
         var sols = new List<SolCalcule>();
         foreach (var face in bases) {
             // Découper au nu intérieur est équivalent au découpage des axes par les arêtes
@@ -101,6 +113,69 @@ public static class ContoursSols
         return new(sols.OrderBy(s=>s.Contour.Min(p=>p.X)).ThenBy(s=>s.Contour.Min(p=>p.Y)).ToArray(),libres,signalements.ToArray());
     }
 
+    // Nettoyer les sources une seule fois, avant toute découpe : les frontières communes
+    // des partitions restent alors identiques, y compris leurs petits côtés de zone.
+    private static Face NettoyerFace(Face face)
+    {
+        var contour=face.Contour;
+        var nombre=contour.Length-1;
+        var gardes=Enumerable.Range(0,nombre).ToList();
+        bool Supprimer(int i) {
+            var avant=gardes[(i+gardes.Count-1)%gardes.Count];
+            var apres=gardes[(i+1)%gardes.Count];
+            var a=contour[avant]; var v=Soustraire(contour[apres],a); var carre=Produit(v,v);
+            if(carre<=Epsilon*Epsilon) return false;
+            // Borner aussi l'écart des sommets déjà retirés : les passes successives
+            // ne doivent pas cumuler une dérive supérieure aux 5 mm autorisés.
+            for(var j=(avant+1)%nombre;j!=apres;j=(j+1)%nombre) {
+                var t=Math.Clamp(Produit(Soustraire(contour[j],a),v)/carre,0,1);
+                if(Distance(contour[j],Ajouter(a,Multiplier(v,t)))>=ToleranceFusionSommets) return false;
+            }
+            gardes.RemoveAt(i); return true;
+        }
+        while(gardes.Count>3) {
+            var retire=false;
+            // Inclure le dernier côté vers le premier sommet, sans son doublon de fermeture.
+            for(var i=0;i<gardes.Count;i++) {
+                var suivant=(i+1)%gardes.Count;
+                if(Distance(contour[gardes[i]],contour[gardes[suivant]])<ToleranceFusionSommets && Supprimer(suivant)) {
+                    retire=true; break;
+                }
+            }
+            if(retire) continue;
+            for(var i=0;i<gardes.Count;i++) {
+                var avant=contour[gardes[(i+gardes.Count-1)%gardes.Count]];
+                var point=contour[gardes[i]]; var apres=contour[gardes[(i+1)%gardes.Count]];
+                var v=Soustraire(apres,avant); var longueur=Distance(avant,apres);
+                var projection=Produit(Soustraire(point,avant),v);
+                // Ne pas confondre un alignement avec un aller-retour sur la même droite.
+                if(longueur>Epsilon && projection>=0 && projection<=longueur*longueur &&
+                    Math.Abs(Croix(v,Soustraire(point,avant)))/longueur<ToleranceAlignementSommets && Supprimer(i)) {
+                    retire=true; break;
+                }
+            }
+            if(!retire) break;
+        }
+        var resultat=Fermer(gardes.Select(i=>contour[i]).ToArray());
+        if(Math.Sign(AireSignee(resultat))!=Math.Sign(AireSignee(contour)) ||
+            Enumerable.Range(0,resultat.Length-1).Any(i=>Distance(resultat[i],resultat[i+1])<ToleranceFusionSommets))
+            throw new ArgumentException("Contour impossible à nettoyer dans la tolérance de 5 mm.");
+        ValidationLot.Contours(resultat,[]);
+        var bords=new List<Trait>();
+        for(var i=0;i<gardes.Count;i++) {
+            var debut=gardes[i]; var fin=gardes[(i+1)%gardes.Count];
+            var ids=new HashSet<string>(StringComparer.Ordinal); var epaisseur=0.0;
+            // Chaque nouveau côté remplace la chaîne d'origine entre ses deux sommets.
+            // Conserver tous ses voiles et la plus grande épaisseur, comme Construire.
+            // Après Decaler, les épaisseurs sont nulles : ne pas décaler une seconde fois.
+            for(var j=debut;j!=fin;j=(j+1)%nombre) {
+                ids.UnionWith(face.Bords[j].Ids); epaisseur=Math.Max(epaisseur,face.Bords[j].Epaisseur);
+            }
+            bords.Add(new(resultat[i],resultat[i+1],epaisseur,ids.OrderBy(id=>id,StringComparer.Ordinal).ToArray()));
+        }
+        return new(resultat,bords.ToArray());
+    }
+
     private static string Texte(double v) => v.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
     private static SignalementSol Ecartee(PointLot[] contour, IEnumerable<Trait> bords, string motif)
     {
@@ -116,19 +191,21 @@ public static class ContoursSols
         var faces=Faces(reseau).ToArray();
         // Repères : contours des cages de la fiche ; à défaut, intérieur des anneaux fermés de voiles de cage.
         var reperes=cagesFiche is not null
-            ? cagesFiche.Select(c=>(Id:c.Id,Point:Repere(Fermer(c.Contour)),Contour:(PointLot[]?)Fermer(c.Contour))).ToArray()
-            : Faces(cagesSeules).Select((f,i)=>(Id:"anneau-"+(i+1),Point:Repere(f.Contour),Contour:(PointLot[]?)null)).ToArray();
+            ? cagesFiche.Select(c=>(Id:c.Id,Point:Repere(Fermer(c.Contour)),Contour:(PointLot[]?)Fermer(c.Contour),
+                Voiles:(c.Voiles ?? []).ToHashSet(StringComparer.Ordinal))).ToArray()
+            : Faces(cagesSeules).Select((f,i)=>(Id:"anneau-"+(i+1),Point:Repere(f.Contour),Contour:(PointLot[]?)null,
+                Voiles:new HashSet<string>(StringComparer.Ordinal))).ToArray();
         var retenues=new List<Face>();
-        foreach (var (id,point,contour) in reperes) {
+        foreach (var (id,point,contour,voiles) in reperes) {
             var face=faces.Where(f=>Dedans(point,f.Contour)).OrderBy(f=>AireSignee(f.Contour)).FirstOrDefault();
-            if (face is null || !face.Bords.Any(b=>b.Ids.Any(idsCages.Contains)) ||
+            if (face is null || !face.Bords.Any(b=>b.Ids.Any(i=>idsCages.Contains(i) || voiles.Contains(i))) ||
                 (contour is not null && !CorrespondACage(face,contour))) {
                 signalements.Add(new("SOL-CAGE",id,"Cage sans espace fermé par ses voiles : aucune trémie créée."));
                 continue;
             }
             if (!retenues.Contains(face)) retenues.Add(face);
         }
-        return retenues.Select(Decaler).ToArray();
+        return retenues.Select(Decaler).Select(NettoyerFace).ToArray();
     }
 
     private static bool CorrespondACage(Face face, PointLot[] contour)
@@ -197,22 +274,22 @@ public static class ContoursSols
         var t=Produit(Soustraire(p,a),v)/(l*l);
         return t>=-Epsilon/l && t<=1+Epsilon/l && Math.Abs(Croix(v,Soustraire(p,a)))/l<=Epsilon;
     }
-    private static Trait[] Prolonger(Trait[] source)
+    private static Trait[] Prolonger(Trait[] source, double facteur)
     {
         var resultat=source.ToArray();
         for(var i=0;i<source.Length;i++) {
             PointLot Prolongement(PointLot extremite, PointLot oppose) {
                 if(source.Where((_,j)=>j!=i).Any(s=>SurTrait(extremite,s.A,s.B))) return extremite;
-                var choix=extremite; var distance=source[i].Epaisseur;
+                var choix=extremite; var distance=facteur*source[i].Epaisseur;
                 foreach(var s in source.Where((_,j)=>j!=i)) {
                     if(!Intersection(oppose,extremite,s.A,s.B,out var t,out var u) || t<1 || u < -Epsilon || u>1+Epsilon) continue;
                     var p=Ajouter(oppose,Multiplier(Soustraire(extremite,oppose),t)); var ecart=Distance(extremite,p);
-                    if(ecart<distance) { choix=p; distance=ecart; }
+                    if(ecart<=distance+Epsilon) { choix=p; distance=ecart; }
                 }
                 if(choix!=extremite) return choix;
                 // Angle ouvert : les deux voiles s'arrêtent avant le coin. Chacun est prolongé jusqu'au point
                 // de rencontre de leurs axes si ce point est, pour chacun, au-delà de son extrémité libre et
-                // à moins de son épaisseur. La règle est symétrique : l'autre voile fait le même calcul.
+                // dans la limite du facteur multiplié par son épaisseur. La règle reste symétrique.
                 for(var j=0;j<source.Length;j++) {
                     if(j==i) continue;
                     var s=source[j];
@@ -221,7 +298,7 @@ public static class ContoursSols
                         if(!Intersection(oppose,extremite,autre,bout,out var t,out var u) || t<1 || u<1) continue;
                         var p=Ajouter(oppose,Multiplier(Soustraire(extremite,oppose),t));
                         var ecart=Distance(extremite,p);
-                        if(ecart<distance && Distance(bout,p)<s.Epaisseur) { choix=p; distance=ecart; }
+                        if(ecart<=distance+Epsilon && Distance(bout,p)<=facteur*s.Epaisseur+Epsilon) { choix=p; distance=ecart; }
                     }
                 }
                 return choix;
@@ -230,9 +307,9 @@ public static class ContoursSols
         }
         return resultat;
     }
-    private static Graphe Construire(Trait[] source, bool ajuster)
+    private static Graphe Construire(Trait[] source, bool ajuster, double facteur = 1)
     {
-        var traits=ajuster ? Prolonger(source) : source;
+        var traits=ajuster ? Prolonger(source, facteur) : source;
         var coupes=traits.Select(s=>new List<PointLot>{s.A,s.B}).ToArray();
         for(var i=0;i<traits.Length;i++) for(var j=i+1;j<traits.Length;j++) {
             var a=traits[i]; var b=traits[j];
@@ -316,6 +393,25 @@ public static class ContoursSols
             var boucle=Fermer(points);
             if(AireSignee(boucle)>Epsilon) yield return new(boucle,bords.ToArray());
         }
+    }
+    private static Face[] FusionnerFaces(Graphe g, HashSet<string> idsInterieurs)
+    {
+        var faces=Faces(g).ToArray();
+        var cotesBornes=faces.SelectMany(f=>f.Bords).Select(b=>(b.A,b.B)).ToHashSet();
+        bool SeparatriceInterieure(Arete e) {
+            if(!e.Ids.All(idsInterieurs.Contains)) return false;
+            var a=g.Points[e.A]; var b=g.Points[e.B];
+            if(cotesBornes.Contains((a,b)) && cotesBornes.Contains((b,a))) return true;
+            // Un anneau disjoint dans une face a aussi deux côtés bornés : le parcours
+            // des cycles ne représente pas explicitement le trou de la face qui l'entoure.
+            var milieu=Multiplier(Ajouter(a,b),.5);
+            return faces.Any(f=>!f.Bords.Any(t=>(t.A==a && t.B==b) || (t.A==b && t.B==a)) &&
+                Dedans(milieu,f.Contour));
+        }
+        // Retirer uniquement ces séparations conserve la planarité et les épaisseurs/IDs
+        // des vrais bords. Faces élimine déjà les branches libres avant son parcours.
+        var bords=g.Aretes.Where(e=>!SeparatriceInterieure(e)).ToArray();
+        return bords.Length==g.Aretes.Length ? faces : Faces(g with { Aretes=bords }).ToArray();
     }
     private static Face Decaler(Face face)
     {

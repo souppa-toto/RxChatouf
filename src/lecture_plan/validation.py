@@ -162,7 +162,14 @@ def decisions_lire(path,draft,draft_hash):
                 texte(row['y1'],'type Revit')
                 key=(kind,str(float(thickness))+':'+classe)
             exiger(key not in rows,f'Décision dupliquée : {kind} {ident}.')
-            if kind in known: exiger(ident in known[kind],f'{kind} inconnu : {ident}.')
+            manuelle=kind=='cage' and ident not in known['cage']
+            if manuelle:
+                exiger(re.fullmatch(r'CM\d{4}',ident) is not None,
+                       f'cage inconnue : {ident} ; une cage déclarée à la main porte un identifiant CM0001, CM0002…')
+                exiger(verdict=='oui',ident+' : une cage déclarée à la main exige le verdict oui.')
+                for col in ('x1','y1'): nombre(row[col],ident+' '+col,csv_value=True)
+                texte(row['x2'],ident+' : voiles de bord (colonne x2)')
+            elif kind in known: exiger(ident in known[kind],f'{kind} inconnu : {ident}.')
             if kind=='voile':
                 verifier_geometrie_csv(row,known['voile'][ident])
                 exiger(verdict in ('','oui','non')+CLASSES,f'{ident} : verdict de voile inconnu.')
@@ -176,6 +183,7 @@ def decisions_lire(path,draft,draft_hash):
             if kind in ('niveau','dalle','type','classe_defaut','sol'): clean['x1']=row['x1'].strip()
             if kind in ('sol','type'): clean.update(y1=row['y1'].strip(),x2=row['x2'].strip())
             if kind=='type': clean['x2']=classe
+            if manuelle: clean.update(x1=row['x1'].strip(),y1=row['y1'].strip(),x2=row['x2'].strip())
             if row['remarque'].strip(): clean['remarque']=row['remarque'].strip()
             rows[key]=clean; recorded.append(clean)
     return rows,sorted(recorded,key=lambda r:(r['type'],r['id'],r.get('x1',''),r.get('x2','')))
@@ -380,6 +388,83 @@ def cages_finales(cages,children):
     return result
 
 
+# Même limite de prolongement que le calcul des sols (D-069) : 1,75 fois l'épaisseur.
+FACTEUR_PROLONGEMENT_CAGE = 1.75
+
+
+def cage_manuelle(row,kept):
+    """Cage absente du brouillon : plus petit anneau des voiles listés autour du point (D-070).
+
+    Les axes sont prolongés de 1,75 fois leur épaisseur pour se rejoindre ; les bouts
+    pendants sont retirés. La classe des voiles ne change pas.
+    """
+    ident=row['id']
+    p=(nombre(row['x1'],ident+' x1',csv_value=True),nombre(row['y1'],ident+' y1',csv_value=True))
+    ids=[i for i in re.split(r'[\s,]+',row['x2'].strip()) if i]
+    exiger(len(ids)>=2 and len(ids)==len(set(ids)),ident+' : au moins deux voiles de bord distincts attendus.')
+    walls=[]
+    for i in ids:
+        exiger(i in kept,ident+' : voile de bord inconnu ou exclu '+i)
+        walls.append(kept[i])
+    nodes=[]
+    def node(q):
+        for k,r in enumerate(nodes):
+            if math.dist(q,r)<=1e-6: return k
+        nodes.append(q); return len(nodes)-1
+    segs=[]
+    for w in walls:
+        a,b=(tuple(v) for v in w['axe']); length=math.dist(a,b); u=tuple(v/length for v in sub(b,a))
+        e=FACTEUR_PROLONGEMENT_CAGE*nombre(w['epaisseur'],w['id']+' épaisseur')
+        segs.append((w['id'],tuple(a[k]-e*u[k] for k in (0,1)),tuple(b[k]+e*u[k] for k in (0,1))))
+    def param(q,a,b):
+        v=sub(b,a); return sum(x*y for x,y in zip(sub(q,a),v))/sum(x*x for x in v)
+    edges={}
+    for i,(wid,a,b) in enumerate(segs):
+        cuts=[a,b]
+        for j,(_,c,d) in enumerate(segs):
+            if i==j: continue
+            hit=intersection(a,b,c,d)
+            if hit is not None:
+                if distance_segment(hit,a,b)<=1e-6 and distance_segment(hit,c,d)<=1e-6: cuts.append(hit)
+            else:  # Axes parallèles : seuls les axes confondus se coupent.
+                cuts += [q for q in (c,d) if distance_segment(q,a,b)<=1e-6]
+        ordered=sorted({node(q) for q in cuts},key=lambda k:param(nodes[k],a,b))
+        for m,n in zip(ordered,ordered[1:]):
+            if m!=n: edges.setdefault(frozenset((m,n)),set()).add(wid)
+    neighbours={}
+    for key in edges:
+        m,n=tuple(key); neighbours.setdefault(m,set()).add(n); neighbours.setdefault(n,set()).add(m)
+    pending=[k for k,v in neighbours.items() if len(v)<2]
+    while pending:  # Retirer les bouts pendants, prolongements compris.
+        k=pending.pop()
+        for n in neighbours.pop(k,set()):
+            edges.pop(frozenset((k,n)),None)
+            if n in neighbours:
+                neighbours[n].discard(k)
+                if len(neighbours[n])<2: pending.append(n)
+    angle=lambda m,n:math.atan2(nodes[n][1]-nodes[m][1],nodes[n][0]-nodes[m][0])
+    order={k:sorted(v,key=lambda n:angle(k,n)) for k,v in neighbours.items()}
+    seen=set(); faces=[]
+    for m in order:
+        for n in order[m]:
+            if (m,n) in seen: continue
+            face=[]; start=(m,n)
+            while (m,n) not in seen:
+                seen.add((m,n)); face.append(m)
+                around=order[n]; m,n=n,around[(around.index(m)-1)%len(around)]
+            m,n=start
+            poly=[nodes[k] for k in face]
+            if aire(poly)>EPS and dedans(p,poly): faces.append((aire(poly),face))
+    exiger(faces,ident+" : le point n'est dans aucun anneau fermé formé par les voiles listés.")
+    face=min(faces)[1]
+    portions=[]; bords=set()
+    for m,n in zip(face,face[1:]+face[:1]):
+        for wid in sorted(edges[frozenset((m,n))]):
+            portions.append({'id':wid,'debut':nodes[m],'fin':nodes[n]}); bords.add(wid)
+    exiger(bords==set(ids),ident+" : voiles listés hors de l'anneau : "+', '.join(sorted(set(ids)-bords)))
+    return {'id':ident,'voiles_bord':sorted(ids),'portions_bord':portions,'contour':[nodes[k] for k in face]}
+
+
 def voisins_joint(first,second):
     """Axes parallèles, recouvrement positif, écart inférieur à 1,50 m."""
     if not paralleles_joint(first,second): return False
@@ -460,6 +545,7 @@ def construire(draft,rows,decisions,nom,draft_hash,zones):
     exiger(default is None or default in ('interieur','exterieur'),'classe_defaut : interieur ou exterieur attendu.')
     garder_vides=('voiles_sans_verdict','oui') in rows
     confirmed=[c for ident,c in sorted(cages.items()) if rows.get(('cage',ident),{}).get('verdict')=='oui']
+    manuelles=[r for (kind,ident),r in sorted(rows.items()) if kind=='cage' and ident not in cages]
     confirmed_ids={v for c in confirmed for v in c['voiles_bord']}
     ouverts=[]; kept=[]
     for ident,w in sorted(walls.items()):
@@ -482,6 +568,8 @@ def construire(draft,rows,decisions,nom,draft_hash,zones):
         exiger(nombre(w.get('epaisseur'),ident+' épaisseur')>0,ident+' : épaisseur non positive.')
         a,b=segment(*w['axe'],ident,minimum=.30)
         kept.append(dict(w,axe=[a,b],classement=selected))
+    kept_by_id={w['id']:w for w in kept}
+    confirmed=confirmed+[cage_manuelle(r,kept_by_id) for r in manuelles]
     joints=joints_confirmes(kept)
     joint_walls=[w for w in kept if w['classement']=='joint']
     for ident,marker in sorted(markers.items()):
