@@ -481,6 +481,28 @@ def voisins_joint(first,second):
     return True
 
 
+# En mètres : écart maximal dans l'axe entre deux voiles de joint alignés bout à
+# bout, séparés par une ouverture que la ligne du joint franchit (D-072).
+ECART_MAX_JOINT_ALIGNE = 3.0
+# En mètres : marge sur l'écart en travers de deux voiles de joint alignés. Un voile
+# décalé d'exactement son épaisseur (faces alignées) dépasse souvent cette épaisseur
+# de quelques dixièmes de millimètre dans le plan.
+TOLERANCE_JOINT_ALIGNE = 0.01
+
+
+def alignes_joint(first,second):
+    """Axes parallèles à 2° près, bout à bout : écart en travers au plus égal à la
+    plus grande épaisseur des deux plus TOLERANCE_JOINT_ALIGNE, écart dans l'axe
+    d'au plus ECART_MAX_JOINT_ALIGNE."""
+    if not paralleles_joint(first,second): return False
+    a,b=first['axe']; c,d=second['axe']
+    length=math.dist(a,b); u=tuple(v/length for v in sub(b,a)); n=(-u[1],u[0])
+    largest=max(first['epaisseur'],second['epaisseur'])
+    if max(abs(sum(x*y for x,y in zip(sub(p,a),n))) for p in (c,d))>largest+TOLERANCE_JOINT_ALIGNE+EPS: return False
+    start,end=sorted(sum(x*y for x,y in zip(sub(p,a),u)) for p in (c,d))
+    return max(0,start-length,-end)<=ECART_MAX_JOINT_ALIGNE+EPS
+
+
 def joints_confirmes(kept):
     """Groupes connexes des seuls voiles ayant reçu le verdict joint."""
     pending=sorted((w for w in kept if w['classement']=='joint'),key=lambda w:w['id'])
@@ -490,7 +512,8 @@ def joints_confirmes(kept):
         while changed:
             changed=False
             for other in pending[:]:
-                if any(voisins_joint(w,other) for w in group):
+                if any(voisins_joint(w,other) or alignes_joint(w,other) or alignes_joint(other,w)
+                       for w in group):
                     group.append(other); pending.remove(other); changed=True
         ident=f'JC{len(result)+1:04d}'
         reference=min(group,key=lambda w:(-math.dist(*w['axe']),w['id']))
@@ -502,10 +525,10 @@ def joints_confirmes(kept):
         middle=(min(across)+max(across))/2
         axis=[tuple(a[k]+t*u[k]+middle*n[k] for k in (0,1)) for t in (min(along),max(along))]
         ids=sorted(w['id'] for w in group)
-        trace,cuts,unbounded=tracer_joint(kept,axis,ids)
+        trace,cuts,unbounded,linked=tracer_joint(kept,axis,ids,raccorder=True)
         exiger(not unbounded,ident+' : Tracé du joint non borné à 30 m.')
         segment(*trace,ident)
-        result.append({'id':ident,'voiles':ids,'trace':trace,'voiles_coupes':cuts})
+        result.append({'id':ident,'voiles':ids,'trace':trace,'voiles_coupes':cuts,'voiles_raccordes':linked})
     return result
 
 
@@ -516,9 +539,22 @@ def joints_finales(joints,children):
         trace=joint['trace']
         cuts=sorted(w['id'] for ident in joint['voiles_coupes'] for w in children[ident]
                     if any(distance_segment(p,*trace)<=EPS for p in (w['debut'],w['fin'])))
-        result.append({'id':joint['id'],'trace':trace,'voiles_coupes':cuts,
-                       'voiles':sorted(w['id'] for ident in joint['voiles'] for w in children[ident])})
+        item={'id':joint['id'],'trace':trace,'voiles_coupes':cuts,
+              'voiles':sorted(w['id'] for ident in joint['voiles'] for w in children[ident])}
+        # Voiles terminaux raccordés : le morceau qui touche un bout du tracé.
+        linked=sorted(w['id'] for ident in joint.get('voiles_raccordes',[]) for w in children[ident]
+                      if any(raccord_joint(p,w['debut'],w['fin'],w['epaisseur']) for p in trace))
+        if linked: item['voiles_raccordes']=linked
+        result.append(item)
     return result
+
+
+def raccord_joint(p,a,b,epaisseur,tolerance=EPS):
+    """Bout de tracé sur la droite de l'axe a-b, à au plus une demi-épaisseur du segment."""
+    length=math.dist(a,b)
+    if length<=EPS: return False
+    u=tuple(v/length for v in sub(b,a))
+    return abs(cross(u,sub(p,a)))<=tolerance and distance_segment(p,a,b)<=epaisseur/2+tolerance
 
 
 def construire(draft,rows,decisions,nom,draft_hash,zones):
@@ -646,10 +682,16 @@ def empreinte_forme(value,label):
 def verifier_joints(fiche,walls):
     used=set()
     for ident,joint in objets_uniques(fiche['joints'],'joints confirmés').items():
-        cles(joint,('id','voiles','trace','voiles_coupes'),ident)
+        # « voiles_raccordes » est facultatif : absent quand aucun bout n'est raccordé.
+        expected=('id','voiles','trace','voiles_coupes')
+        cles(joint,expected+(('voiles_raccordes',) if 'voiles_raccordes' in joint else ()),ident)
         exiger(isinstance(joint['trace'],list) and len(joint['trace'])==2,ident+' : trace invalide.')
         a,b=segment(*joint['trace'],ident)
-        for key in ('voiles','voiles_coupes'):
+        linked=joint.get('voiles_raccordes',[])
+        exiger(isinstance(linked,list) and ('voiles_raccordes' not in joint or linked),
+               ident+' : voiles raccordés invalides.')
+        for key in ('voiles','voiles_coupes','voiles_raccordes'):
+            if key not in joint: continue
             ids=joint[key]
             exiger(isinstance(ids,list) and all(isinstance(i,str) and i in walls for i in ids)
                    and len(ids)==len(set(ids)),ident+' : références de voiles invalides.')
@@ -662,9 +704,17 @@ def verifier_joints(fiche,walls):
             exiger(source not in joint['voiles'] and not paralleles_joint({'axe':[a,b]},axis)
                    and any(distance_segment(p,a,b)<=1e-6 for p in axis['axe']),
                    ident+' : morceau incohérent avec la coupe '+source)
+        for source in linked:
+            w=walls[source]; axis={'axe':[w['debut'],w['fin']]}
+            exiger(source not in joint['voiles'] and source not in joint['voiles_coupes']
+                   and not paralleles_joint({'axe':[a,b]},axis)
+                   and any(raccord_joint(p,w['debut'],w['fin'],w['epaisseur'],1e-6) for p in (a,b)),
+                   ident+' : voile raccordé incohérent '+source)
         for p in (a,b):
             exiger(any(distance_segment(p,walls[i]['debut'],walls[i]['fin'])<=1e-6
-                       for i in joint['voiles_coupes']),ident+' : trace sans voile terminal.')
+                       for i in joint['voiles_coupes']) or
+                   any(raccord_joint(p,walls[i]['debut'],walls[i]['fin'],walls[i]['epaisseur'],1e-6)
+                       for i in linked),ident+' : trace sans voile terminal.')
     exiger(used=={i for i,w in walls.items() if w['classement']=='joint'},'Groupes de joints incomplets.')
     decisions=[d for d in fiche['decisions'] if d['type']=='voile']
     for ident in sorted(used):

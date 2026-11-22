@@ -105,6 +105,20 @@ public sealed class FicheValidee
                 ? v.EnumerateArray().Select(x=>x.GetString() ?? throw new ArgumentException("Voile de cage invalide.")).ToArray()
                 : null)).ToArray();
     }
+    /// <summary>Lignes des joints confirmés de la fiche (D-072) : tracé et plus grande épaisseur de leurs voiles.</summary>
+    public JointSol[] JointsPourSol()
+    {
+        if (!contenu.TryGetProperty("joints",out var joints) || joints.ValueKind!=JsonValueKind.Array) return [];
+        return joints.EnumerateArray().Select(j=> {
+            var id=ValidationLot.Chaine(j,"id");
+            var trace=j.GetProperty("trace");
+            if (trace.ValueKind!=JsonValueKind.Array || trace.GetArrayLength()!=2) throw new ArgumentException("Tracé de joint invalide : "+id);
+            var voiles=j.GetProperty("voiles").EnumerateArray()
+                .Select(x=>x.GetString() ?? throw new ArgumentException("Voile de joint invalide : "+id)).ToArray();
+            if (voiles.Length==0) throw new ArgumentException("Joint sans voile : "+id);
+            return new JointSol(id,Point(trace[0]),Point(trace[1]),voiles.Max(EpaisseurVoile),voiles);
+        }).ToArray();
+    }
     public string ClasseVoile(string id) => ValidationLot.Chaine(contenu.GetProperty("voiles").EnumerateArray()
         .Single(v=>ValidationLot.Chaine(v,"id")==id),"classement");
     public double EpaisseurVoile(string id) => ValidationLot.Nombre(contenu.GetProperty("voiles").EnumerateArray()

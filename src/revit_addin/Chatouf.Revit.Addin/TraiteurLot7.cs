@@ -41,7 +41,7 @@ internal sealed class TraiteurLot7(UIApplication application, Journal journal) :
                 var definition=fiche.Sol(lot);
                 var prerequis=fiche.AutoriserSols(lot,doc.PathName,n=>depot.Lire(fiche.Nom+"-"+n));
                 var segments=RelireVoiles(doc,fiche,prerequis);
-                var calcul=ContoursSols.Calculer(segments,fiche.ZonesPourSol(lot),ReglagesSols(definition.DecalageM),fiche.CagesPourSol());
+                var calcul=ContoursSols.Calculer(segments,fiche.ZonesPourSol(lot),ReglagesSols(definition.DecalageM),fiche.CagesPourSol(),fiche.JointsPourSol());
                 extremites=calcul.ExtremitesLibres; signalements=calcul.Signalements ?? [];
                 sols=calcul.Sols.Select(s=>new SolLot(definition.Type,definition.Niveau,true,s.Contour,s.Tremies,s.Decalage)).ToArray();
                 ids=Enumerable.Range(1,sols.Length).Select(i=>"sol-"+i.ToString("D4",System.Globalization.CultureInfo.InvariantCulture)).ToArray();

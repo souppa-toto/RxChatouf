@@ -25,9 +25,10 @@ static partial class Suite
             Verifier(ecart>=.001,"Sommet aligné conservé");
         }
     }
-    private static ResultatContoursSols CalculSols(IEnumerable<SegmentSol> s, ZoneSol[]? z = null, ReglagesContoursSols? r = null)
+    private static ResultatContoursSols CalculSols(IEnumerable<SegmentSol> s, ZoneSol[]? z = null, ReglagesContoursSols? r = null,
+        JointSol[]? j = null)
     {
-        var calcul = ContoursSols.Calculer(s.ToArray(), z ?? [], r ?? new());
+        var calcul = ContoursSols.Calculer(s.ToArray(), z ?? [], r ?? new(), null, j);
         foreach (var sol in calcul.Sols) {
             ValidationLot.Contours(sol.Contour, sol.Tremies);
             Verifier(ContoursSols.AireSignee(sol.Contour)>0 && sol.Tremies.All(t=>ContoursSols.AireSignee(t)<0), "Orientation");
@@ -40,6 +41,7 @@ static partial class Suite
     {
         await TesterReglesSolsReserve();
         await TesterVoilesMixtesSols();
+        await TesterLignesJointSols();
         var rectangle = AnneauSol(BoucleSol(0,0, 8,0, 8,6, 0,6));
         await Test("sols : zone triangulaire minuscule écartée sans interrompre le calcul", () => {
             var zone=new ZoneSol("coin-minuscule",BoucleSol(-1,-1, 1.244,-1, -1,1.244),.37);
@@ -353,6 +355,90 @@ static partial class Suite
                 // La garde pure permet de tester également la cage non vide sans créer de maquette.
                 foreach(var trace in new TraceLot?[]{null,traces["joints"] with {Lot="cages",DernierControle=new("date","erreur",1,0,0)}})
                     RefusLot(()=>FicheValidee.VerifierPrerequisSol("cages",trace,"document",f.Nom,f.Empreinte));
+            } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+    }
+    private static async Task TesterLignesJointSols()
+    {
+        // Rectangle de façades de 0,20 m ; joint vertical vers x=5 coupé par une ouverture de 1,50 m (D-072).
+        var rectangle=AnneauSol(BoucleSol(0,0, 10,0, 10,8, 0,8),epaisseur:.2);
+        SegmentSol[] Joint(double xBas,double xHaut) => [new("j1",new(xBas,0),new(xBas,3),.2,"joint"),
+            new("j2",new(xHaut,4.5),new(xHaut,8),.2,"joint")];
+        JointSol Ligne(double x,params string[] voiles) => new("JC0001",new(x,0),new(x,8),.2,voiles);
+        await Test("sols : ligne de joint à travers une ouverture, deux sols", () => {
+            var r=CalculSols(rectangle.Concat(Joint(5,5)),j:[Ligne(5,"j1","j2")]);
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Deux sols fermés attendus");
+            foreach(var sol in r.Sols) { PresSol(sol.Surface,4.8*7.8); Verifier(sol.Tremies.Length==0,"Trémie inattendue"); }
+            PresSol(r.Sols[0].Contour.Max(p=>p.X),4.9); PresSol(r.Sols[1].Contour.Min(p=>p.X),5.1);
+            Verifier(r.Sols.All(s=>s.VoilesBord.Contains("j1") && s.VoilesBord.Contains("j2")),"Voiles du joint absents des bords");
+            return Task.CompletedTask;
+        });
+        await Test("sols : voiles de joint décalés en travers ramenés sur la ligne", () => {
+            var r=CalculSols(rectangle.Concat(Joint(5,5.15)),j:[Ligne(5.075,"j1","j2")]);
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Deux sols fermés attendus");
+            PresSol(r.Sols[0].Surface,4.875*7.8); PresSol(r.Sols[1].Surface,4.725*7.8);
+            return Task.CompletedTask;
+        });
+        await Test("sols : voiles de joint décalés d'une épaisseur plus 0,3 mm ramenés sur la ligne", () => {
+            var r=CalculSols(rectangle.Concat(Joint(5,5.2003)),j:[Ligne(5.10015,"j1","j2")]);
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Deux sols fermés attendus");
+            PresSol(r.Sols[0].Surface,4.90015*7.8); PresSol(r.Sols[1].Surface,4.69985*7.8);
+            return Task.CompletedTask;
+        });
+        await Test("sols : sans ligne de joint, l'ouverture laisse un seul sol", () => {
+            var r=CalculSols(rectangle.Concat(Joint(5,5)));
+            Verifier(r.Sols.Length==1,"Comportement sans joint modifié");
+            PresSol(r.Sols[0].Surface,9.8*7.8);
+            Verifier(r.ExtremitesLibres.Select(e=>e.IdFiche).OrderBy(i=>i).SequenceEqual(["j1","j2"]),"Bouts libres des voiles de joint attendus");
+            return Task.CompletedTask;
+        });
+        await Test("sols : ligne confondue avec un voile de joint, résultat inchangé", () => {
+            var plein=rectangle.Append(new SegmentSol("j",new(5,0),new(5,8),.2,"joint")).ToArray();
+            // Paire de voiles de part et d'autre de la ligne : l'espace étroit reste écarté sans signal.
+            var paire=rectangle.Concat([new SegmentSol("g",new(4.8,0),new(4.8,8),.2,"joint"),
+                new SegmentSol("d",new(5.2,0),new(5.2,8),.2,"joint")]).ToArray();
+            foreach(var (voiles,ligne) in new[]{(plein,Ligne(5,"j")),(paire,Ligne(5,"g","d"))}) {
+                var avant=CalculSols(voiles); var apres=CalculSols(voiles,j:[ligne]);
+                Verifier(avant.Sols.Length==2 && apres.Sols.Length==avant.Sols.Length,"Nombre de sols modifié");
+                for(var i=0;i<avant.Sols.Length;i++) {
+                    Verifier(apres.Sols[i].Contour.SequenceEqual(avant.Sols[i].Contour) &&
+                        apres.Sols[i].VoilesBord.SequenceEqual(avant.Sols[i].VoilesBord) &&
+                        Math.Abs(apres.Sols[i].Surface-avant.Sols[i].Surface)<1e-9,"Sol modifié par la ligne");
+                }
+                Verifier(apres.ExtremitesLibres.Length==0 && apres.Signalements!.Length==avant.Signalements!.Length,"Doublon ou face parasite");
+            }
+            return Task.CompletedTask;
+        });
+        await Test("sols : ligne de joint raccordée au coin d'un redent", () => {
+            // Le bout bas de la ligne x=6 passe à 5 cm au-delà de l'about de la façade basse gauche.
+            var redent=AnneauSol(BoucleSol(0,0, 5.95,0, 5.95,-3, 10,-3, 10,8, 0,8),epaisseur:.2)
+                .Append(new SegmentSol("j",new(6,0),new(6,8),.2,"joint")).ToArray();
+            var r=CalculSols(redent,j:[new("JC0001",new(6,0),new(6,8),.2,["j"])]);
+            Verifier(r.Sols.Length==2 && r.ExtremitesLibres.Length==0 && r.Signalements!.Length==0,"Deux sols fermés attendus");
+            PresSol(r.Sols.Sum(s=>s.Surface),CalculSols(redent).Sols.Sum(s=>s.Surface));
+            return Task.CompletedTask;
+        });
+        await Test("sols : lignes de joint invalides refusées", () => {
+            foreach(var ligne in new[]{Ligne(5) with { Epaisseur=0 },Ligne(5) with { Fin=new(5,0) },
+                Ligne(5) with { Id=" " },Ligne(5) with { Debut=new(double.NaN,0) }})
+                RefusLot(()=>ContoursSols.Calculer(rectangle,[],new(),null,[ligne]));
+            return Task.CompletedTask;
+        });
+        await Test("sols : lignes de joint lues dans la fiche", () => {
+            var dossier=DossierTemporaire();
+            try {
+                object Voile(string id,double[] a,double[] b,double e) => new Dictionary<string,object>{["id"]=id,["classement"]="joint",
+                    ["debut"]=a,["fin"]=b,["epaisseur"]=e,["type"]="Type joint",["decalage_bas_m"]=0,["lot"]="joints"};
+                var contenu=new { version_fiche=2,statut="validee",nom="joints",niveaux=new {bas="Bas test",haut="Haut test"},
+                    voiles=new[]{Voile("j1",[5,0],[5,3],.2),Voile("j2",[5.1,4.5],[5.1,8],.25)},
+                    lots=new Dictionary<string,string[]>{["voiles-essai"]=[],["voiles-reste"]=[],["joints"]=["j1","j2"],["cages"]=[]},
+                    joints=new[]{new {id="JC0001",voiles=new[]{"j1","j2"},trace=new[]{new[]{5.05,0},new[]{5.05,8}},voiles_coupes=Array.Empty<string>()}} };
+                var chemin=Path.Combine(dossier,"joints.json"); File.WriteAllText(chemin,JsonSerializer.Serialize(contenu));
+                var f=FicheValidee.Lire(dossier,"joints",Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(chemin))));
+                var ligne=f.JointsPourSol().Single();
+                Verifier(ligne.Id=="JC0001" && ligne.Debut==new PointLot(5.05,0) && ligne.Fin==new PointLot(5.05,8) &&
+                    Math.Abs(ligne.Epaisseur-.25)<1e-12 && ligne.Voiles!.SequenceEqual(["j1","j2"]),"Ligne de joint mal lue");
             } finally { Directory.Delete(dossier,true); }
             return Task.CompletedTask;
         });

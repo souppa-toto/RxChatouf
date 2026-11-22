@@ -468,37 +468,52 @@ def localiser_joint(voiles,joint):
     return dict(joint,trace=trace,voiles_coupes=cuts,voiles_joint_proposes=sorted(ids),trace_non_bornee=unbounded)
 
 
-def tracer_joint(voiles,axe,exclus):
-    """Borner un axe fourni aux seuls voiles de la liste, sans choisir sa provenance."""
+def tracer_joint(voiles,axe,exclus,raccorder=False):
+    """Borner un axe fourni aux seuls voiles de la liste, sans choisir sa provenance.
+
+    Avec ``raccorder`` (validation, D-072), un bout qui passe à moins d'une
+    demi-épaisseur de l'about d'un voile non parallèle (prolongement de son axe
+    au-delà de l'about, coin de redent) est raccordé : ce voile borne le tracé
+    sans être coupé. La fonction renvoie alors aussi les voiles raccordés.
+    """
     reference={'axe':axe}
     a,b=sorted(tuple(p) for p in axe)
     length=math.dist(a,b)
     if length<=EPS: raise ValueError('Axe de joint nul.')
     u=tuple(v/length for v in sub(b,a))
-    crossings=[]
+    crossings=[]; contacts=[]
     for w in sorted(voiles,key=lambda w:w['id']):
         if w['id'] in exclus or paralleles_joint(reference,w): continue
         c,d=w['axe']; other_length=math.dist(c,d)
         if other_length<=EPS: continue
         hit=intersection(a,b,c,d)
-        if hit is None or distance_segment(hit,c,d)>EPS: continue
-        # Un contact avec un about n'est pas une traversée du voile.
-        if min(math.dist(hit,c),math.dist(hit,d))<=EPS: continue
+        if hit is None: continue
         t=sum(x*y for x,y in zip(sub(hit,a),u))
         sine=abs(cross(u,sub(d,c)))/other_length
         half=w['epaisseur']/(2*sine)
-        crossings.append((t,half,w['id']))
+        outside=distance_segment(hit,c,d); about=min(math.dist(hit,c),math.dist(hit,d))
+        # Un contact avec un about n'est pas une traversée du voile.
+        if outside<=EPS and about>EPS: crossings.append((t,half,w['id']))
+        # Raccord : au-delà de l'about d'au plus une demi-épaisseur, ou en deçà
+        # de strictement moins d'une demi-épaisseur.
+        if raccorder and (outside>EPS and outside<=w['epaisseur']/2+EPS
+                          or outside<=EPS and about<w['epaisseur']/2-EPS):
+            contacts.append((t,half,w['id']))
     # Le bout de l'axe peut déjà pénétrer dans le voile terminal.
-    left=[c for c in crossings if -30-EPS<=c[0] and c[0]-c[1]<=EPS]
-    right=[c for c in crossings if c[0]<=length+30+EPS and c[0]+c[1]>=length-EPS]
-    first_left=min(left,key=lambda c:(abs(c[0]),c[2])) if left else None
-    first_right=min(right,key=lambda c:(abs(c[0]-length),c[2])) if right else None
+    candidates=[c+(False,) for c in crossings]+[c+(True,) for c in contacts]
+    left=[c for c in candidates if -30-EPS<=c[0] and c[0]-c[1]<=EPS]
+    right=[c for c in candidates if c[0]<=length+30+EPS and c[0]+c[1]>=length-EPS]
+    # À égalité, le raccord l'emporte : un voile touché près de son about n'est pas coupé.
+    first_left=min(left,key=lambda c:(abs(c[0]),c[2],not c[3])) if left else None
+    first_right=min(right,key=lambda c:(abs(c[0]-length),c[2],not c[3])) if right else None
     lo=first_left[0] if first_left else -30.
     hi=first_right[0] if first_right else length+30.
     trace=[tuple(a[k]+t*u[k] for k in (0,1)) for t in (lo,hi)]
-    cuts=sorted(c[2] for c in crossings if lo-EPS<=c[0]<=hi+EPS)
-    return trace,cuts,(first_left is None or first_right is None
-                       or lo<=-30+EPS or hi>=length+30-EPS)
+    linked=sorted({c[2] for c in (first_left,first_right) if c is not None and c[3]})
+    cuts=sorted(c[2] for c in crossings if lo-EPS<=c[0]<=hi+EPS and c[2] not in linked)
+    unbounded=(first_left is None or first_right is None or lo<=-30+EPS or hi>=length+30-EPS)
+    if raccorder: return trace,cuts,unbounded,linked
+    return trace,cuts,unbounded
 
 
 def enrichir_joints(voiles,joints,config=None):

@@ -13,7 +13,8 @@ import unittest
 from unittest import mock
 
 from lecture_plan.outil import COLUMNS, main, analyser
-from lecture_plan.validation import valider, verifier_fiche, verifier_format, voisins_joint, RACINE_DEPOT
+from lecture_plan.validation import (valider, verifier_fiche, verifier_format, voisins_joint, joints_confirmes,
+                                     RACINE_DEPOT)
 from test_lecture_plan import dxf, entity, line, TEST_CONFIG
 
 
@@ -295,6 +296,92 @@ class ValidationTests(unittest.TestCase):
             {'position':[20,1],'handles_sources':['B']}]}]
         fiche=self.produire()
         self.assertIn({'type':'joint','id':'J1','motif':'Repère JD sans voile de joint confirmé'},fiche['doutes_ouverts'])
+
+    def plan_joint(self,voiles):
+        """Remplacer les voiles du plan : (identifiant, a, b, verdict)."""
+        self.plan['voiles']=[mur(ident,a,b) for ident,a,b,_ in voiles]
+        self.rows=[r for r in self.rows if r['type']!='voile']+[
+            {'type':'voile','id':ident,'verdict':verdict} for ident,_,_,verdict in voiles]
+
+    def voiles_ouverture(self,decalage=.15,ecart=1.5):
+        # Façades en y=0 et y=10 ; deux voiles de joint alignés en x≈6, décalés en
+        # travers, séparés dans l'axe par une ouverture qu'un intérieur traverse.
+        haut=4+ecart
+        return [('V0001',[0,0],[12,0],'oui'),('V0002',[0,10],[12,10],'oui'),
+                ('V0003',[6,0],[6,4],'joint'),('V0004',[6+decalage,haut],[6+decalage,10],'joint'),
+                ('V0005',[2,4+ecart/2],[10,4+ecart/2],'interieur')]
+
+    def test_joint_aligne_franchit_ouverture(self):
+        self.plan_joint(self.voiles_ouverture())
+        fiche=self.produire()
+        self.assertEqual(len(fiche['joints']),1)
+        joint=fiche['joints'][0]
+        self.assertEqual(joint['voiles'],['V0003','V0004'])
+        self.assertEqual(joint['trace'],[[6.075,0],[6.075,10]])
+        self.assertEqual(joint['voiles_coupes'],['V0001a','V0001b','V0002a','V0002b','V0005a','V0005b'])
+        self.assertNotIn('voiles_raccordes',joint)
+        pieces=[w for w in fiche['voiles'] if w['id'].startswith('V0005')]
+        self.assertEqual(len(pieces),2); self.assertEqual(pieces[0]['fin'],[6.075,4.75])
+        self.assertEqual(verifier_fiche(self.output/'fiche_test.json')['comptages']['joints'],2)
+
+    def test_joint_raccorde_au_coin_de_redent(self):
+        # Le bout bas du tracé x=6 passe à 5 cm au-delà de l'about de la façade V0001.
+        self.plan_joint([('V0001',[0,0],[5.95,0],'oui'),('V0002',[5.95,0],[5.95,-3],'oui'),
+                         ('V0003',[5.95,-3],[12,-3],'oui'),('V0004',[0,10],[12,10],'oui'),
+                         ('V0005',[6,0],[6,10],'joint')])
+        fiche=self.produire()
+        joint=fiche['joints'][0]
+        self.assertEqual(joint['trace'],[[6,0],[6,10]])
+        self.assertEqual(joint['voiles_raccordes'],['V0001'])
+        self.assertEqual(joint['voiles_coupes'],['V0004a','V0004b'])
+        self.assertIn('V0001',[w['id'] for w in fiche['voiles']])
+        self.assertIn('V0003',[w['id'] for w in fiche['voiles']])
+        verifier_fiche(self.output/'fiche_test.json')
+        for change in ('absent','coupe','loin'):
+            altered=copy.deepcopy(fiche)
+            if change=='absent': del altered['joints'][0]['voiles_raccordes']
+            elif change=='coupe': altered['joints'][0]['voiles_raccordes']=['V0004a']
+            else: altered['joints'][0]['voiles_raccordes']=['V0003']
+            with self.assertRaises(ValueError): verifier_format(altered)
+        # En deçà de l'about, à moins d'une demi-épaisseur : raccord, pas de morceau court.
+        self.plan['voiles'][0]['axe']=[[0,0],[6.05,0]]
+        self.plan['voiles'][1]['axe']=[[6.05,0],[6.05,-3]]
+        self.plan['voiles'][2]['axe']=[[6.05,-3],[12,-3]]
+        joint=self.produire(nom='en_deca')['joints'][0]
+        self.assertEqual(joint['voiles_raccordes'],['V0001'])
+
+    def test_joint_aligne_refus_gardes(self):
+        voiles=self.voiles_ouverture()
+        voiles[1]=voiles[1][:3]+('non',)
+        self.plan_joint(voiles)
+        with self.assertRaisesRegex(ValueError,'JC0001.*non borné'): self.produire()
+        # Écart dans l'axe au-delà du seuil : deux joints, chacun borné par l'intérieur.
+        self.plan_joint(self.voiles_ouverture(decalage=0,ecart=3.5))
+        fiche=self.produire(nom='deux_joints')
+        self.assertEqual([j['voiles'] for j in fiche['joints']],[['V0003'],['V0004']])
+        self.assertEqual(fiche['joints'][0]['trace'],[[6,0],[6,5.75]])
+        self.assertEqual(fiche['joints'][1]['trace'],[[6,5.75],[6,10]])
+        # Décalage en travers supérieur à la plus grande épaisseur : pas de réunion.
+        self.plan_joint(self.voiles_ouverture(decalage=.35))
+        self.assertEqual(len(self.produire(nom='decales')['joints']),2)
+
+    def test_joint_aligne_decale_d_une_epaisseur(self):
+        # Faces alignées : décalage d'une épaisseur plus 0,3 mm, ouverture traversée.
+        self.plan_joint(self.voiles_ouverture(decalage=.2003))
+        fiche=self.produire()
+        self.assertEqual(len(fiche['joints']),1)
+        joint=fiche['joints'][0]
+        self.assertEqual(joint['voiles'],['V0003','V0004'])
+        self.assertEqual(joint['trace'],[[6.10015,0],[6.10015,10]])
+        self.assertEqual([i for i in joint['voiles_coupes'] if i.startswith('V0005')],['V0005a','V0005b'])
+        self.assertEqual([w['id'] for w in fiche['voiles'] if w['id'].startswith('V0005')],['V0005a','V0005b'])
+        verifier_fiche(self.output/'fiche_test.json')
+        # Une épaisseur plus 2 cm : deux joints, qui coupent l'intérieur à 0,22 m d'intervalle.
+        voiles=self.voiles_ouverture(decalage=.22)
+        kept=[dict(mur(i,a,b),classement='joint' if v=='joint' else 'exterieur') for i,a,b,v in voiles]
+        self.assertEqual([j['voiles'] for j in joints_confirmes(kept)],[['V0003'],['V0004']])
+        self.plan_joint(voiles)
+        with self.assertRaisesRegex(ValueError,'V0005b.*0,30'): self.produire(nom='plus_deux_cm')
 
     def test_lot_joints_et_limite_essai(self):
         self.ajouter_voile_joint()

@@ -10,6 +10,10 @@ public sealed record ExtremiteLibreSol(string IdFiche, PointLot Point);
 /// <paramref name="Voiles"/> : voiles de bord de la fiche ; un voile intérieur listé borde la cage
 /// sur une partie de sa longueur et entre dans le réseau des cages (D-070).</summary>
 public sealed record CageSol(string Id, PointLot[] Contour, string[]? Voiles = null);
+/// <summary>Ligne d'un joint confirmé de la fiche (D-072) : tracé d'une façade à l'autre, ouvertures comprises.
+/// <paramref name="Epaisseur"/> : plus grande épaisseur des voiles du joint ; <paramref name="Voiles"/> : ses voiles.
+/// La ligne sépare les sols comme un voile de joint ; elle ne crée aucun élément Revit.</summary>
+public sealed record JointSol(string Id, PointLot Debut, PointLot Fin, double Epaisseur, string[]? Voiles = null);
 /// <summary>Partie non créée qu'il faut montrer à l'utilisateur (règle du constat, objet, détail).</summary>
 public sealed record SignalementSol(string Regle, string Objet, string Detail);
 public sealed record ResultatContoursSols(SolCalcule[] Sols, ExtremiteLibreSol[] ExtremitesLibres,
@@ -23,13 +27,17 @@ public static class ContoursSols
     private const double ToleranceFusionSommets = .005;
     // En mètres : un sommet à moins de 1 mm de la droite de ses voisins est aligné.
     private const double ToleranceAlignementSommets = .001;
+    // En mètres : marge pour ramener un voile de joint sur sa ligne, même valeur que
+    // TOLERANCE_JOINT_ALIGNE de la validation. Deux voiles décalés d'exactement une épaisseur
+    // placent la ligne médiane à une demi-épaisseur pile de chacun, à quelques dixièmes de mm près.
+    private const double ToleranceLigneJoint = .01;
     private sealed record Trait(PointLot A, PointLot B, double Epaisseur, string[] Ids);
     private sealed record Arete(int A, int B, double Epaisseur, string[] Ids);
     private sealed record Face(PointLot[] Contour, Trait[] Bords);
     private sealed record Graphe(PointLot[] Points, Arete[] Aretes);
 
     public static ResultatContoursSols Calculer(IReadOnlyList<SegmentSol> segments, IReadOnlyList<ZoneSol> zones,
-        ReglagesContoursSols reglages, IReadOnlyList<CageSol>? cagesFiche = null)
+        ReglagesContoursSols reglages, IReadOnlyList<CageSol>? cagesFiche = null, IReadOnlyList<JointSol>? jointsFiche = null)
     {
         if (!double.IsFinite(reglages.AireMinSol) || reglages.AireMinSol < 0 || !double.IsFinite(reglages.Decalage) ||
             !double.IsFinite(reglages.FacteurProlongement) || reglages.FacteurProlongement < 1)
@@ -47,10 +55,22 @@ public static class ContoursSols
             if (string.IsNullOrWhiteSpace(z.Id) || !double.IsFinite(z.DecalageM)) throw new ArgumentException("Zone invalide.");
             ValidationLot.Contours(Fermer(z.Contour), []);
         }
+        var joints = (jointsFiche ?? []).ToArray();
+        foreach (var j in joints)
+            if (string.IsNullOrWhiteSpace(j.Id) || !Fini(j.Debut) || !Fini(j.Fin) || !double.IsFinite(j.Epaisseur) ||
+                j.Epaisseur <= 0 || Distance(j.Debut,j.Fin) <= Epsilon)
+                throw new ArgumentException("Ligne de joint invalide : " + j.Id);
+        // Les voiles d'un joint posés dans la bande de sa ligne y sont ramenés : la ligne et ces voiles
+        // forment alors un même trait, sans doublon ni face parasite, et le bout d'un voile qui aboutit
+        // dans une ouverture se raccorde à la ligne qui le prolonge (D-072).
+        utiles = utiles.Select(s=>Projeter(s,joints)).ToArray();
+        // Voiles portés par chaque ligne : ceux de la fiche, à défaut l'identifiant du joint.
+        var lignes = joints.Select(j=>new Trait(j.Debut,j.Fin,j.Epaisseur,
+            j.Voiles is { Length: >0 } ? j.Voiles.Distinct(StringComparer.Ordinal).ToArray() : [j.Id])).ToArray();
         Trait[] Traits(bool cage) => utiles.Where(s=>(s.Classe=="cage")==cage)
             .Select(s=>new Trait(s.Debut,s.Fin,s.Epaisseur,[s.IdFiche])).ToArray();
         var signalements = new List<SignalementSol>();
-        var enveloppe = Construire(Traits(false), true, reglages.FacteurProlongement);
+        var enveloppe = Construire(Traits(false).Concat(lignes).ToArray(), true, reglages.FacteurProlongement);
         var idsInterieurs = utiles.Where(s=>s.Classe=="interieur").Select(s=>s.IdFiche).ToHashSet(StringComparer.Ordinal);
         var idsCages = utiles.Where(s=>s.Classe=="cage").Select(s=>s.IdFiche).ToHashSet(StringComparer.Ordinal);
         // Les voiles extérieurs et de joint peuvent fermer une cage (D-063) : réseau commun.
@@ -58,7 +78,7 @@ public static class ContoursSols
         var bordsFiche = (cagesFiche ?? []).SelectMany(c=>c.Voiles ?? []).ToHashSet(StringComparer.Ordinal);
         var reseauCages = Construire(Traits(false).Where(t=>!t.Ids.All(idsInterieurs.Contains) || t.Ids.Any(bordsFiche.Contains))
             .Concat(Traits(true)).ToArray(), true, reglages.FacteurProlongement);
-        var complet = Construire(Traits(false).Concat(Traits(true)).ToArray(), true, reglages.FacteurProlongement);
+        var complet = Construire(Traits(false).Concat(Traits(true)).Concat(lignes).ToArray(), true, reglages.FacteurProlongement);
         var libres = Extremites(complet).Where(e=>!idsInterieurs.Contains(e.IdFiche)).Distinct().ToArray();
         var faces = FusionnerFaces(enveloppe, idsInterieurs);
         // Une face plus étroite que 0,50 m est l'espace d'un joint : écartée sans signal.
@@ -111,6 +131,23 @@ public static class ContoursSols
             }
         }
         return new(sols.OrderBy(s=>s.Contour.Min(p=>p.X)).ThenBy(s=>s.Contour.Min(p=>p.Y)).ToArray(),libres,signalements.ToArray());
+    }
+
+    // Ramener sur la ligne d'un joint un voile de ce joint parallèle à 2° près et dont les deux bouts
+    // sont dans la demi-épaisseur de la bande (plus ToleranceLigneJoint) : son bord devient le nu de la bande. Un voile plus éloigné
+    // (paire de voiles de part et d'autre du joint) garde sa place ; l'espace étroit est écarté sans signal.
+    private static SegmentSol Projeter(SegmentSol s, JointSol[] joints)
+    {
+        if (s.Classe!="joint") return s;
+        foreach (var j in joints) {
+            if (j.Voiles is { Length: >0 } && !j.Voiles.Contains(s.IdFiche,StringComparer.Ordinal)) continue;
+            var v=Soustraire(j.Fin,j.Debut); var l=Distance(j.Debut,j.Fin); var w=Soustraire(s.Fin,s.Debut);
+            if (Math.Abs(Croix(v,w))/(l*Distance(s.Debut,s.Fin))>Math.Sin(2*Math.PI/180)+Epsilon) continue;
+            if (new[]{s.Debut,s.Fin}.Any(p=>Math.Abs(Croix(v,Soustraire(p,j.Debut)))/l>j.Epaisseur/2+ToleranceLigneJoint+Epsilon)) continue;
+            PointLot Pied(PointLot p) => Ajouter(j.Debut,Multiplier(v,Produit(Soustraire(p,j.Debut),v)/(l*l)));
+            return s with { Debut=Pied(s.Debut), Fin=Pied(s.Fin) };
+        }
+        return s;
     }
 
     // Nettoyer les sources une seule fois, avant toute découpe : les frontières communes

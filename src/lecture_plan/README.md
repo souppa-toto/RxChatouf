@@ -531,6 +531,10 @@ sur le voile est refusé : renseigner sa classe explicitement.
 La validation travaille ensuite sur les seuls voiles gardés. Les voiles marqués
 `joint` sont regroupés transitivement lorsqu'ils sont parallèles à 2° près,
 se recouvrent en projection et restent à moins de 1,50 m sur ce recouvrement.
+Ils le sont aussi lorsqu'ils sont alignés bout à bout (D-072) : écart en travers
+au plus égal à la plus grande épaisseur des deux plus 1 cm
+(`TOLERANCE_JOINT_ALIGNE`, faces alignées), écart dans l'axe d'au plus
+3,0 m (`ECART_MAX_JOINT_ALIGNE`), par exemple de part et d'autre d'une ouverture.
 Les groupes reçoivent les identifiants déterministes `JC0001`, `JC0002`, etc.
 La direction du plus long axe (égalité départagée par identifiant) sert de
 référence ; la droite médiane est à mi-distance des positions transversales
@@ -542,6 +546,9 @@ avec au plus 30 m de prolongement par bout. Si une borne manque ou atteint
 30 m, la validation refuse avec l'identifiant du groupe. Elle coupe les voiles
 gardés traversés dans cette trace locale, bornes comprises, hors des membres
 du groupe. **Les `trace` et `voiles_coupes` du brouillon sont ignorés.**
+Un bout qui passe à moins d'une demi-épaisseur de l'about d'un voile non
+parallèle (coin de redent) est raccordé : ce voile borne la trace sans être
+coupé et figure dans `voiles_raccordes`, champ présent seulement s'il n'est pas vide.
 Les morceaux gardent leur classe et leur type et reçoivent les suffixes `a`,
 `b`, `c`, etc., dans l'ordre des intersections le long de leur axe. Leurs
 milieux déterminent ensuite `decalage_bas_m` dans les zones ; hors zone, il

@@ -104,3 +104,41 @@ Corrections D-069 et D-070 installées (18:56, non commitées, DLL identiques au
 - `sols-rdc` (`EC_DALLE_BA_23`) et `sols-r1` (`EC_DALLE_BA_20`) : 2/2 chacun, **48,08 et 1 109,91 m²**, une boucle chacun. Identique au calcul hors Revit ; la cage CM0001, contre la façade, découpe le contour au nu intérieur (D-063).
 - Contrôles : 0 erreur ; seul écart BIM-COM-001 (mode constructif, à renseigner par l'humain). Lecture : 78 éléments, 0 illisible.
 - Écart restant avec le sol dessiné par l'utilisateur (1 107,13 m²) : les 4 sommets de la cage (D-063 gardé).
+
+## S5 avec `RDC-travail-3` — 2026-11-21 (étape 6, mesure indicative)
+Revit ouvert sur ESSAI ; `reference.json` de S4 (2026-11-20) réutilisé ; ancien rapport gardé dans `rapport-s5-20261120.json`. Comparateur corrigé (calage rigide) : **calage appliqué**, 56 murs concordants (76 %), rotation −0,58°, translation (35,27 ; 144,89) m.
+
+**Résultat : 25/104 retrouvés (24,0 %)**, 79 manquants (70 murs, 9 sols), 32 inventés, 15 exclus (petits sols du R+1). Écart de règle sur les retrouvés : `structurel` vrai chez nous, faux dans la référence pour certains murs.
+
+Analyse des 70 murs manquants (écart le plus proche donné par le comparateur), par Claude :
+1. **Découpage différent (≈ 33 murs)** : même axe à moins de 1 cm, mêmes niveaux, mais un de nos voiles couvre plusieurs murs de la référence (par exemple un voile de 16,74 m pour quatre murs de 3,60 m). Le comparateur ne retrouve pas deux références avec un seul mur (règle de D-067).
+2. **Décalage haut (24 murs)** : axe à moins de 1 cm ou proche, mais niveaux ou décalages différents. Référence : 55 murs à décalage haut 0, 37 à −0,20, 3 à décalage bas +0,30 (zone basse) ; essai : 33 à 0 et 41 à −0,20, aucun à +0,30.
+3. **Position (≈ 13 murs)** : écart latéral ≥ 1 cm ou couverture nulle.
+
+**Sols (9 manquants)** : la référence découpe le grand sol en trois (RDC : 163,46 + 451,18 + 474,09 m² ; R+1 : 163,46 + 451,18 + 475,45 m²) ; nous en créons un seul de 1 109,91 m². Les petits sols sont proches (RDC 45,98 contre 48,08 m², avec un décalage de −0,30 dans la référence ; R+1 48,97 contre 48,08 m², écart de 0,22 m). Les 3 repères de joint J0001 à J0003 sont restés **sans verdict** dans les décisions (« tracé à confirmer ») : la fiche n'a aucun joint, donc rien ne coupe le grand sol. Les tracés proposés par le lecteur suivent V0009, V0030 et V0041, déjà classés extérieurs.
+
+## S3 avec `RDC-travail-4` (joints D-072) — 2026-11-22
+
+Préparation (accord de l'utilisateur) : fiche `RDC-travail-4` publiée (SHA-256 `3a39ecfa…31f2`, identique à l'essai `essai-joints6` sauf nom et date), add-in recompilé avec D-072 non commité et réinstallé (traces archivées dans `lots-ancien-20261122-184407-…`, DLL installées identiques au build), `ESSAI_LOT7.rvt` identique au départ, ouvert par l'utilisateur. Journal : `sorties/lot7-local-2027/resultats-s3-fiche4.log`, sortie `resultats-fiche4/`.
+
+**Résultat : RÉUSSI** (102,3 s, code 0). Voiles 5/5 et 69/69 (réponse tardive relue par `rapport_lot`), joints 3/3, cages 0/0, `sols-r1` et `sols-rdc` 4/4 chacun, 0 extrémité libre, 0 signalement, contrôles sans erreur. Lecture : 85 éléments (77 murs, 8 sols), 0 illisible.
+
+Surfaces lues dans Revit (identiques aux deux niveaux) : **48,08 / 166,33 / 451,91 / 486,15 m²**. Calcul hors Revit sur les coordonnées de la fiche : 48,08 / 166,33 / 451,91 / 485,15.
+
+**Écart de 0,99 m² sur le quatrième sol, analysé par Claude :** un seul sommet diffère, au bout du joint V0046 contre V0049. Calcul sur la fiche : (44,872 ; 39,468), à 0,20 m de l'axe de V0049, soit 10 cm en retrait de son nu intérieur. Calcul dans Revit : (44,914 ; 39,378), à 0,10 m de l'axe, **sur le nu intérieur**. Revit a prolongé V0046 jusqu'à l'axe de V0049 (raccord admis, correction 5) ; le calcul part des voiles relus (`RelireVoiles`). Le résultat Revit est le bon ; le calcul hors Revit sur les coordonnées de la fiche laisse un manque de 10 cm à ce coin (≈ 1 m² par calcul du déplacement du sommet). Limite à signaler à la revue Codex : la prévision hors Revit ne reproduit pas le raccord d'un joint qui s'arrête au nu d'un voile perpendiculaire.
+
+**Fragilité non établie :** recalculé hors Revit avec les coordonnées des murs lues dans `essai_s3.json` (arrondies à 0,1 mm), `ContoursSols.Calculer` lève « Contour non simple : auto-intersection » (dans `Decaler`). Dans Revit, avec les coordonnées complètes, le calcul réussit. Sensibilité possible à des écarts de l'ordre de 0,1 mm ; cause non établie, à signaler à la revue Codex.
+
+## S5 avec `RDC-travail-4` — 2026-11-22 (mesure indicative)
+
+`reference.json` de S4 (2026-11-20) recopié dans `resultats-fiche4/`. Calage appliqué : 61 murs concordants (79 %), rotation −0,58°, translation (35,27 ; 144,89) m.
+
+**Résultat : 26/104 retrouvés (25,0 %)**, 78 manquants, 32 inventés, 15 exclus. Les 9 sols restent manquants, mais leurs formes sont maintenant proches (tolérance du comparateur : 1 cm, 1 % de surface) :
+- 163,46 m² (RDC et R+1) : écart max 0,20 m, +1,8 % (double mur de la référence au joint V0011) ;
+- 451,18 m² : écart max 0,20 m, +0,2 % ;
+- 474,09 / 475,45 m² : écart max 1,61 m, +2,3 % / +2,5 % (cage arrêtée côté logements dans la référence, double mur au joint) ;
+- petits sols : 0,22 m, RDC avec décalage −0,30 dans la référence ;
+- un sol de référence (4162491) sans équivalent proche.
+Les murs restent l'essentiel des manquants (découpage, décalages hauts, positions : voir S5 du 2026-11-21).
+
+`ESSAI_LOT7.rvt` reste ouvert, non enregistré.
