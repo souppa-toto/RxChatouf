@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import stat
@@ -473,21 +474,109 @@ class ValidationTests(unittest.TestCase):
         self.rows.append({'type':'cage','id':'CM0001','x1':'22,5','y1':'21.2','x2':'F001 M001, M002 M003','verdict':'oui'})
 
     def test_cage_manuelle_voiles_mixtes(self):
+        """Voiles intérieurs de la cage à la hauteur du niveau, coupés au bord (D-074)."""
         self.ajouter_cage_manuelle()
         fiche=self.produire(nom='cage_manuelle')
         self.assertEqual(len(fiche['cages']),1); cage=fiche['cages'][0]
-        self.assertEqual(cage['id'],'CM0001'); self.assertEqual(cage['voiles'],['F001','M001','M002','M003'])
+        self.assertEqual(cage['id'],'CM0001'); self.assertEqual(cage['voiles'],['F001','M001a','M002','M003a'])
         self.assertEqual(sorted(map(tuple,cage['contour'])),[(21,20),(21,22.5),(24,20),(24,22.5)])
         portions={p['id']:sorted((tuple(p['debut']),tuple(p['fin']))) for p in cage['portions_bord']}
-        self.assertEqual(portions,{'F001':[(21,20),(24,20)],'M001':[(21,20),(21,22.5)],
-                                   'M002':[(24,20),(24,22.5)],'M003':[(21,22.5),(24,22.5)]})
-        classes={w['id']:w['classement'] for w in fiche['voiles']}
-        self.assertEqual([classes[i] for i in ('F001','M001','M002','M003','M004')],
-                         ['exterieur','interieur','interieur','interieur','interieur'])
-        self.assertEqual(fiche['lots']['cages'],[])
+        self.assertEqual(portions,{'F001':[(21,20),(24,20)],'M001a':[(21,20),(21,22.5)],
+                                   'M002':[(24,20),(24,22.5)],'M003a':[(21,22.5),(24,22.5)]})
+        voiles={w['id']:w for w in fiche['voiles']}
+        self.assertEqual({i:w['classement'] for i,w in voiles.items() if i[0] in 'FM'},
+                         {'F001':'exterieur','M001a':'cage','M001b':'interieur','M002':'cage',
+                          'M003a':'cage','M003b':'interieur','M004':'cage'})
+        # Les morceaux se suivent au bord de la cage, sans écart.
+        self.assertEqual((voiles['M001a']['fin'],voiles['M001b']['debut']),([21,22.5],[21,22.5]))
+        self.assertEqual((voiles['M003a']['fin'],voiles['M003b']['debut']),([24,22.5],[24,22.5]))
+        self.assertEqual(voiles['M001b']['fin'],[21,26]); self.assertEqual(voiles['M003b']['fin'],[26,22.5])
+        self.assertEqual(fiche['lots']['cages'],['M001a','M002','M003a','M004'])
+        self.assertEqual(fiche['lots']['voiles-reste'],['M001b','M003b','V0002'])
+        self.assertEqual(fiche['lots']['voiles-essai'],['F001','V0001'])
         self.assertTrue(any(d['type']=='cage' and d['id']=='CM0001' and d['x2']=='F001 M001, M002 M003'
                             for d in fiche['decisions']))
-        self.assertEqual(verifier_fiche(self.output/'cage_manuelle.json')['nom'],'cage_manuelle')
+        self.assertEqual(verifier_fiche(self.output/'cage_manuelle.json')['comptages']['cages'],4)
+
+    def test_cage_prolongement_court_rattache(self):
+        """Un bout de moins de 0,30 m au-delà du bord de la cage reste dans le morceau de cage."""
+        self.ajouter_cage_manuelle()
+        self.plan['voiles'][-2]=mur('M003',[21,22.5],[24.25,22.5],'à confirmer')
+        fiche=self.produire(nom='prolongement')
+        voiles={w['id']:w for w in fiche['voiles']}
+        self.assertNotIn('M003a',voiles); self.assertNotIn('M003b',voiles)
+        self.assertEqual((voiles['M003']['classement'],voiles['M003']['fin']),('cage',[24.25,22.5]))
+        self.assertIn('M003',fiche['lots']['cages']); self.assertIn('M003',fiche['cages'][0]['voiles'])
+        self.assertEqual(verifier_fiche(self.output/'prolongement.json')['nom'],'prolongement')
+
+    def test_cage_et_joint_coupent_le_meme_voile(self):
+        self.ajouter_cage_manuelle()
+        self.plan['voiles'].append(mur('J001',[25,20.5],[25,22],'à confirmer'))
+        self.rows.append({'type':'voile','id':'J001','verdict':'joint'})
+        fiche=self.produire(nom='cage_joint')
+        voiles={w['id']:w for w in fiche['voiles']}
+        morceaux=[(i,w['classement'],w['debut'][0],w['fin'][0]) for i,w in sorted(voiles.items()) if i.startswith('M003')]
+        self.assertEqual(morceaux,[('M003a','cage',21,24),('M003b','interieur',24,25),('M003c','interieur',25,26)])
+        self.assertTrue(all(math.dist(w['debut'],w['fin'])>=.30 for w in voiles.values()))
+        self.assertEqual(fiche['joints'][0]['voiles_coupes'],['F001a','F001b','M003b','M003c'])
+        self.assertEqual(fiche['cages'][0]['voiles'],['F001a','M001a','M002','M003a'])
+        self.assertEqual(fiche['lots']['cages'],['M001a','M002','M003a','M004'])
+        self.assertEqual(verifier_fiche(self.output/'cage_joint.json')['nom'],'cage_joint')
+
+    def test_cage_proposee_au_nu_interieur(self):
+        """Contour d'une cage proposée au nu intérieur : coupe à l'axe du voile de bord."""
+        self.ajouter_cage()
+        # Le côté haut est porté par un voile intérieur qui continue au-delà de la cage.
+        self.plan['voiles'][-2]=mur('I001',[26,22.5],[20,22.5],'intérieur')
+        self.plan['voiles'].append(mur('I002',[21,20],[21,21.5],'intérieur'))
+        cage=self.plan['cages'][0]
+        cage['voiles_bord'][2]='I001'; cage['portions_bord'][2]={'id':'I001','debut':[23,22.5],'fin':[20,22.5]}
+        self.rows=[r for r in self.rows if r['id']!='CVO2']
+        self.rows += [{'type':'voile','id':'I001','verdict':'oui'},{'type':'voile','id':'I002','verdict':'oui'},
+                      {'type':'cage','id':'C1','verdict':'oui'}]
+        fiche=self.produire(nom='cage_proposee')
+        voiles={w['id']:w for w in fiche['voiles']}
+        self.assertEqual([(i,voiles[i]['classement'],voiles[i]['debut'],voiles[i]['fin']) for i in ('I001a','I001b')],
+                         [('I001a','interieur',[26,22.5],[23,22.5]),('I001b','cage',[23,22.5],[20,22.5])])
+        self.assertEqual(voiles['I002']['classement'],'cage')
+        self.assertEqual(fiche['lots']['cages'],['CVO0','CVO1','CVO3','I001b','I002'])
+        self.assertEqual(fiche['cages'][0]['voiles'],['CVO0','CVO1','CVO3','I001b'])
+        self.assertEqual(verifier_fiche(self.output/'cage_proposee.json')['nom'],'cage_proposee')
+
+    def test_sans_cage_classes_inchangees(self):
+        self.plan['voiles'].append(mur('V0003',[2,0],[2,3],'intérieur'))
+        self.rows.append({'type':'voile','id':'V0003','verdict':'oui'})
+        fiche=self.produire(nom='sans_cage')
+        self.assertEqual([(w['id'],w['classement'],w['debut'],w['fin']) for w in fiche['voiles']],
+                         [('V0001','exterieur',[0,0],[10,0]),('V0002','interieur',[0,3],[6,3]),
+                          ('V0003','interieur',[2,0],[2,3])])
+        self.assertEqual(fiche['cages'],[]); self.assertEqual(fiche['lots']['cages'],[])
+        # Une classe cage choisie sans cage confirmée est refusée (D-074).
+        self.rows[-1]['verdict']='cage'
+        with self.assertRaisesRegex(ValueError,'V0003 : voile de cage hors de toute cage'): self.produire(nom='cage_seule')
+
+    def reecrire_fiche(self,nom,fiche):
+        target=self.output/(nom+'.json')
+        target.chmod(stat.S_IREAD|stat.S_IWRITE)
+        target.write_text(json.dumps(fiche,ensure_ascii=False),encoding='utf-8')
+        target.with_suffix('.sha256').write_text(hashlib.sha256(target.read_bytes()).hexdigest(),encoding='ascii')
+        return target
+
+    def test_verifier_fiche_refuse_classe_de_cage_incoherente(self):
+        fiche=self.produire()
+        changee=copy.deepcopy(fiche)
+        wall=next(w for w in changee['voiles'] if w['id']=='V0002')
+        wall.update(classement='cage',lot='cages')
+        changee['lots']['voiles-reste'].remove('V0002'); changee['lots']['cages'].append('V0002')
+        with self.assertRaisesRegex(ValueError,'V0002 : voile de cage hors de toute cage'):
+            verifier_fiche(self.reecrire_fiche('fiche_test',changee))
+        self.ajouter_cage_manuelle()
+        fiche=self.produire(nom='cage_modifiee')
+        wall=next(w for w in fiche['voiles'] if w['id']=='M004')
+        wall.update(classement='interieur',lot='voiles-reste')
+        fiche['lots']['cages'].remove('M004'); fiche['lots']['voiles-reste'].append('M004')
+        with self.assertRaisesRegex(ValueError,'M004 : voile intérieur dans une cage'):
+            verifier_fiche(self.reecrire_fiche('cage_modifiee',fiche))
 
     def test_cage_manuelle_refus(self):
         cas=[('inconnu',{'x2':'F001 M001 M002 X999'},'X999'),

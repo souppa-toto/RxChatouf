@@ -244,6 +244,107 @@ static partial class Suite
             PresSol(sansListe.Sols[0].Surface,7.76*5.76);
             return Task.CompletedTask;
         });
+        await Test("sols : voiles de cage coupés au bord de la cage (D-074)", () => {
+            // Même plan que D-070, après la validation D-074 : les bords mixtes sont coupés en un morceau
+            // cage et un morceau intérieur ; le bord entier et les cloisons de la cage deviennent cage.
+            var entiers=new[]{
+                new SegmentSol("m0",new(0,2),new(6,2),.24,"interieur"),
+                new SegmentSol("c1",new(2.5,2),new(2.5,4.5),.24,"interieur"),
+                new SegmentSol("m2",new(5,4.5),new(0,4.5),.24,"interieur"),
+                new SegmentSol("esc1",new(1,2),new(1,3.5),.24,"interieur"),
+                new SegmentSol("esc2",new(1,3.5),new(2,3.5),.24,"interieur")};
+            var coupes=new[]{
+                new SegmentSol("m0a",new(0,2),new(2.5,2),.24,"cage"),
+                new SegmentSol("m0b",new(2.5,2),new(6,2),.24,"interieur"),
+                new SegmentSol("c1",new(2.5,2),new(2.5,4.5),.24,"cage"),
+                new SegmentSol("m2a",new(5,4.5),new(2.5,4.5),.24,"interieur"),
+                new SegmentSol("m2b",new(2.5,4.5),new(0,4.5),.24,"cage"),
+                new SegmentSol("esc1",new(1,2),new(1,3.5),.24,"cage"),
+                new SegmentSol("esc2",new(1,3.5),new(2,3.5),.24,"cage")};
+            var facade=rectangle.Single(s=>s.Debut.X==0 && s.Fin.X==0).IdFiche;
+            var contour=BoucleSol(0,2, 2.5,2, 2.5,4.5, 0,4.5);
+            var avant=ContoursSols.Calculer(rectangle.Concat(entiers).ToArray(),[],new(),[new CageSol("CM0001",contour,[facade,"m0","c1","m2"])]);
+            var apres=ContoursSols.Calculer(rectangle.Concat(coupes).ToArray(),[],new(),[new CageSol("CM0001",contour,[facade,"m0a","c1","m2b"])]);
+            Verifier(apres.Sols.Length==1 && apres.ExtremitesLibres.Length==0 && (apres.Signalements??[]).Length==0,
+                "Voiles coupés : un sol sans extrémité libre ni signalement attendu");
+            // Même contour, sommet par sommet, aux arrondis de calcul près.
+            Verifier(avant.Sols.Length==1 && apres.Sols[0].Contour.Length==avant.Sols[0].Contour.Length &&
+                apres.Sols[0].Contour.Zip(avant.Sols[0].Contour).All(p=>Math.Abs(p.First.X-p.Second.X)<1e-9 && Math.Abs(p.First.Y-p.Second.Y)<1e-9) &&
+                apres.Sols[0].Tremies.Length==avant.Sols[0].Tremies.Length,"Sol différent de celui des voiles entiers");
+            PresSol(apres.Sols[0].Surface,avant.Sols[0].Surface); PresSol(apres.Sols[0].Surface,7.76*5.76-2.26*2.26);
+            // Le bord du sol le long de la cage est porté par les morceaux de cage.
+            Verifier(apres.Sols[0].VoilesBord.Contains("m0a") && apres.Sols[0].VoilesBord.Contains("m2b") &&
+                apres.Sols[0].VoilesBord.Contains("c1"),"Morceaux de cage absents des bords");
+            // Hauteur : lot cages sans décalage haut, morceaux intérieurs sous la dalle.
+            var dossier=DossierTemporaire();
+            try {
+                object Voile(SegmentSol s) => new Dictionary<string,object>{["id"]=s.IdFiche,["classement"]=s.Classe,
+                    ["debut"]=new[]{s.Debut.X,s.Debut.Y},["fin"]=new[]{s.Fin.X,s.Fin.Y},["epaisseur"]=s.Epaisseur,
+                    ["type"]="Type test",["decalage_bas_m"]=0,["lot"]=s.Classe=="cage" ? "cages" : "voiles-reste"};
+                var contenu=new { version_fiche=2,statut="validee",nom="cage",niveaux=new {bas="Bas test",haut="Haut test"},
+                    dalle_superieure_m=.2,voiles=coupes.Select(Voile).ToArray(),
+                    lots=new Dictionary<string,string[]>{["voiles-essai"]=[],
+                        ["voiles-reste"]=coupes.Where(s=>s.Classe=="interieur").Select(s=>s.IdFiche).ToArray(),["joints"]=[],
+                        ["cages"]=coupes.Where(s=>s.Classe=="cage").Select(s=>s.IdFiche).ToArray()} };
+                var chemin=Path.Combine(dossier,"cage.json"); File.WriteAllText(chemin,JsonSerializer.Serialize(contenu));
+                var f=FicheValidee.Lire(dossier,"cage",Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(chemin))));
+                Verifier(f.Lot("cages").Length==5 && f.Lot("cages").All(v=>v.DecalageHaut==0),"Voiles de cage sous la dalle");
+                Verifier(f.Lot("voiles-reste").Length==2 && f.Lot("voiles-reste").All(v=>v.DecalageHaut==-.2),"Voiles intérieurs à la hauteur du niveau");
+            } finally { Directory.Delete(dossier,true); }
+            return Task.CompletedTask;
+        });
+        // Deux cloisons de cage découpent la cage en trois compartiments ; le repère (centre du contour)
+        // tombe dans un compartiment latéral. La trémie doit couvrir toute la cage (correction 1 de D-074).
+        static bool MemeContour(PointLot[] a, PointLot[] b) => a.Length==b.Length &&
+            a.Zip(b).All(p=>Math.Abs(p.First.X-p.Second.X)<1e-9 && Math.Abs(p.First.Y-p.Second.Y)<1e-9);
+        await Test("sols : cloisons de cage contre la façade, découpe de toute la cage (D-074)", () => {
+            var bords=new[]{
+                new SegmentSol("m0a",new(0,2),new(2.5,2),.24,"cage"),
+                new SegmentSol("m0b",new(2.5,2),new(6,2),.24,"interieur"),
+                new SegmentSol("c1",new(2.5,2),new(2.5,4.5),.24,"cage"),
+                new SegmentSol("m2a",new(5,4.5),new(2.5,4.5),.24,"interieur"),
+                new SegmentSol("m2b",new(2.5,4.5),new(0,4.5),.24,"cage")};
+            var cloisons=new[]{
+                new SegmentSol("k1",new(1.6,2),new(1.6,4.5),.24,"cage"),
+                new SegmentSol("k2",new(2,2),new(2,4.5),.24,"cage")};
+            var facade=rectangle.Single(s=>s.Debut.X==0 && s.Fin.X==0).IdFiche;
+            var cage=new CageSol("CM0001",BoucleSol(0,2, 2.5,2, 2.5,4.5, 0,4.5),[facade,"m0a","c1","m2b"]);
+            var sans=ContoursSols.Calculer(rectangle.Concat(bords).ToArray(),[],new(),[cage]);
+            var avec=ContoursSols.Calculer(rectangle.Concat(bords).Concat(cloisons).ToArray(),[],new(),[cage]);
+            Verifier(avec.Sols.Length==1 && avec.ExtremitesLibres.Length==0 && (avec.Signalements??[]).Length==0,
+                "Un sol sans extrémité libre ni signalement attendu");
+            Verifier(sans.Sols.Length==1 && MemeContour(avec.Sols[0].Contour,sans.Sols[0].Contour) &&
+                avec.Sols[0].Tremies.Length==0 && sans.Sols[0].Tremies.Length==0,"Cloisons de cage dans le contour du sol");
+            PresSol(avec.Sols[0].Surface,7.76*5.76-2.26*2.26);
+            Verifier(!avec.Sols[0].VoilesBord.Contains("k1") && !avec.Sols[0].VoilesBord.Contains("k2"),"Cloison de cage en bord de sol");
+            return Task.CompletedTask;
+        });
+        await Test("sols : cloisons de cage au milieu du sol, trémie de toute la cage (D-074)", () => {
+            var facades=AnneauSol(BoucleSol(0,0, 10,0, 10,8, 0,8));
+            var bords=new[]{
+                new SegmentSol("b0",new(3,3),new(6,3),.24,"cage"),
+                new SegmentSol("b1a",new(6,3),new(6,6),.24,"cage"),
+                new SegmentSol("b1b",new(6,6),new(6,8),.24,"interieur"),
+                new SegmentSol("b2",new(6,6),new(3,6),.24,"cage"),
+                new SegmentSol("b3",new(3,6),new(3,3),.24,"cage")};
+            var cloisons=new[]{
+                new SegmentSol("k1",new(3.8,3),new(3.8,6),.24,"cage"),
+                new SegmentSol("k2",new(4.2,3),new(4.2,6),.24,"cage")};
+            var cage=new CageSol("CM0001",BoucleSol(3,3, 6,3, 6,6, 3,6),["b0","b1a","b2","b3"]);
+            var sans=ContoursSols.Calculer(facades.Concat(bords).ToArray(),[],new(),[cage]);
+            var avec=ContoursSols.Calculer(facades.Concat(bords).Concat(cloisons).ToArray(),[],new(),[cage]);
+            Verifier(avec.Sols.Length==1 && avec.ExtremitesLibres.Length==0 && (avec.Signalements??[]).Length==0,
+                "Un sol sans extrémité libre ni signalement attendu");
+            Verifier(avec.Sols[0].Tremies.Length==1 && sans.Sols.Length==1 && sans.Sols[0].Tremies.Length==1 &&
+                MemeContour(avec.Sols[0].Contour,sans.Sols[0].Contour) &&
+                MemeContour(avec.Sols[0].Tremies[0],sans.Sols[0].Tremies[0]),"Trémie réduite à un compartiment");
+            var tremie=avec.Sols[0].Tremies[0];
+            Verifier(tremie.Length==5 && Math.Abs(tremie.Min(p=>p.X)-3.12)<1e-9 && Math.Abs(tremie.Max(p=>p.X)-5.88)<1e-9 &&
+                Math.Abs(tremie.Min(p=>p.Y)-3.12)<1e-9 && Math.Abs(tremie.Max(p=>p.Y)-5.88)<1e-9,"Trémie hors du nu intérieur de la cage");
+            PresSol(avec.Sols[0].Surface,9.76*7.76-2.76*2.76);
+            Verifier(!avec.Sols[0].VoilesBord.Contains("k1") && !avec.Sols[0].VoilesBord.Contains("k2"),"Cloison de cage en bord de sol");
+            return Task.CompletedTask;
+        });
         await Test("sols : angles ouverts refermés par prolongement mutuel", () => {
             // Les deux voiles d'un angle s'arrêtent à 10 cm du coin, en deçà de leur épaisseur (0,24 m).
             SegmentSol[] Rect(double retrait) => [

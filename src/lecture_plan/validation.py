@@ -333,7 +333,79 @@ def suffixe(index):
     return result
 
 
-def couper_voile(wall,classe,joints):
+# En mètres : marge ajoutée à la demi-épaisseur d'un voile pour dire que son axe est
+# sur le bord d'une cage (D-074). Le contour d'une cage proposée est au nu intérieur
+# (axe des voiles de bord à une demi-épaisseur), celui d'une cage déclarée à la main
+# suit les axes ; 1 cm absorbe les arrondis du dessin sans atteindre un voile voisin.
+TOLERANCE_BORD_CAGE = 0.01
+
+
+def parties_cage(a,b,epaisseur,cages):
+    """Découper l'axe a-b en parties dans ou hors des cages confirmées (D-074).
+
+    Renvoie [(début, fin, dans_cage)] en abscisses le long de l'axe, parties voisines
+    de même nature réunies. Une partie est dans une cage si elle suit une portion de
+    bord, si elle est dans le contour, ou si son milieu est à moins d'une
+    demi-épaisseur plus TOLERANCE_BORD_CAGE du contour. Les coupes sont aux
+    croisements du contour, aux bouts des portions de bord alignées et au pied des
+    sommets du contour proches de l'axe. Une partie de moins de 0,30 m au bout de
+    l'axe (prolongement au-delà du bord) est rattachée à sa voisine.
+    """
+    length=math.dist(a,b); u=tuple(v/length for v in sub(b,a))
+    if not cages: return [(0.,length,False)]
+    marge=epaisseur/2+TOLERANCE_BORD_CAGE
+    project=lambda p:sum(x*y for x,y in zip(sub(p,a),u))
+    ecart=lambda p:abs(cross(u,sub(p,a)))
+    cuts={0.,length}; suivies=[]
+    for cage in cages:
+        contour=cage['contour']
+        for c,d in zip(contour,contour[1:]+contour[:1]):
+            hit=intersection(a,b,c,d)
+            if hit is not None and distance_segment(hit,a,b)<=1e-6 and distance_segment(hit,c,d)<=1e-6:
+                cuts.add(project(hit))
+        for v in contour:
+            if ecart(v)<=marge: cuts.add(project(v))
+        for p in cage['portions_bord']:
+            c,d=p['debut'],p['fin']
+            if max(ecart(c),ecart(d))<=1e-6:  # Portion alignée sur l'axe : coupe à ses bouts.
+                lo,hi=sorted((project(c),project(d))); cuts.update((lo,hi)); suivies.append((lo,hi))
+    positions=sorted(t for t in cuts if -EPS<=t<=length+EPS)
+    positions=[max(0.,min(length,t)) for t in positions]
+    def dans(t):
+        p=tuple(a[k]+t*u[k] for k in (0,1))
+        if any(lo-EPS<=t<=hi+EPS for lo,hi in suivies): return True
+        return any(dedans(p,c['contour']) or
+                   min(distance_segment(p,q,r) for q,r in zip(c['contour'],c['contour'][1:]+c['contour'][:1]))<=marge
+                   for c in cages)
+    runs=[]
+    for start,end in zip(positions,positions[1:]):
+        if end-start<=EPS: continue
+        flag=dans((start+end)/2)
+        if runs and runs[-1][2]==flag: runs[-1]=(runs[-1][0],end,flag)
+        else: runs.append((start,end,flag))
+    def reunir(runs):
+        result=[]
+        for run in runs:
+            if result and result[-1][2]==run[2]: result[-1]=(result[-1][0],run[1],run[2])
+            else: result.append(run)
+        return result
+    # Bouts de moins de 0,30 m créés par la coupe de cage : rattachés au morceau voisin.
+    while len(runs)>1 and runs[0][1]-runs[0][0]<.30-EPS:
+        runs=reunir([(runs[0][0],runs[1][1],runs[1][2])]+runs[2:])
+    while len(runs)>1 and runs[-1][1]-runs[-1][0]<.30-EPS:
+        runs=reunir(runs[:-2]+[(runs[-2][0],runs[-1][1],runs[-2][2])])
+    return runs or [(0.,length,False)]
+
+
+def cages_geometrie(cages):
+    """Contours validés et portions de bord des cages, pour parties_cage."""
+    return [{'contour':polygone(c['contour'],c['id']),
+             'portions_bord':[{'debut':point(p['debut'],c['id']),'fin':point(p['fin'],c['id'])}
+                              for p in c['portions_bord']]} for c in cages]
+
+
+def couper_voile(wall,classe,joints,cages=()):
+    """Coupes des joints confirmés, puis coupe d'un voile intérieur au bord des cages (D-074)."""
     ident=wall['id']; a,b=segment(*wall['axe'],ident,minimum=.30)
     length=math.dist(a,b); u=tuple(v/length for v in sub(b,a)); cuts=[]
     for joint in sorted(joints,key=lambda j:j['id']):
@@ -347,15 +419,19 @@ def couper_voile(wall,classe,joints):
         t=sum(x*y for x,y in zip(sub(hit,a),u))
         exiger(EPS<t<length-EPS,ident+' : coupe du joint en extrémité, morceau de moins de 0,30 m.')
         cuts.append(t)
+    runs=parties_cage(a,b,wall['epaisseur'],cages) if classe=='interieur' else [(0.,length,False)]
+    cuts+=[end for _,end,_ in runs[:-1]]
     positions=[0.]
     for t in sorted(cuts):
-        if t-positions[-1]>EPS: positions.append(t)
+        if t-positions[-1]>EPS and length-t>EPS: positions.append(t)
     positions.append(length)
     parts=[]
     for i,(start,end) in enumerate(zip(positions,positions[1:])):
         child=ident+suffixe(i) if len(positions)>2 else ident
         exiger(end-start>=.30-EPS,child+' : voile de moins de 0,30 m après coupe.')
-        parts.append({'id':child,'classement':classe,'debut':tuple(a[k]+start*u[k] for k in (0,1)),
+        middle=(start+end)/2
+        cage=any(lo<=middle<=hi and flag for lo,hi,flag in runs)
+        parts.append({'id':child,'classement':'cage' if cage else classe,'debut':tuple(a[k]+start*u[k] for k in (0,1)),
                       'fin':tuple(a[k]+end*u[k] for k in (0,1)),
                       'epaisseur':wall['epaisseur']})
     return parts
@@ -396,7 +472,8 @@ def cage_manuelle(row,kept):
     """Cage absente du brouillon : plus petit anneau des voiles listés autour du point (D-070).
 
     Les axes sont prolongés de 1,75 fois leur épaisseur pour se rejoindre ; les bouts
-    pendants sont retirés. La classe des voiles ne change pas.
+    pendants sont retirés. Les voiles intérieurs sont ensuite reclassés ou coupés au
+    bord de la cage par couper_voile (D-074).
     """
     ident=row['id']
     p=(nombre(row['x1'],ident+' x1',csv_value=True),nombre(row['y1'],ident+' y1',csv_value=True))
@@ -612,7 +689,9 @@ def construire(draft,rows,decisions,nom,draft_hash,zones):
         positions=[point(r.get('position'),ident+' repère JD') for r in reperes_joint(marker)]
         if any(not any(distance_segment(p,*w['axe'])<3 for w in joint_walls) for p in positions):
             ouverts.append({'type':'joint','id':ident,'motif':'Repère JD sans voile de joint confirmé'})
-    children={w['id']:couper_voile(w,w['classement'],joints) for w in kept}
+    # Voiles intérieurs dans une cage confirmée ou sur son bord : classe cage, coupés au bord (D-074).
+    geometrie=cages_geometrie(confirmed)
+    children={w['id']:couper_voile(w,w['classement'],joints,geometrie) for w in kept}
     final_walls=sorted((w for parts in children.values() for w in parts),key=lambda w:w['id'])
     by_id=objets_uniques(final_walls,'voiles après coupe')
     for w in final_walls: w['decalage_bas_m']=decalage_zone(w['debut'],w['fin'],zones)
@@ -800,6 +879,15 @@ def verifier_format(fiche):
             exiger(max(distance_segment(v,w['debut'],w['fin']) for v in (a,b))<=1e-6,ident+' : portion hors axe du voile.')
             used.add(p['id'])
         exiger(used==set(ids),ident+' : portions et liste de voiles différentes.')
+    # Classe des voiles par rapport aux cages confirmées, même règle que la validation (D-074).
+    geometrie=cages_geometrie(list(objets_uniques(fiche['cages'],'cages').values()))
+    for ident,w in walls.items():
+        if w['classement'] not in ('cage','interieur'): continue
+        runs=parties_cage(tuple(w['debut']),tuple(w['fin']),w['epaisseur'],geometrie)
+        if w['classement']=='cage':
+            exiger(any(flag for *_,flag in runs),ident+' : voile de cage hors de toute cage confirmée.')
+        else:
+            exiger(not any(flag for *_,flag in runs),ident+' : voile intérieur dans une cage confirmée, classe cage attendue.')
     for key in ('decisions','doutes_ouverts'):
         exiger(isinstance(fiche[key],list),key+' : liste attendue.')
         seen=set()

@@ -13,6 +13,14 @@ Rotation en degrés autour de l'origine, puis translation en mètres de la réf�
 vers l'essai, appliquées aux murs et à toutes les boucles des sols. Sans angle : 0°.
 Pour des valeurs négatives, utiliser --calage=-12.3,-45.6,-0.5.
 La fiche et l'essai conservent leur repère d'origine.
+
+Formes d'un mur retrouvé, par priorité : `meme_forme` (murs colinéaires contenus dans
+l'étendue de la référence), `deux_murs` (joint ou mur dédoublé), puis `voile_continu`
+(D-073) : des murs colinéaires de même épaisseur et mêmes niveaux couvrent la référence
+même s'ils débordent de son étendue ; un même voile peut retrouver plusieurs murs découpés.
+Pour chaque voile ainsi utilisé, `excedents` donne la longueur qu'aucun mur colinéaire de
+la référence ne couvre (au-delà de la tolérance) : voile posé à travers une baie, par
+exemple. Cette liste n'entre pas dans le taux.
 L'API comparer conserve calage='aucun' par compatibilité avec les contrôles absolus
 existants ; passer calage='auto' explicitement pour estimer le repère.
 L'angle vient du vote des directions modulo 180°, pondéré par les longueurs.
@@ -343,10 +351,14 @@ def couverture(axe, murs):
     return couvert / axe.longueur, min(i[0] for i in intervalles), max(i[1] for i in intervalles)
 
 
-def couvre(axe, murs):
+def couvre(axe, murs, debordants=False):
+    """Couverture d'au moins COUVERTURE_MIN, bouts à la tolérance près ; au-delà admis si debordants."""
     part, gauche, droite = couverture(axe, murs)
-    return (part >= COUVERTURE_MIN - 1e-9 and gauche is not None
-            and abs(gauche) <= TOLERANCE_M + 1e-9 and abs(droite - axe.longueur) <= TOLERANCE_M + 1e-9)
+    if part < COUVERTURE_MIN - 1e-9 or gauche is None:
+        return False
+    if debordants:
+        return gauche <= TOLERANCE_M + 1e-9 and droite >= axe.longueur - TOLERANCE_M - 1e-9
+    return abs(gauche) <= TOLERANCE_M + 1e-9 and abs(droite - axe.longueur) <= TOLERANCE_M + 1e-9
 
 
 def recouvre_axe(axe, m):
@@ -378,23 +390,47 @@ def sans_superpositions(axe, murs):
     return retenus, doublons
 
 
+def colineaires_a(ref, axe, murs):
+    """Murs de même épaisseur et mêmes niveaux que ref, extrémités à la tolérance de l'axe, parallèles."""
+    return [m for m in murs if memes_niveaux(ref, m) and proche(m['epaisseur_m'], ref['epaisseur_m'])
+            and axe.parallele(point(m['debut']), point(m['fin']))
+            and all(abs(axe.laterale(point(m[k]))) <= TOLERANCE_M + 1e-9 for k in ('debut', 'fin'))]
+
+
 def chercher_mur(ref, murs, doublons=None):
-    """Renvoie (ids, forme) si le mur de référence est retrouvé, sinon None."""
+    """Renvoie (ids, forme) si le mur de référence est retrouvé, sinon None.
+
+    Formes, dans l'ordre de priorité : `meme_forme`, `deux_murs`, puis `voile_continu` (D-073).
+    """
     axe = Axe(point(ref['debut']), point(ref['fin']))
-    # Les murs débordants ne participent à aucune des deux formes ni à leurs doublons.
+    # Les murs débordants ne participent à aucune des deux premières formes ni à leurs doublons.
     paralleles = [m for m in murs if memes_niveaux(ref, m) and axe.parallele(point(m['debut']), point(m['fin']))
                   and recouvre_axe(axe, m)
                   and all(-TOLERANCE_M - 1e-9 <= axe.abscisse(point(m[k])) <= axe.longueur + TOLERANCE_M + 1e-9
                           for k in ('debut', 'fin'))]
     # Forme courante : même épaisseur, axes colinéaires ; le découpage n'est pas pénalisé.
-    colineaires = [m for m in paralleles if proche(m['epaisseur_m'], ref['epaisseur_m'])
-                   and all(abs(axe.laterale(point(m[k]))) <= TOLERANCE_M + 1e-9 for k in ('debut', 'fin'))]
+    colineaires = colineaires_a(ref, axe, paralleles)
     retenus, copies = sans_superpositions(axe, colineaires)
     if doublons is not None:
         doublons.update(copies)
     if retenus and couvre(axe, colineaires) and couvre(axe, retenus):
         return [m['id'] for m in retenus], 'meme_forme'
-    # Joint ou mur dédoublé : murs parallèles dont l'emprise réunie est celle de la référence.
+    trouve = chercher_deux_murs(ref, axe, paralleles, doublons)
+    if trouve:
+        return trouve
+    # Voile continu (D-073) : le découpage de la référence ne compte pas, les murs débordants sont admis.
+    # Un même mur de l'essai peut ainsi retrouver plusieurs références ; ses excédents sont rapportés à part.
+    continus = colineaires_a(ref, axe, [m for m in murs if recouvre_axe(axe, m)])
+    retenus, copies = sans_superpositions(axe, continus)
+    if retenus and couvre(axe, continus, True) and couvre(axe, retenus, True):
+        if doublons is not None:
+            doublons.update(copies)
+        return [m['id'] for m in retenus], 'voile_continu'
+    return None
+
+
+def chercher_deux_murs(ref, axe, paralleles, doublons=None):
+    """Joint ou mur dédoublé : murs parallèles dont l'emprise réunie est celle de la référence."""
     demi = ref['epaisseur_m'] / 2
     bandes = []
     for m in paralleles:
@@ -557,6 +593,17 @@ def comparer(reference, essai, fiche=None, exclusions=(), calage='aucun', part_m
                 utilises.add(s['id'])
             else:
                 manquants.append({'reference': ref['id'], 'categorie': 'sols', 'ecart_proche': ecart_sol(ref, sols)})
+    # Excédents (D-073) : longueur d'un voile continu qu'aucun mur de la référence colinéaire ne couvre,
+    # par exemple un voile posé à travers une baie. Hors du taux, à signaler seulement.
+    refs_murs = [r for r in comptes if r['categorie'] == 'murs']
+    excedents = []
+    continus = {i for t in retrouves if t['forme'] == 'voile_continu' for i in t['essai']}
+    for m in (x for x in murs if x['id'] in continus):
+        axe = Axe(point(m['debut']), point(m['fin']))
+        couvrants = colineaires_a(m, axe, refs_murs)
+        excedent = axe.longueur * (1 - couverture(axe, couvrants)[0])
+        if excedent > TOLERANCE_M + 1e-9:
+            excedents.append({'essai': m['id'], 'longueur_m': round(axe.longueur, 3), 'excedent_m': round(excedent, 3)})
     sans_correspondant = [e for e in essai if e['id'] not in utilises]
     doublons.difference_update(utilises)
     dans = [e['id'] for e in sans_correspondant if e['id'] not in doublons and fiche is not None and dans_fiche(e, fiche)]
@@ -567,6 +614,7 @@ def comparer(reference, essai, fiche=None, exclusions=(), calage='aucun', part_m
         'exclus': exclus, 'retrouves': retrouves, 'manquants': manquants,
         'inventes': sorted(e['id'] for e in sans_correspondant if e['id'] not in dans),
         'dans_fiche': sorted(dans), 'doublons': sorted(doublons), 'illisibles': illisibles, 'ecarts_regles': ecarts,
+        'excedents': sorted(excedents, key=lambda x: x['essai']),
         'note_illisibles': 'Les références illisibles restent dans le dénominateur et comptent comme non retrouvées ; elles figurent dans illisibles, pas dans manquants.',
     }
 

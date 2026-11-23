@@ -183,10 +183,18 @@ class ComparerReference(unittest.TestCase):
                 self.assertAlmostEqual(c['angle_deg'], -.55, places=6)
                 # Même verdict qu'une comparaison déjà dans le bon repère.
                 attendu = comparer(essai_rigide(REFERENCE), essai)
-                for champ in ('exactitude', 'retrouves', 'inventes'):
+                for champ in ('exactitude', 'retrouves', 'inventes', 'excedents'):
                     self.assertEqual(r[champ], attendu[champ])
-                self.assertEqual([m['reference'] for m in r['manquants']], [1, 2])
-                self.assertEqual(r['exactitude']['retrouves'], 1)  # le sol seulement
+                if raccord < 0:
+                    self.assertEqual([m['reference'] for m in r['manquants']], [1, 2])
+                    self.assertEqual(r['exactitude']['retrouves'], 1)  # le sol seulement
+                else:
+                    # D-073 : un mur prolongé couvre la référence (voile_continu) ; le surplus est un excédent.
+                    self.assertEqual(r['manquants'], [])
+                    self.assertEqual(r['exactitude']['retrouves'], 3)
+                    self.assertEqual([t['forme'] for t in r['retrouves'] if t['categorie'] == 'murs'],
+                                     ['voile_continu'] * 2)
+                    self.assertEqual([x['excedent_m'] for x in r['excedents']], [.1, .1])
 
     def test_calage_rotation_bornee(self):
         essai = essai_rigide(REFERENCE, angle=7)
@@ -347,17 +355,69 @@ class ComparerReference(unittest.TestCase):
                     self.assertEqual(r['inventes'], [12] if f is None else [])
                     self.assertEqual(r['dans_fiche'], [] if f is None else [12])
 
-    def test_mur_long_seul_ne_retrouve_pas_les_references_comportement_inchange(self):
-        # Comportement inchangé : le mur long n'est pas découpé entre les références.
+    def test_mur_long_seul_retrouve_les_references_decoupees(self):
+        # D-073 (change le résultat de D-067) : le mur long retrouve chaque référence en voile_continu ;
+        # la longueur qu'aucune référence ne couvre devient un excédent.
         r1 = mur(1, (0, 0), (10, 0))
         r2 = mur(2, (10, 0), (20, 0))
         for refs in ([r1], [r1, r2], [r2, r1]):
             with self.subTest(references=[r['id'] for r in refs]):
                 r = comparer(refs, [mur(12, (0, 0), (20, 0))])
-                self.assertEqual(r['exactitude'], {'retrouves': 0, 'total': len(refs), 'taux': 0.0})
-                self.assertEqual(r['retrouves'], [])
+                self.assertEqual(r['exactitude'], {'retrouves': len(refs), 'total': len(refs), 'taux': 1.0})
+                self.assertEqual([t['forme'] for t in r['retrouves']], ['voile_continu'] * len(refs))
                 self.assertEqual(r['doublons'], [])
-                self.assertEqual(r['inventes'], [12])
+                self.assertEqual(r['inventes'], [])
+                attendu = [] if len(refs) == 2 else [{'essai': 12, 'longueur_m': 20.0, 'excedent_m': 10.0}]
+                self.assertEqual(r['excedents'], attendu)
+
+    def test_voile_continu_trois_murs_bout_a_bout(self):
+        refs = [mur(i, (4 * (i - 1), 0), (4 * i, 0)) for i in (1, 2, 3)]
+        r = comparer(refs, [mur(11, (0, 0), (12, 0))])
+        self.assertEqual(r['exactitude'], {'retrouves': 3, 'total': 3, 'taux': 1.0})
+        self.assertEqual([(t['essai'], t['forme']) for t in r['retrouves']], [([11], 'voile_continu')] * 3)
+        self.assertEqual((r['inventes'], r['doublons'], r['excedents']), ([], [], []))
+
+    def test_voile_continu_a_travers_une_baie(self):
+        refs = [mur(1, (0, 0), (4, 0)), mur(2, (4, 0), (8, 0)), mur(3, (9.5, 0), (13.5, 0))]
+        r = comparer(refs, [mur(11, (0, 0), (13.5, 0))])
+        self.assertEqual(r['exactitude'], {'retrouves': 3, 'total': 3, 'taux': 1.0})
+        self.assertEqual((r['inventes'], r['doublons']), ([], []))
+        self.assertEqual(r['excedents'], [{'essai': 11, 'longueur_m': 13.5, 'excedent_m': 1.5}])
+
+    def test_voile_continu_refus_gardes(self):
+        refs = [mur(i, (4 * (i - 1), 0), (4 * i, 0)) for i in (1, 2, 3)]
+        for essai in (mur(11, (0, .02), (12, .02)), mur(11, (0, 0), (12, 0), epaisseur=.18),
+                      mur(11, (0, 0), (12, 0), dhaut=-.1)):
+            with self.subTest(essai=essai):
+                r = comparer(refs, [essai])
+                self.assertEqual(r['exactitude']['retrouves'], 0)
+                self.assertEqual((r['inventes'], r['excedents']), ([11], []))
+
+    def test_voile_continu_couverture_de_90_pour_cent(self):
+        r = comparer([mur(1, (0, 0), (10, 0))], [mur(11, (-5, 0), (9, 0))])
+        self.assertEqual(r['exactitude']['retrouves'], 0)
+        self.assertEqual((r['inventes'], r['excedents']), ([11], []))
+
+    def test_voile_continu_apres_meme_forme(self):
+        refs = [mur(1, (0, 0), (10, 0)), mur(2, (10, 0), (20, 0))]
+        murs = [mur(11, (0, 0), (10, 0)), mur(12, (0, 0), (20, 0))]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer(refs, ordre)
+                self.assertEqual([(t['reference'], t['essai'], t['forme']) for t in r['retrouves']],
+                                 [(1, [11], 'meme_forme'), (2, [12], 'voile_continu')])
+                self.assertEqual((r['inventes'], r['doublons'], r['excedents']), ([], [], []))
+
+    def test_voile_continu_redondant_reste_doublon(self):
+        refs = [mur(1, (0, 0), (4, 0)), mur(2, (4, 0), (8, 0))]
+        murs = [mur(11, (0, 0), (8, 0)), mur(12, (0, 0), (8, 0)), mur(13, (2, 0), (6, 0))]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer(refs, ordre)
+                self.assertEqual(r['exactitude']['retrouves'], 2)
+                self.assertEqual([t['essai'] for t in r['retrouves']], [[11], [11]])
+                self.assertEqual(r['doublons'], [12, 13])
+                self.assertEqual(r['inventes'], [12, 13])
 
     def test_deux_murs_ignore_le_mur_debordant(self):
         ref = mur(1, (0, 0), (10, 0), epaisseur=.18)
@@ -395,7 +455,11 @@ class ComparerReference(unittest.TestCase):
         self.assertLess(r['manquants'][0]['ecart_proche']['couverture'], .99)
 
     def test_extremite_trop_longue(self):
-        self.assertEqual(comparer([REFERENCE[0]], [mur(11, (0, 0), (20.02, 0))])['exactitude']['retrouves'], 0)
+        # D-073 (change le résultat) : retrouvé en voile_continu, le dépassement de 2 cm est signalé en excédent.
+        r = comparer([REFERENCE[0]], [mur(11, (0, 0), (20.02, 0))])
+        self.assertEqual(r['exactitude']['retrouves'], 1)
+        self.assertEqual(r['retrouves'][0]['forme'], 'voile_continu')
+        self.assertEqual(r['excedents'], [{'essai': 11, 'longueur_m': 20.02, 'excedent_m': .02}])
 
     def test_niveau_decalage_et_epaisseur(self):
         for essai in (mur(11, (0, 0), (20, 0), haut='R+2'), mur(11, (0, 0), (20, 0), dbas=.02),

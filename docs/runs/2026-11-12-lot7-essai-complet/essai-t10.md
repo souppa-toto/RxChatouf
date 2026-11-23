@@ -142,3 +142,17 @@ Surfaces lues dans Revit (identiques aux deux niveaux) : **48,08 / 166,33 / 451,
 Les murs restent l'essentiel des manquants (découpage, décalages hauts, positions : voir S5 du 2026-11-21).
 
 `ESSAI_LOT7.rvt` reste ouvert, non enregistré.
+
+## S3 et S5 avec `RDC-travail-5` (cages D-074, mesure D-073) — 2026-11-23
+
+Préparation (accord de l'utilisateur) : fiche `RDC-travail-5` publiée (SHA-256 `6abaacc6…6071`, identique à l'essai `essai-cage5` sauf nom et date ; CM0001 bordée par V0041 V0048 V0050 V0054), add-in recompilé avec D-073 et D-074 non commités, paquet rafraîchi (DLL, `comparer_reference.py`), traces archivées (`lots-ancien-20261123-061055-…`), réinstallé (DLL installées identiques au build). `ESSAI_LOT7.rvt` identique au départ, ouvert par l'utilisateur. Journaux `resultats-s3-fiche5.log`, `resultats-s5-fiche5.log`, sortie `resultats-fiche5/`.
+
+**S3 : RÉUSSI** (88,7 s, code 0). Voiles 5/5 et 65/65, joints 3/3, **cages 6/6**, sols 4/4 par niveau, 0 erreur. Lecture 87 éléments, 0 illisible. Surfaces : **48,08 / 166,33 / 451,91 / 478,79 m²** (prévision hors Revit 477,80, +0,99 dû au raccord de V0046 comme le 2026-11-22). Voiles de cage V0048a, V0050a, V0051 à V0054 : décalage haut **0** ; V0048b et V0050b : −0,20.
+
+**S5 : 60/104 (57,7 %)**, 28 `meme_forme`, 32 `voile_continu` ; 35 murs et 9 sols manquants, 19 inventés, 15 exclus. Murs manquants, analyse de Claude :
+- **Bout court d'une demi-épaisseur (≈ 16 murs)** : même axe, mêmes niveaux, couverture 0,94 à 0,99 ; il manque presque toujours **0,10 m à un bout** (V0065, V0042, V0045, V0049, V0056, V0068 aux deux bouts, V0064, V0062, V0038b, V0039, V0029, V0022, V0016, V0014 ; V0059 0,32 m, V0025 0,12 et 0,33 m). La référence prolonge le voile jusqu'à l'axe du voile qu'il rencontre ; le nôtre s'arrête au nu.
+- Décalages : zone basse +0,30 (V0001, V0002, V0013), V0005 et V0029 à 0 dans la référence, V0033 à −0,20.
+- Position : doubles murs aux joints (V0011, V0046, 0,20 m), et 7 écarts de 1,5 à 3,6 m.
+- Excédents : V0011 et V0055 traversent un vide de 1,5 m (baie probable) ; V0033 (5,5 m), V0048b (1,6 m), V0050b (2,4 m) ont une partie à un autre niveau dans la référence.
+
+`ESSAI_LOT7.rvt` ouvert, non enregistré.

@@ -476,7 +476,7 @@ verdicts de validation : employer ceux du tableau ci-dessous.
 |---|---|---|---|
 | `voile` | identifiant du brouillon | `verdict` : `non`, `oui`, `exterieur`, `interieur`, `joint`, `cage` | Exclusion, conservation de la classe proposée, ou choix explicite de classe |
 | `cage` | identifiant proposé | `verdict` : `oui` ou `non` | Confirmation ou exclusion ; vide vaut exclusion |
-| `cage` | nouvel identifiant `CM0001`, `CM0002`… | `x1`, `y1` : point dans la cage ; `x2` : voiles de bord séparés par des espaces ou des virgules ; `verdict` : `oui` | Cage absente du brouillon (D-070) : plus petit anneau des axes listés autour du point, prolongés jusqu'à 1,75 fois leur épaisseur. Les voiles gardent leur classe ; un voile peut border la cage sur une partie seulement. Refus si un voile est inconnu ou exclu, hors de l'anneau, ou si le point n'est dans aucun anneau |
+| `cage` | nouvel identifiant `CM0001`, `CM0002`… | `x1`, `y1` : point dans la cage ; `x2` : voiles de bord séparés par des espaces ou des virgules ; `verdict` : `oui` | Cage absente du brouillon (D-070) : plus petit anneau des axes listés autour du point, prolongés jusqu'à 1,75 fois leur épaisseur. Un voile peut border la cage sur une partie seulement ; les voiles intérieurs sont reclassés ou coupés au bord de la cage (D-074). Refus si un voile est inconnu ou exclu, hors de l'anneau, ou si le point n'est dans aucun anneau |
 | `joint`, `doute`, `groupe` | identifiant existant | `verdict` | Décision conservée dans la fiche ; aucun voile n'est inventé par une décision de groupe |
 | `niveau` | `bas`, puis `haut` | `x1` : nom du niveau | Deux lignes obligatoires, sans altitude |
 | `dalle` | `superieure` | `x1` : épaisseur en mètres | Obligatoire si un voile intérieur est gardé |
@@ -568,7 +568,17 @@ Les verdicts des voiles restent déterminants : confirmer une cage ne reclasse
 pas une façade partiellement bordée. Un voile simplement gardé par `oui`, dont
 la classe proposée est `cage`, est exclu si aucune cage correspondante n'est
 confirmée. Une classe `cage` explicitement choisie sur la ligne du voile reste
-une décision humaine indépendante.
+une décision humaine, si le voile touche une cage confirmée (D-074).
+
+Après la confirmation des cages (proposées ou déclarées à la main), la partie de
+l'axe d'un voile `interieur` dans le contour d'une cage ou sur son bord (à une
+demi-épaisseur plus `TOLERANCE_BORD_CAGE`, 1 cm, près) devient `cage`, lot `cages`,
+décalage haut nul ; le reste reste `interieur`, coupé au bord avec les suffixes des
+joints, et un bout de moins de 0,30 m au-delà du bord est rattaché à son voisin
+(D-074). Les voiles `exterieur` et `joint` ne changent pas ; un voile `cage` hors
+de toute cage ou `interieur` dans une cage est refusé, aussi par `verifier-fiche`.
+Limite : avec le contour au nu intérieur d'une cage proposée, un voile qui traverse
+un voile de bord est coupé au nu intérieur, pas à l'axe.
 
 Les lots sont `voiles-essai`, `voiles-reste`, `joints`, `cages` et les lots
 `sols-…`. Sans lignes `essai`, les cinq plus longs morceaux extérieurs constituent

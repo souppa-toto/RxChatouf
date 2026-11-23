@@ -76,10 +76,19 @@ public static class ContoursSols
         // Les voiles extérieurs et de joint peuvent fermer une cage (D-063) : réseau commun.
         // Un voile intérieur listé comme bord d'une cage de la fiche la ferme aussi (D-070).
         var bordsFiche = (cagesFiche ?? []).SelectMany(c=>c.Voiles ?? []).ToHashSet(StringComparer.Ordinal);
+        // Une cloison dans une cage, de classe cage depuis D-074, n'est pas un bord. Repérée seulement si
+        // chaque cage de la fiche liste ses voiles de bord ; sinon tous les voiles de cage sont des bords.
+        var cloisonsCage = cagesFiche is { Count: >0 } && cagesFiche.All(c=>c.Voiles is not null)
+            ? idsCages.Where(i=>!bordsFiche.Contains(i)).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        // Les cloisons restent hors du réseau des cages : elles découperaient la cage en compartiments
+        // et la trémie ne retirerait que celui du repère. Sans elles, la trémie couvre toute la cage.
         var reseauCages = Construire(Traits(false).Where(t=>!t.Ids.All(idsInterieurs.Contains) || t.Ids.Any(bordsFiche.Contains))
-            .Concat(Traits(true)).ToArray(), true, reglages.FacteurProlongement);
+            .Concat(Traits(true).Where(t=>!t.Ids.All(cloisonsCage.Contains))).ToArray(), true, reglages.FacteurProlongement);
         var complet = Construire(Traits(false).Concat(Traits(true)).Concat(lignes).ToArray(), true, reglages.FacteurProlongement);
-        var libres = Extremites(complet).Where(e=>!idsInterieurs.Contains(e.IdFiche)).Distinct().ToArray();
+        // Comme un voile intérieur, le bout libre d'une cloison de cage n'ouvre aucun contour.
+        var libres = Extremites(complet).Where(e=>!idsInterieurs.Contains(e.IdFiche) && !cloisonsCage.Contains(e.IdFiche))
+            .Distinct().ToArray();
         var faces = FusionnerFaces(enveloppe, idsInterieurs);
         // Une face plus étroite que 0,50 m est l'espace d'un joint : écartée sans signal.
         foreach (var f in faces.Where(f=>Largeur(f.Contour)>=.50-Epsilon && AireSignee(f.Contour)<reglages.AireMinSol))
