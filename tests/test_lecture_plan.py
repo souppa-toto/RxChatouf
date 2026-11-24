@@ -958,11 +958,12 @@ class LecturePlanTests(unittest.TestCase):
         entities+=line('RX',(4.1,-.8),(4.1,-.7))
         result=self.analyze(entities)
         returns=[w for w in result['voiles'] if {'R0','R1'} <= set(w['handles_sources'])]
+        # D-075 : les portions et les façades vont jusqu'au croisement de leurs axes.
         self.assertEqual(sorted(w['axe'] for w in returns),
-                         [[[4.1,-1.35],[4.1,-.8]],[[4.1,-.7],[4.1,0]]])
+                         [[[4.1,-1.45],[4.1,-.8]],[[4.1,-.7],[4.1,.1]]])
         facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
-        self.assertEqual(facades['A0']['axe'],[[0,.1],[4,.1]])
-        self.assertEqual(facades['B0']['axe'],[[4.2,-1.45],[8,-1.45]])
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
+        self.assertEqual(facades['B0']['axe'],[[4.1,-1.45],[8,-1.45]])
         doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
         self.assertEqual(len(doubts),1)
         self.assertTrue({'R0','R1','RX'} <= set(doubts[0]['handles_sources']))
@@ -1013,8 +1014,9 @@ class LecturePlanTests(unittest.TestCase):
         result=self.analyze(entities)
         continuous=[w for w in result['voiles'] if {'RL0','RL1'} <= set(w['handles_sources'])]
         self.assertEqual(len(continuous),1)
-        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,5]])
-        self.assertEqual(continuous[0]['longueur'],6.35)
+        # D-075 : le bas du voile continu, au nu de B, rejoint l'axe de B.
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.45],[4.1,5]])
+        self.assertEqual(continuous[0]['longueur'],6.45)
         doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
         # Le manque de 10 cm est la demi-épaisseur de la façade : le voile
         # continu est conservé, mais il porte désormais le raccord sans doute.
@@ -1047,7 +1049,7 @@ class LecturePlanTests(unittest.TestCase):
         result=self.analyze(entities)
         continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
         self.assertEqual(len(continuous),1)
-        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,5]])
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.45],[4.1,5]])  # D-075 : axe de B.
         self.assertTrue({'R0','R1','P0','P1'} <= set(continuous[0]['handles_sources']))
         self.verifier_aucune_superposition_orthogonale(result)
         doubts=[d for d in result['doutes'] if d['motif'].startswith('Retour de décrochement non reconnu')]
@@ -1061,7 +1063,8 @@ class LecturePlanTests(unittest.TestCase):
     def test_redent_recouvrement_au_nu_ou_complet_sans_doute(self):
         # Les faces longues portent les copies du retour. Dans le premier
         # cas, il manque une demi-épaisseur ; les deux cas sont couverts.
-        for bottom0,bottom1,expected_bottom in ((-1.55,-1.35,-1.35),(-3,-3,-3)):
+        # D-075 : arrêté au nu de B (-1,35), le voile rejoint l'axe de B (-1,45).
+        for bottom0,bottom1,expected_bottom in ((-1.55,-1.35,-1.45),(-3,-3,-3)):
             with self.subTest(bas_du_voile=expected_bottom):
                 entities,_=self.redent(1.55)
                 entities+=line('L0',(4,bottom0),(4,5))+line('L1',(4.2,bottom1),(4.2,5.2))
@@ -1087,8 +1090,9 @@ class LecturePlanTests(unittest.TestCase):
         result=self.analyze(entities)
         continuous=[w for w in result['voiles'] if all(abs(p[0]-4.1)<1e-8 for p in w['axe'])]
         self.assertEqual(len(continuous),1)
-        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,3.9]])
-        self.assertAlmostEqual(continuous[0]['longueur'],5.25)
+        # D-075 : arrêté aux nus de B et D, le voile rejoint leurs axes.
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.45],[4.1,4]])
+        self.assertAlmostEqual(continuous[0]['longueur'],5.45)
         self.assertTrue({'R0','R1','P0','P1'} <= set(continuous[0]['handles_sources']))
         self.assertFalse(any(d['motif'].startswith('Retour de décrochement non reconnu') for d in result['doutes']))
         facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
@@ -1102,7 +1106,7 @@ class LecturePlanTests(unittest.TestCase):
                          {w['id'] for w in result['voiles']})
         self.assertTrue(all(continuous[0]['id'] in ids for _,ids,_ in rings))
         # Le calcul des anneaux ne doit pas avoir prolongé le voile publié.
-        self.assertEqual(continuous[0]['axe'],[[4.1,-1.35],[4.1,3.9]])
+        self.assertEqual(continuous[0]['axe'],[[4.1,-1.45],[4.1,4]])
 
     def test_redent_recouvrement_au_dela_marge_doute_sans_prolongement(self):
         entities,_=self.redent(.45)
@@ -1120,7 +1124,9 @@ class LecturePlanTests(unittest.TestCase):
         self.assertTrue({'R0','R1','P0','P1'} <= set(doubts[0]['handles_sources']))
         self.assertTrue({'R0','R1','P0','P1'} <= {s['handle'] for s in doubts[0]['sources']})
         facades={h:w for w in result['voiles'] for h in ('A0','B0') if h in w['handles_sources']}
-        self.assertEqual(facades['A0']['axe'],[[0,.1],[4,.1]])
+        # D-075 : A s'arrête au nu du voile continu, dans son étendue : raccord en T à son axe.
+        # B reste au nu : sa projection est hors de l'étendue du voile continu.
+        self.assertEqual(facades['A0']['axe'],[[0,.1],[4.1,.1]])
         self.assertEqual(facades['B0']['axe'],[[4.2,-.35],[8,-.35]])
 
     def test_redent_sans_traits_aucun_raccord_invente(self):
@@ -1163,6 +1169,180 @@ class LecturePlanTests(unittest.TestCase):
                     for j in result['joints'] if j['position'][0]>=20]
             return walls,doubts,joints
         self.assertEqual(distant(before),distant(after))
+
+    # D-075 : une extrémité arrêtée au nu d'un voile non parallèle va jusqu'à son axe.
+    def voile_par_handle(self,result,handle):
+        walls=[w for w in result['voiles'] if handle in w['handles_sources']]
+        self.assertEqual(len(walls),1,handle)
+        return walls[0]
+
+    def test_raccord_axe_en_t_et_sorties(self):
+        entities=line('B0',(0,0),(8,0))+line('B1',(0,.2),(8,.2))
+        entities+=line('A0',(3.9,.2),(3.9,4))+line('A1',(4.1,.2),(4.1,4))
+        result=self.analyze(entities)
+        self.assertEqual(len(result['voiles']),2)
+        tee=self.voile_par_handle(result,'A0'); facade=self.voile_par_handle(result,'B0')
+        # Le bas rejoint l'axe de B ; le haut, libre, ne bouge pas.
+        self.assertEqual(sorted(tee['axe']),[[4,.1],[4,4]])
+        self.assertAlmostEqual(tee['longueur'],3.9)
+        self.assertIn("Raccord d'axe à axe",tee['motif'])
+        self.assertEqual(facade['axe'],[[0,.1],[8,.1]])
+        self.assertNotIn("Raccord d'axe",facade['motif'])
+        self.assertFalse(any('Raccord' in d['motif'] for d in result['doutes']))
+        # Liste, DXF de vérification et brouillon reprennent l'axe prolongé.
+        rows=list(csv.DictReader(io.StringIO((self.output/'liste_verification.csv').read_bytes().decode('utf-8-sig')),delimiter=';'))
+        row=next(r for r in rows if r['id']==tee['id'])
+        self.assertEqual(sorted([(float(row['x1']),float(row['y1'])),(float(row['x2']),float(row['y2']))]),[(4,.1),(4,4)])
+        self.assertAlmostEqual(float(row['longueur']),3.9)
+        axes=[sorted((s['a'],s['b'])) for s in lire_dxf(self.output/'verification.dxf')['segments'] if s['calque']=='LOT1_VOILE_AXE']
+        self.assertIn([(4,.1),(4,4)],axes)
+        fiche=json.loads((self.output/'fiche_brouillon.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(next(w for w in fiche['voiles'] if w['id']==tee['id'])['axe']),[[4,.1],[4,4]])
+
+    def test_raccord_axe_angle_mutuel_independant_de_l_ordre(self):
+        pieces=[line('B0',(0,0),(3.8,0)),line('B1',(0,.2),(3.8,.2)),
+                line('A0',(3.8,.2),(3.8,4)),line('A1',(4,.2),(4,4))]
+        results=[]
+        for order in (pieces,pieces[::-1],pieces[2:]+pieces[:2],[pieces[1],pieces[3],pieces[0],pieces[2]]):
+            with self.subTest(ordre=[p[1][1] for p in order]):
+                result=self.analyze(sum(order,[]))
+                horizontal=self.voile_par_handle(result,'B0'); vertical=self.voile_par_handle(result,'A0')
+                corner=[3.9,.1]
+                self.assertIn(corner,horizontal['axe']); self.assertIn(corner,vertical['axe'])
+                self.assertEqual(sorted(horizontal['axe']),[[0,.1],corner])
+                self.assertEqual(sorted(vertical['axe']),[corner,[3.9,4]])
+                results.append(result['voiles'])
+        self.assertTrue(all(r==results[0] for r in results))
+
+    def test_raccord_axe_oblique(self):
+        # Voile à 60° dont l'axe s'arrête au nu de B (bout coupé d'équerre).
+        u=(math.cos(math.radians(60)),math.sin(math.radians(60))); n=(-u[1],u[0])
+        start=(4,.2); end=(4+3*u[0],.2+3*u[1])
+        entities=line('B0',(0,0),(8,0))+line('B1',(0,.2),(8,.2))
+        for handle,sign in (('O0',1),('O1',-1)):
+            entities+=line(handle,*[(p[0]+sign*.1*n[0],p[1]+sign*.1*n[1]) for p in (start,end)])
+        result=self.analyze(entities)
+        oblique=self.voile_par_handle(result,'O0')
+        expected=(4-.1/math.tan(math.radians(60)),.1)
+        low=min(oblique['axe'],key=lambda p:p[1]); high=max(oblique['axe'],key=lambda p:p[1])
+        self.assertLess(math.dist(low,expected),1e-7)
+        self.assertLess(math.dist(high,end),1e-7)
+        self.assertAlmostEqual(oblique['longueur'],3+.1/math.sin(math.radians(60)),places=7)
+        self.assertEqual(self.voile_par_handle(result,'B0')['axe'],[[0,.1],[8,.1]])
+
+    def test_raccord_axe_extremites_libre_ou_deja_a_l_axe_inchangees(self):
+        entities=line('B0',(0,0),(8,0))+line('B1',(0,.2),(8,.2))
+        # A : bout libre à 5 cm du nu (pas à une demi-épaisseur). C : déjà à l'axe de B.
+        entities+=line('A0',(1.9,.25),(1.9,3))+line('A1',(2.1,.25),(2.1,3))
+        entities+=line('C0',(5.9,.1),(5.9,3))+line('C1',(6.1,.1),(6.1,3))
+        result=self.analyze(entities)
+        self.assertEqual(sorted(self.voile_par_handle(result,'A0')['axe']),[[2,.25],[2,3]])
+        self.assertEqual(sorted(self.voile_par_handle(result,'C0')['axe']),[[6,.1],[6,3]])
+        self.assertEqual(self.voile_par_handle(result,'B0')['axe'],[[0,.1],[8,.1]])
+        self.assertFalse(any("Raccord d'axe" in w['motif'] for w in result['voiles']))
+
+    def test_raccord_axe_en_face_d_une_ouverture_inchange(self):
+        # B s'arrête à 3,85 : l'axe de A (x = 4) est à 15 cm de son bout, au-delà de la
+        # demi-épaisseur de A plus la tolérance. A est en face de l'ouverture.
+        entities=line('B0',(0,0),(3.85,0))+line('B1',(0,.2),(3.85,.2))
+        entities+=line('D0',(5,0),(8,0))+line('D1',(5,.2),(8,.2))
+        entities+=line('A0',(3.9,.2),(3.9,4))+line('A1',(4.1,.2),(4.1,4))
+        default=self.root/'baies.json'
+        default.write_text(json.dumps({k:v for k,v in TEST_CONFIG.items() if k!='longueur_max_baie'}),encoding='utf-8')
+        for config in (self.cfg,default):
+            with self.subTest(config=config.name):
+                result=self.analyze(entities,config=config)
+                self.assertEqual(sorted(self.voile_par_handle(result,'A0')['axe']),[[4,.2],[4,4]])
+                self.assertFalse(any("Raccord d'axe" in w['motif'] for w in result['voiles']))
+
+    def test_raccord_axe_deux_candidats_doute_sans_prolongement(self):
+        # Le bout de A est au nu de B (horizontal) et de C (à 45°) : deux points de raccord.
+        entities=line('B0',(0,0),(3.95,0))+line('B1',(0,.2),(3.95,.2))
+        entities+=line('A0',(3.9,.2),(3.9,4))+line('A1',(4.1,.2),(4.1,4))
+        c=math.sqrt(.5); tip=(4,.2-.1/c); base=(tip[0]-3*c,tip[1]-3*c)
+        for handle,sign in (('C0',1),('C1',-1)):
+            entities+=line(handle,*[(p[0]-sign*.1*c,p[1]+sign*.1*c) for p in (base,tip)])
+        default=self.root/'baies.json'
+        default.write_text(json.dumps({k:v for k,v in TEST_CONFIG.items() if k!='longueur_max_baie'}),encoding='utf-8')
+        for config in (self.cfg,default):
+            with self.subTest(config=config.name):
+                result=self.analyze(entities,config=config)
+                tee=self.voile_par_handle(result,'A0')
+                self.assertEqual(sorted(tee['axe']),[[4,.2],[4,4]])
+                self.assertNotIn("Raccord d'axe à axe",tee['motif'])
+                doubts=[d for d in result['doutes'] if d['motif'].startswith("Raccord d'axe ambigu")]
+                self.assertEqual(len(doubts),1)
+                others=sorted(self.voile_par_handle(result,h)['id'] for h in ('B0','C0'))
+                self.assertEqual(doubts[0]['voiles'],[tee['id']]+others)
+                for ident in [tee['id']]+others: self.assertIn(ident,doubts[0]['motif'])
+                self.assertEqual(doubts[0]['gravite'],'à vérifier')
+                self.assertEqual(doubts[0]['position'],[4,.2])
+                self.assertTrue({'A0','B0','C0'} <= set(doubts[0]['handles_sources']))
+
+    # Correction 1 de D-075 : le raccord se fait après la fusion des baies.
+    def avant_et_apres_raccord(self,entities):
+        """Analyse avec la configuration par défaut des baies, sans puis avec le raccord d'axe à axe."""
+        import lecture_plan.outil as outil
+        config=self.root/'baies.json'
+        config.write_text(json.dumps({k:v for k,v in TEST_CONFIG.items() if k!='longueur_max_baie'}),encoding='utf-8')
+        with mock.patch.object(outil,'raccorder_axes',lambda walls,cfg:[]):
+            before=self.analyze(entities,config=config)
+        return before,self.analyze(entities,config=config)
+
+    def test_raccord_apres_fusion_voile_traversant_en_deux_morceaux(self):
+        # La face basse de B est continue ; la face haute s'interrompt sous le voile en T.
+        entities=line('B0',(0,0),(8,0))+line('B1',(0,.2),(3.9,.2))+line('B2',(4.1,.2),(8,.2))
+        entities+=line('A0',(3.9,.2),(3.9,4))+line('A1',(4.1,.2),(4.1,4))
+        before,after=self.avant_et_apres_raccord(entities)
+        self.assertEqual(len(before['voiles']),2); self.assertEqual(len(after['voiles']),2)
+        crossing=self.voile_par_handle(after,'B1')
+        self.assertEqual(crossing,self.voile_par_handle(before,'B1'))
+        self.assertEqual(crossing['axe'],[[0,.1],[8,.1]])
+        self.assertTrue({'B1','B2'} <= set(crossing['handles_sources']))
+        self.assertEqual(crossing['baies'],[{'debut':[3.9,.1],'fin':[4.1,.1]}])
+        # Le voile en T rejoint l'axe du voile réuni, même face à la petite baie sous lui.
+        self.assertEqual(sorted(self.voile_par_handle(before,'A0')['axe']),[[4,.2],[4,4]])
+        tee=self.voile_par_handle(after,'A0')
+        self.assertEqual(sorted(tee['axe']),[[4,.1],[4,4]])
+        self.assertIn("Raccord d'axe à axe",tee['motif'])
+        self.assertFalse(any(d['motif'].startswith("Raccord d'axe ambigu") for d in after['doutes']))
+
+    def test_raccord_apres_fusion_voile_de_joint_en_deux_morceaux(self):
+        entities=line('F0',(0,0),(8,0))+line('F1',(0,.2),(8,.2))
+        entities+=line('G0',(0,6),(8,6))+line('G1',(0,6.2),(8,6.2))
+        # Voile de joint : face gauche continue, face droite interrompue par un voile en T.
+        entities+=line('J0',(3.9,.2),(3.9,6))+line('J1',(4.1,.2),(4.1,2.9))+line('J2',(4.1,3.1),(4.1,6))
+        entities+=line('T0',(4.1,2.9),(5,2.9))+line('T1',(4.1,3.1),(5,3.1))
+        entities+=entity('TEXT','JD',[(10,4),(20,1.7),(1,'JD')])
+        before,after=self.avant_et_apres_raccord(entities)
+        self.assertEqual(len(after['voiles']),len(before['voiles']))
+        def handles(result,ids):
+            by_id={w['id']:w for w in result['voiles']}
+            return sorted(tuple(by_id[i]['handles_sources']) for i in ids)
+        self.assertEqual(len(after['joints']),1); self.assertEqual(len(before['joints']),1)
+        for key in ('voiles_joint_proposes','voiles_coupes'):
+            self.assertEqual(handles(after,after['joints'][0][key]),handles(before,before['joints'][0][key]))
+        self.assertEqual(after['joints'][0]['trace'],before['joints'][0]['trace'])
+        self.assertEqual(sorted(after['joints'][0]['trace']),[[4,.1],[4,6.1]])
+        self.assertEqual(after['joints'][0]['trace_non_bornee'],False)
+        # Les deux morceaux du joint et le voile en T se rejoignent sur leurs axes.
+        for handle in ('J1','J2','T0'):
+            self.assertIn([4,3],self.voile_par_handle(after,handle)['axe'])
+
+    def test_raccord_apres_fusion_croisement_en_x(self):
+        vertical=line('V0',(3.9,-4),(3.9,0))+line('V1',(4.1,-4),(4.1,0))
+        vertical+=line('V2',(3.9,.2),(3.9,4))+line('V3',(4.1,.2),(4.1,4))
+        cases={'traversant_continu':line('H0',(0,0),(8,0))+line('H1',(0,.2),(8,.2)),
+               'quatre_bras':line('H0',(0,0),(3.9,0))+line('H1',(0,.2),(3.9,.2))+
+                             line('H2',(4.1,0),(8,0))+line('H3',(4.1,.2),(8,.2))}
+        for name,horizontal in cases.items():
+            with self.subTest(cas=name):
+                before,after=self.avant_et_apres_raccord(horizontal+vertical)
+                self.assertEqual(len(before['voiles']),3); self.assertEqual(len(after['voiles']),3)
+                self.assertEqual(self.voile_par_handle(after,'H0'),self.voile_par_handle(before,'H0'))
+                # Les deux bras verticaux, arrêtés aux nus du voile horizontal, se rejoignent sur son axe.
+                self.assertEqual(sorted(self.voile_par_handle(after,'V0')['axe']),[[4,-4],[4,.1]])
+                self.assertEqual(sorted(self.voile_par_handle(after,'V2')['axe']),[[4,.1],[4,4]])
 
 
 if __name__=='__main__': unittest.main()

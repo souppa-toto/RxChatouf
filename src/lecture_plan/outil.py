@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites, reperes_joint, intersection
+from .sols import enrichir_joints, actualiser_joints, fusionner_baies, proposer_cages, proposer_limites, reperes_joint, intersection, croise
 
 
 def grouper_doutes(doutes):
@@ -469,6 +469,82 @@ def sur_voile(p,wall):
     u,n = basis(axis)
     lo,hi = extent(axis,u)
     return lo-EPS <= dot(p,u) <= hi+EPS and abs(dot(p,n)-dot(axis["a"],n)) <= wall["epaisseur"]/2+EPS
+
+
+MOTIF_RACCORD_AXE = " Raccord d'axe à axe : extrémité prolongée jusqu'à l'axe du voile rencontré."
+
+
+def motif_raccord_ambigu(ident,autres):
+    return ("Raccord d'axe ambigu : l'extrémité de "+ident+" est au nu de plusieurs voiles ("+
+            ", ".join(autres)+") ; elle n'est pas prolongée.")
+
+
+def raccorder_axes(walls,config):
+    """D-075 : prolonger jusqu'à l'axe rencontré une extrémité arrêtée au nu d'un voile non parallèle.
+
+    Toutes les extrémités sont examinées sur la géométrie d'entrée, puis déplacées
+    ensemble : le résultat ne dépend pas de l'ordre des voiles, et dans un angle où
+    chacun s'arrête au nu de l'autre, les deux rejoignent le croisement des axes.
+    Conditions, avec la tolérance `tolerance_superposition` : extrémité à une
+    demi-épaisseur de l'axe rencontré ; projection dans l'étendue de ce voile élargie
+    de la demi-épaisseur du voile prolongé, hors de ses baies supposées ; prolongement vers l'avant, au plus égal
+    à la demi-épaisseur rencontrée divisée par le sinus de l'angle ; segment ajouté
+    sans traverser l'axe d'un autre voile. Plusieurs points de raccord distincts pour
+    une même extrémité : rien n'est prolongé, l'extrémité est renvoyée comme ambiguë.
+    Un voile n'est jamais raccourci ; les voiles sont modifiés sur place.
+    """
+    tolerance = config["tolerance_superposition"]
+    angle = config["tolerance_parallelisme_deg"]
+    axes = [tuple(tuple(p) for p in w["axe"]) for w in walls]
+    moves = []
+    ambiguous = []
+    for wi,wall in enumerate(walls):
+        a,b = axes[wi]
+        length = math.dist(a,b)
+        if length <= EPS: continue
+        for end in (0,1):
+            p,q = axes[wi][end],axes[wi][1-end]
+            outward = ((p[0]-q[0])/length,(p[1]-q[1])/length)
+            found = []
+            for vi,other in enumerate(walls):
+                c,d = axes[vi]
+                size = math.dist(c,d)
+                if vi == wi or size <= EPS: continue
+                if parallel({"a":a,"b":b},{"a":c,"b":d},angle): continue
+                half = other["epaisseur"]/2
+                ou = ((d[0]-c[0])/size,(d[1]-c[1])/size)
+                on = (-ou[1],ou[0])
+                offset = dot((p[0]-c[0],p[1]-c[1]),on)
+                if abs(abs(offset)-half) > tolerance+EPS: continue
+                along = dot((p[0]-c[0],p[1]-c[1]),ou)
+                margin = wall["epaisseur"]/2+tolerance
+                # Étendue réellement dessinée : une baie réunie par la fusion reste une ouverture.
+                gaps = [tuple(sorted(dot((g[k][0]-c[0],g[k][1]-c[1]),ou) for k in ("debut","fin")))
+                        for g in other.get("baies",[])]
+                if not any(lo-margin-EPS <= along <= hi+margin+EPS for lo,hi in subtract_intervals(0,size,gaps)): continue
+                # Point calculé de la même façon pour les deux voiles d'un angle mutuel.
+                first,second = sorted((axes[wi],axes[vi]))
+                hit = intersection(*first,*second)
+                if hit is None: continue
+                forward = dot((hit[0]-p[0],hit[1]-p[1]),outward)
+                if forward <= EPS: continue
+                sine = abs(outward[0]*ou[1]-outward[1]*ou[0])
+                if forward > half/sine+tolerance+EPS: continue
+                if any(croise(p,hit,*axes[k]) for k in range(len(walls)) if k not in (wi,vi)): continue
+                found.append((vi,hit))
+            distinct = []
+            for vi,hit in found:
+                if not any(math.dist(hit,old) <= tolerance+EPS for _,old in distinct): distinct.append((vi,hit))
+            if len(distinct) == 1:
+                moves.append((wi,end,distinct[0][1]))
+            elif distinct:
+                ambiguous.append((wall,p,[walls[vi] for vi,_ in found]))
+    for wi,end,hit in moves:
+        wall = walls[wi]
+        wall["axe"][end] = hit
+        wall["longueur"] = math.dist(*wall["axe"])
+        if MOTIF_RACCORD_AXE not in wall["motif"]: wall["motif"] += MOTIF_RACCORD_AXE
+    return ambiguous
 
 
 def geometrie(plan,config):
@@ -1404,6 +1480,18 @@ def classer_bords_cages(walls,cages):
             wall['borde_cage']=sorted(set(ids))
 
 
+def doutes_raccord_ambigu(ambiguous):
+    """Doutes « Raccord d'axe ambigu », avec les identifiants définitifs des voiles."""
+    result = []
+    for wall,p,others in ambiguous:
+        names = sorted({w["id"] for w in others})
+        entry = doute(motif_raccord_ambigu(wall["id"],names),p,
+                      wall["handles_sources"]+[h for w in others for h in w["handles_sources"]])
+        entry["voiles"] = [wall["id"]]+names
+        result.append(entry)
+    return result
+
+
 def analyser(source,sortie,config=None,etage=None):
     """Analyser sans écrire dans le dossier source, y compris par lien existant."""
     cfg = configuration(config)
@@ -1427,6 +1515,10 @@ def analyser(source,sortie,config=None,etage=None):
     joints = enrichir_joints(walls,joints,cfg)
     walls_before_fusion = walls
     walls,extra = fusionner_baies(walls,joints,cfg)
+    # D-075 : raccords d'axe à axe sur les voiles déjà réunis par les baies. Avant la fusion,
+    # un voile en T prolongé croiserait l'espace entre deux morceaux d'un voile traversant
+    # et empêcherait de les réunir. Les tracés de joint sont ensuite recalculés sur ces axes.
+    extra += doutes_raccord_ambigu(raccorder_axes(walls,cfg))
     joints = actualiser_joints(walls,joints,walls_before_fusion)
     cages,cage_doubts = proposer_cages(walls,plan['textes'],structure,plan['blocs'],cfg)
     classer_bords_cages(walls,cages)

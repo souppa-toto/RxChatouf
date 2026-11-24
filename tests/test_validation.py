@@ -600,6 +600,53 @@ class ValidationTests(unittest.TestCase):
             self.ajouter_cage_manuelle(); self.rows.append(dict(self.rows[-1]))
             with self.assertRaisesRegex(ValueError,'dupliquée'): self.produire(nom='refus_double')
 
+    def test_raccord_axe_coupes_joint_et_cage_memes_classes(self):
+        """D-075 : voiles du lecteur prolongés d'axe à axe, coupés au joint et au bord d'une cage
+        déclarée à la main : mêmes classes qu'avec des voiles arrêtés au nu, aucun morceau court."""
+        import lecture_plan.outil as outil
+        entities=line('F0',(0,0),(12,0))+line('F1',(0,.2),(12,.2))
+        entities+=line('M10',(2.9,.2),(2.9,6))+line('M11',(3.1,.2),(3.1,6))
+        entities+=line('M20',(5.9,.2),(5.9,2.4))+line('M21',(6.1,.2),(6.1,2.4))
+        entities+=line('M30',(3.1,2.4),(9,2.4))+line('M31',(3.1,2.6),(9,2.6))
+        entities+=line('J0',(7.9,.2),(7.9,2.4))+line('J1',(8.1,.2),(8.1,2.4))
+        source=self.root/'entree'/'dessin.dxf'; source.parent.mkdir(); source.write_bytes(dxf(entities))
+        config=self.root/'config.json'; config.write_text(json.dumps(TEST_CONFIG),encoding='utf-8')
+        verdicts={'F0':'exterieur','M10':'interieur','M20':'interieur','M30':'interieur','J0':'joint'}
+        def produire(nom,regle):
+            folder=self.root/('analyse-'+nom)
+            if regle: draft=analyser(source,folder,config)
+            else:
+                with mock.patch.object(outil,'raccorder_axes',lambda walls,cfg:[]): draft=analyser(source,folder,config)
+            ids={h:w['id'] for w in draft['voiles'] for h in verdicts if h in w['handles_sources']}
+            self.assertEqual(len(ids),5)
+            with (folder/'liste_verification.csv').open(encoding='utf-8-sig',newline='') as stream:
+                rows=list(csv.DictReader(stream,delimiter=';'))
+            by_id={v:k for k,v in ids.items()}
+            for row in rows:
+                if row['type']=='voile': row['verdict']=verdicts[by_id[row['id']]]
+            rows+=[row for row in self.rows if row['type']!='voile']
+            rows.append({'type':'cage','id':'CM0001','x1':'4.5','y1':'1.2','verdict':'oui',
+                         'x2':' '.join(ids[h] for h in ('F0','M10','M20','M30'))})
+            self.ecrire_csv(rows)
+            fiche=valider(folder/'fiche_brouillon.json',self.csv,nom,sortie=self.output)
+            self.assertEqual(verifier_fiche(self.output/(nom+'.json'))['nom'],nom)
+            self.assertTrue(all(math.dist(w['debut'],w['fin'])>=.30 for w in fiche['voiles']))
+            # Classes des morceaux, nommés par la source et leur suffixe de coupe.
+            names={v:k for k,v in ids.items()}
+            classes={names[w['id'].rstrip('abc')]+w['id'][len(w['id'].rstrip('abc')):]:w['classement'] for w in fiche['voiles']}
+            return draft,fiche,ids,classes
+        draft,fiche,ids,classes=produire('axe',True)
+        _,fiche_nu,_,classes_nu=produire('nu',False)
+        self.assertEqual(classes,classes_nu)
+        self.assertEqual(classes,{'F0a':'exterieur','F0b':'exterieur','M10a':'cage','M10b':'interieur','M20':'cage',
+                                  'M30a':'cage','M30b':'interieur','M30c':'interieur','J0':'joint'})
+        # Les axes du brouillon sont prolongés jusqu'aux axes rencontrés.
+        axes={h:sorted(w['axe']) for w in draft['voiles'] for h in ids if h in w['handles_sources']}
+        self.assertEqual(axes['M10'],[[3,.1],[3,6]]); self.assertEqual(axes['M20'],[[6,.1],[6,2.5]])
+        self.assertEqual(axes['M30'],[[3,2.5],[9,2.5]]); self.assertEqual(axes['J0'],[[8,.1],[8,2.5]])
+        self.assertEqual(fiche['joints'][0]['trace'],fiche_nu['joints'][0]['trace'])
+        self.assertEqual(fiche['cages'][0]['contour'],fiche_nu['cages'][0]['contour'])
+
     def test_nom_existant_et_sortie_depot_refuses(self):
         self.produire()
         before={p.name:p.read_bytes() for p in self.output.iterdir()}

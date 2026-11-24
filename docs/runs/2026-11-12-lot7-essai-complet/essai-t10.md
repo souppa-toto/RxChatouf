@@ -156,3 +156,17 @@ Préparation (accord de l'utilisateur) : fiche `RDC-travail-5` publiée (SHA-256
 - Excédents : V0011 et V0055 traversent un vide de 1,5 m (baie probable) ; V0033 (5,5 m), V0048b (1,6 m), V0050b (2,4 m) ont une partie à un autre niveau dans la référence.
 
 `ESSAI_LOT7.rvt` ouvert, non enregistré.
+
+## S3 et S5 avec `RDC-travail-6` (raccord d'axe à axe, D-075) — 2026-11-24
+
+Préparation (accord de l'utilisateur, « garde ma cage CM0001 ») : fiche `RDC-travail-6` publiée (SHA-256 `912922e6…184c`, `verifier-fiche` code 0). Elle reprend les décisions de `RDC-travail-5` par identifiant ; la cage C0001 proposée par le lecteur est écartée (groupe G0009 à `ignorer`), CM0001 est gardée. Add-in non recompilé (`src/revit_addin` inchangé depuis l'installation du 2026-11-23). Traces archivées (`lots-ancien-20261124-063228-…`). `ESSAI_LOT7.rvt` identique au départ, ouvert par l'utilisateur. Journaux `resultats-s3-fiche6.log`, `resultats-s5-fiche6.log`, sortie `resultats-fiche6/` (`reference.json` recopié de `resultats-fiche5/`, référence figée D-047).
+
+**S3 : RÉUSSI** (130,7 s, code 0). Voiles 5/5 et 65/65, joints 3/3, cages 6/6, sols 4/4 par niveau, 0 erreur. Lecture 87 éléments, 0 illisible. Surfaces : **48,08 / 166,33 / 451,91 / 478,79 m²**, identiques à la prévision hors Revit.
+
+**S5 : 64/104 (61,5 %)**, contre 60 ; **2 inventés au lieu de 19** ; 40 manquants, 15 exclus. Gain plus faible que les ≈ 16 attendus. Analyse de Claude des murs encore courts de 0,10 m à un bout : leur extrémité est **libre dans l'essai**. Le mur que la référence leur fait rencontrer est ailleurs dans l'essai :
+- absent à cet endroit, décalé de 1,4 à 2,1 m (3 murs : écarts de position) ;
+- décalé de 0,20 à 0,33 m (3 murs : doubles murs du joint, positions) ;
+- angle V0059/V0065 (2 murs), prolongé de 0,32 m à la main dans la référence.
+Ces restes dépendent des écarts de position et de joint, pas de la règle D-075.
+
+`ESSAI_LOT7.rvt` ouvert, non enregistré. **Maquette acceptée par l'utilisateur le 2026-11-24**, D-075 commité sur sa demande.

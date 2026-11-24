@@ -42,6 +42,7 @@ static partial class Suite
         await TesterReglesSolsReserve();
         await TesterVoilesMixtesSols();
         await TesterLignesJointSols();
+        await TesterRaccordAxeAAxe();
         var rectangle = AnneauSol(BoucleSol(0,0, 8,0, 8,6, 0,6));
         await Test("sols : zone triangulaire minuscule écartée sans interrompre le calcul", () => {
             var zone=new ZoneSol("coin-minuscule",BoucleSol(-1,-1, 1.244,-1, -1,1.244),.37);
@@ -673,6 +674,48 @@ static partial class Suite
             return Task.CompletedTask;
         });
     }
+    // D-075 : le lecteur raccorde les voiles d'axe à axe ; sols et garde EF-11 inchangés.
+    private static async Task TesterRaccordAxeAAxe()
+    {
+        await Test("sols : façades et voile en T raccordés d'axe à axe, même sol qu'au nu", () => {
+            const double e=.2, d=e/2;
+            var axeAAxe=AnneauSol(BoucleSol(0,0, 10,0, 10,8, 0,8),epaisseur:e)
+                .Append(new SegmentSol("t-interieur",new(5,0),new(5,4),e,"interieur")).ToArray();
+            // Mêmes voiles arrêtés chacun au nu du voile rencontré, angles ouverts compris.
+            var auNu=new[]{
+                new SegmentSol("facade0",new(d,0),new(10-d,0),e,"exterieur"),
+                new SegmentSol("facade1",new(10,d),new(10,8-d),e,"exterieur"),
+                new SegmentSol("facade2",new(10-d,8),new(d,8),e,"exterieur"),
+                new SegmentSol("facade3",new(0,8-d),new(0,d),e,"exterieur"),
+                new SegmentSol("t-interieur",new(5,d),new(5,4),e,"interieur")};
+            var r=CalculSols(axeAAxe); var nu=CalculSols(auNu);
+            foreach(var calcul in new[]{r,nu})
+                Verifier(calcul.Sols.Length==1 && calcul.ExtremitesLibres.Length==0 && calcul.Signalements!.Length==0,
+                    "Un sol sans extrémité libre ni signalement attendu");
+            var sol=r.Sols[0]; var solNu=nu.Sols[0];
+            PresSol(sol.Surface,9.8*7.8); PresSol(solNu.Surface,sol.Surface);
+            Verifier(sol.Contour.Length==solNu.Contour.Length && sol.Tremies.Length==0 && solNu.Tremies.Length==0,"Contours différents");
+            foreach(var p in sol.Contour)
+                Verifier(solNu.Contour.Any(q=>Math.Abs(p.X-q.X)<1e-9 && Math.Abs(p.Y-q.Y)<1e-9),"Sommet différent du sol au nu");
+            foreach(var p in BoucleSol(d,d, 10-d,d, 10-d,8-d, d,8-d))
+                Verifier(sol.Contour.Any(q=>Math.Abs(p.X-q.X)<1e-9 && Math.Abs(p.Y-q.Y)<1e-9),"Contour hors du nu intérieur");
+            Verifier(sol.VoilesBord.SequenceEqual(solNu.VoilesBord) &&
+                sol.VoilesBord.SequenceEqual(new[]{"facade0","facade1","facade2","facade3"}),"Provenance des bords");
+            return Task.CompletedTask;
+        });
+        await Test("lot7 : garde EF-11, voile créé d'axe à axe relu identique sans erreur de position", () => {
+            // Le début du voile est sur l'axe du voile rencontré : Revit le joint sans le déplacer.
+            var origine=Base() with { Raccords=[[new(99,.20)],[]] };
+            var relu=origine with { Boucles=origine.Boucles.Select(b=>b.ToArray()).ToArray() };
+            Verifier(ComparaisonLot.EcartsGeometrie(origine,relu).Length==0,"Écart de géométrie inattendu");
+            var position=ControleLot.PositionVoile(Demande(),relu);
+            Verifier(position.Conforme && position.Detail.Length==0,"Position non conforme");
+            Verifier(ControleLot.Voile(Demande(),relu,Contexte()).Single(c=>c.Regle=="DEM-POSITION").Classement==ControleLot.Conforme,
+                "Erreur de position");
+            return Task.CompletedTask;
+        });
+    }
+
     private static async Task TesterReglesSolsReserve()
     {
         PointLot[] Rectangle(double x,double y,double largeur=6,double hauteur=4) =>

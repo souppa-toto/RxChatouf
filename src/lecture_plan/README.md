@@ -135,7 +135,28 @@ décalés, ou dont les faces se recouvrent de moins que `recouvrement_minimal`,
 peut rester sans voile de retour ni doute. Il est alors à traiter dans la fiche.
 Autre limite connue (D-068) : un voile déjà présent sur l'axe du retour, qui ne
 dépasse les façades que d'une demi-épaisseur au plus, est remplacé par le retour
-(raccord d'axe à axe) au lieu d'être conservé, sans doute.
+au lieu d'être conservé, sans doute. Depuis D-075, la géométrie obtenue est celle
+que le voile conservé aurait eue (raccord d'axe à axe) ; seuls sa provenance et
+son classement viennent du retour.
+
+Raccord d'axe à axe (D-075) : une fois tous les voiles construits (fusions,
+fragments et retours compris) et les baies supposées réunies, une extrémité arrêtée
+au nu d'un voile non parallèle est prolongée sur son propre axe jusqu'à l'axe de ce
+voile, comme dans Revit. Le raccord vient après la fusion des baies : un voile en T
+prolongé plus tôt croiserait l'espace entre deux morceaux d'un voile traversant et
+empêcherait de les réunir. Les tracés de joint sont recalculés sur les axes prolongés.
+Il faut que l'extrémité soit à une demi-épaisseur de cet axe et que sa projection
+tombe dans l'étendue dessinée du voile (hors de ses baies supposées), élargie de la
+demi-épaisseur du voile prolongé (à `tolerance_superposition` près) ; le prolongement ne dépasse pas la demi-épaisseur
+rencontrée divisée par le sinus de l'angle et ne traverse l'axe d'aucun autre voile.
+Toutes les extrémités sont examinées avant tout déplacement : dans un angle où chacun
+s'arrête au nu de l'autre, les deux vont au croisement des axes, quel que soit l'ordre
+du DXF. Une extrémité libre, déjà à l'axe ou en face d'une ouverture ne bouge pas, et
+aucun voile n'est raccourci. Deux points de raccord possibles : rien n'est prolongé,
+un doute « Raccord d'axe ambigu » nomme les voiles en cause. Le contour des sols n'en
+dépend pas : il reste au nu intérieur. Limite : l'axe d'un voile oblique dont les
+deux faces sont coupées le long du nu rencontré s'arrête au-delà de la
+demi-épaisseur ; ce voile n'est pas prolongé.
 Les diagnostics généraux restent disponibles. Les identifiants triés
 peuvent changer après ajout ou déplacement : refaire les décisions sur le
 nouveau brouillon, sans réutiliser la liste liée à l'ancienne empreinte.
