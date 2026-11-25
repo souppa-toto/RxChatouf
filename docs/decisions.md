@@ -546,3 +546,16 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision de l'utilisateur :** « il faudrait après les sols et voiles faire le travail pour les portes, fenêtres, poteaux, poutres, par ordre. Puis les plans en PDF. »
 - **Ordre retenu :** après le lot 7 (voiles et sols), les éléments arrivent dans cet ordre : 1. portes ; 2. fenêtres ; 3. poteaux ; 4. poutres. La lecture des plans en PDF vient ensuite.
 - **Conséquence :** il s'agit d'un ordre de travail, pas d'une autorisation. Chaque étape demandera son propre cadrage et sa propre autorisation (D-019), avec un skill et des outils génériques par élément (D-052). Les portes reprennent les vides laissés en murs pleins (D-076 : V0011, V0055, V0048, V0050, V0028, V0069). La place de la lecture générale des plans DXF (D-052) dans cet ordre reste à fixer.
+
+## D-078 — Finir le lot 7 avant les portes (2026-11-25)
+
+- **Constat :** D-077 place les portes « après le lot 7 ». Or le lot 7 n'est pas clos : 7A est encore à la tâche 10, 7B (fiche validée par l'utilisateur, chronométrée) et 7C (essai complet avec Chatouf, payant) n'ont pas commencé (D-048).
+- **Décision de l'utilisateur :** « A » : terminer d'abord le lot 7 (clore 7A, puis 7B, puis 7C, chacun sur autorisation), les portes ensuite.
+- **Raison :** les portes se posent dans les voiles ; elles doivent partir d'une base de voiles stable et mesurée.
+- **Conséquence :** cadrage des portes reporté après la clôture du lot 7. Prochaine étape : clôture de 7A (repasse des scénarios S1, S2, S4, S6, joués pour la dernière fois le 2026-11-20, avant les changements C# de D-069 à D-074 ; rapport de clôture en PDF à valider).
+
+## D-079 — Clôture de 7A avec sept réserves (2026-11-25)
+
+- **Décision :** l'utilisateur valide `docs/runs/2026-11-12-lot7-essai-complet/rapport-7a.pdf` et la clôture de 7A, avec sept réserves à porter au rapport du lot 7 : 1. mesure indicative sur une fiche de travail (64/104, 61,5 %, sous le seuil de 90 %) ; 2. portes laissées en murs pleins (D-076) ; 3. raccords en angle à 0,08 m non repris, voile au nu extérieur jamais raccourci ; 4. champ `structurel` différent de la référence sur 32 murs (signalé) ; 5. types `AI_` conservés après promotion (composant de légende dépendant) ; 6. coffre BIM en retard sur D-069 à D-075 ; 7. limites connues (lecteur propre au format par sa configuration, voiles du R+1 hors périmètre, Revit 2026 reporté, 15 petits sols du R+1 exclus).
+- **Raison :** outils écrits, testés (226 Python, 312/312 C#), revus par Codex ; six scénarios réussis dans Revit 2027 avec le code actuel.
+- **Conséquence :** 7A est clos. Recommandation du rapport : lancer 7B comme vraie mesure, avec arrêt prévu sous 90 % avant tout appel payant. 7B demande son propre cadrage et son autorisation. Mise à jour du coffre BIM (réserve 6) à faire par Claude avant 7C.

@@ -170,3 +170,15 @@ Préparation (accord de l'utilisateur, « garde ma cage CM0001 ») : fiche `RDC-
 Ces restes dépendent des écarts de position et de joint, pas de la règle D-075.
 
 `ESSAI_LOT7.rvt` ouvert, non enregistré. **Maquette acceptée par l'utilisateur le 2026-11-24**, D-075 commité sur sa demande.
+
+## Repasse S6, S2, S1, S4 avant la clôture de 7A — 2026-11-25 (D-078)
+
+Add-in installé le 2026-11-23, identique au code C# de HEAD (aucun changement C# depuis) ; `poste_lot7.ps1` du paquet identique aux sources ; `ESSAI_LOT7.rvt` identique à `DEPART_RDC.rvt` (empreinte `6b0117b5…`), ouvert par l'utilisateur. Sortie : `sorties/lot7-local-2027/resultats-cloture7a/`.
+
+- **S6 (fiche `RDC-travail-6`) : RÉUSSI.** `creer_lot voiles-essai` → `elements_absents`, 5 éléments absents, aucune recréation.
+- **S2 : RÉUSSI.** Empreinte nulle refusée (« fiche modifiée ou empreinte inexacte »).
+- **S1 : RÉUSSI.** 5 voiles (7,7 s) et 1 sol créés ; sol refusé avant contrôle (EF-11) ; contrôles 0 erreur ; lecture 6 éléments, 0 illisible ; promotion (types `AI_EC_DALLE_BA_20` et `AI_EC_VOILE_BA_20` conservés, comme le 2026-11-19) ; annulation des quatre lots, disparition vérifiée. Règles relevées par les contrôles identiques au passage réussi du 2026-11-19 (bilan `a_reprendre`, 0 erreur).
+- ESSAI fermé sans enregistrer par l'utilisateur, `REFERENCE_RDC.rvt` ouvert.
+- **S4 : RÉUSSI.** 119 éléments, 0 illisible ; référence contre elle-même 119/119, 0 inventé ; `reference.json` identique octet pour octet à celui de `resultats-fiche6`.
+
+Les six scénarios du plan sont réussis avec le code actuel (S3 et S5 : séance du 2026-11-24). Prochaine étape : rapport de clôture de 7A.
