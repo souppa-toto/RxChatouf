@@ -1,6 +1,10 @@
 # STATUS
 
-Dernière mise à jour : 2026-11-24
+Dernière mise à jour : 2026-11-25
+
+## En cours (2026-11-25) — revue Codex finale de D-069 à D-076
+
+Codex de nouveau disponible. Revue adverse de `e7dda9b..d0ca185` (`docs/runs/2026-11-25-revue-d069-d076/`) : **needs-attention**, deux constats moyens confirmés par Claude (doublon masqué par `voile_continu`, D-073 ; extrémité déjà sur un axe prolongée, D-075). **Correction 1 autorisée par l'utilisateur, faite par Codex, ACCEPTÉE** (`verdict.md`) : `verifier_lot7.ps1` code 0, 226 Python, 312/312 C#. Sur les données réelles, rien ne change : S5 recalculé 64/104, 2 inventés, 0 doublon ; lecteur sur le DXF du RDC : 74 voiles, axes identiques. Revue Codex de la correction : **approve**. Non commité ; add-in non recompilé (aucun changement C#). **Suite :** commit sur accord de l'utilisateur, puis cadrage du lot portes (D-077) sur autorisation.
 
 ## En cours (2026-11-23) — D-075, raccord d'axe à axe
 

@@ -504,6 +504,18 @@ def raccorder_axes(walls,config):
         if length <= EPS: continue
         for end in (0,1):
             p,q = axes[wi][end],axes[wi][1-end]
+            deja_raccorde = False
+            for vi,(c,d) in enumerate(axes):
+                size = math.dist(c,d)
+                if vi == wi or size <= EPS: continue
+                if parallel({"a":a,"b":b},{"a":c,"b":d},angle): continue
+                ou = ((d[0]-c[0])/size,(d[1]-c[1])/size)
+                delta = (p[0]-c[0],p[1]-c[1])
+                if (abs(dot(delta,(-ou[1],ou[0]))) <= tolerance+EPS
+                        and -EPS <= dot(delta,ou) <= size+EPS):
+                    deja_raccorde = True
+                    break
+            if deja_raccorde: continue
             outward = ((p[0]-q[0])/length,(p[1]-q[1])/length)
             found = []
             for vi,other in enumerate(walls):

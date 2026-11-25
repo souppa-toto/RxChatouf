@@ -606,6 +606,16 @@ def comparer(reference, essai, fiche=None, exclusions=(), calage='aucun', part_m
             excedents.append({'essai': m['id'], 'longueur_m': round(axe.longueur, 3), 'excedent_m': round(excedent, 3)})
     sans_correspondant = [e for e in essai if e['id'] not in utilises]
     doublons.difference_update(utilises)
+    # Signalement global seulement : conserver les correspondances et leur taux.
+    retenus = [m for m in murs if m['id'] in utilises]
+    # Retirer les courts d'abord ; à longueur égale garder le plus petit id.
+    for m in sorted(retenus, key=lambda m: (longueur(m), -m['id'])):
+        axe = Axe(point(m['debut']), point(m['fin']))
+        autres = colineaires_a(m, axe, [r for r in retenus if r is not m])
+        manque = axe.longueur * (1 - couverture(axe, autres)[0])
+        if manque <= TOLERANCE_M + 1e-9:
+            doublons.add(m['id'])
+            retenus.remove(m)
     dans = [e['id'] for e in sans_correspondant if e['id'] not in doublons and fiche is not None and dans_fiche(e, fiche)]
     total = len(comptes) + len(illisibles['reference'])
     return {

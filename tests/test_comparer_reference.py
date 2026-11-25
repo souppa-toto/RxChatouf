@@ -406,7 +406,18 @@ class ComparerReference(unittest.TestCase):
                 r = comparer(refs, ordre)
                 self.assertEqual([(t['reference'], t['essai'], t['forme']) for t in r['retrouves']],
                                  [(1, [11], 'meme_forme'), (2, [12], 'voile_continu')])
-                self.assertEqual((r['inventes'], r['doublons'], r['excedents']), ([], [], []))
+                # 11 reste utilisé, mais sa longueur est entièrement couverte par 12.
+                self.assertEqual((r['inventes'], r['doublons'], r['excedents']), ([], [11], []))
+                self.assertEqual(r['exactitude']['taux'], 1.0)
+
+    def test_murs_utilises_recouvrement_partiel_sans_doublon(self):
+        refs = [mur(1, (0, 0), (10, 0)), mur(2, (5, 0), (15, 0))]
+        murs = [mur(11, (0, 0), (10, 0)), mur(12, (5, 0), (15, 0))]
+        for ordre in permutations(murs):
+            with self.subTest(ordre=[m['id'] for m in ordre]):
+                r = comparer(refs, ordre)
+                self.assertEqual(r['exactitude']['retrouves'], 2)
+                self.assertEqual(r['doublons'], [])
 
     def test_voile_continu_redondant_reste_doublon(self):
         refs = [mur(1, (0, 0), (4, 0)), mur(2, (4, 0), (8, 0))]

@@ -1241,6 +1241,19 @@ class LecturePlanTests(unittest.TestCase):
         self.assertEqual(self.voile_par_handle(result,'B0')['axe'],[[0,.1],[8,.1]])
         self.assertFalse(any("Raccord d'axe" in w['motif'] for w in result['voiles']))
 
+    def test_raccord_axe_deja_sur_axe_et_au_nu_d_un_tiers(self):
+        from lecture_plan import outil
+        axes = [('A', [(-3,0),(0,0)]), ('B', [(0,0),(0,3)]),
+                ('C', [(.1,-3),(.1,0)])]
+        for ordre in itertools.permutations(axes):
+            with self.subTest(ordre=[ident for ident,_ in ordre]):
+                walls = [{'id': ident, 'axe': list(axe), 'epaisseur': .2,
+                          'longueur': math.dist(*axe), 'motif': ''} for ident,axe in ordre]
+                ambiguous = outil.raccorder_axes(walls, outil.configuration(self.cfg))
+                self.assertEqual(next(w for w in walls if w['id']=='A')['axe'],
+                                 [(-3,0),(0,0)])
+                self.assertEqual(ambiguous, [])
+
     def test_raccord_axe_en_face_d_une_ouverture_inchange(self):
         # B s'arrête à 3,85 : l'axe de A (x = 4) est à 15 cm de son bout, au-delà de la
         # demi-épaisseur de A plus la tolérance. A est en face de l'ouverture.
