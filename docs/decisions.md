@@ -534,3 +534,15 @@ Exception explicite à la limite de deux corrections : ajout de la cible de comp
 - **Décision de l'utilisateur :** « Prolonger à l'axe » (plutôt que tolérer l'écart dans la mesure).
 - **Règle retenue :** dans le lecteur, une extrémité de voile située au nu d'un voile non parallèle, dans l'étendue de ce voile, est prolongée sur son propre axe jusqu'à l'axe de ce voile. Dans un angle où les deux voiles s'arrêtent chacun au nu de l'autre, les deux vont au croisement de leurs axes. Les extrémités libres et celles déjà à l'axe ne bougent pas. C'est la convention d'axe à axe déjà admise par D-068.
 - **Conséquence :** tâche exécutée par Fable (D-071), brief `docs/runs/2026-11-12-lot7-essai-complet/raccord-axe-t10.md`. Les sols ne doivent pas changer (contour au nu intérieur). Fiche `RDC-travail-6` publiée le 2026-11-24. Essai dans Revit le 2026-11-24 : S3 réussi, sols inchangés (48,08 / 166,33 / 451,91 / 478,79 m²), S5 64/104 et 2 inventés (au lieu de 60/104 et 19). **Maquette acceptée par l'utilisateur le 2026-11-24**, commit sur sa demande. Revue Codex après le 2026-11-25 20:37.
+
+## D-076 — Portes dans les voiles réunis : murs pleins pour l'instant (2026-11-24)
+
+- **Constat :** S5 avec `RDC-travail-6` : V0011 et V0055 ont chacun environ 1,5 m de mur qu'aucun mur de la référence ne couvre. Le lecteur a réuni des voiles alignés à travers un vide (baie supposée) : 1,5 m sur V0011, 1,7 m sur V0055. Dans le DXF, ces vides sont des portes (battants et gonds sur le calque `03 - reste` : locaux EDF et EAU pour V0011, porte double près du local fibre pour V0055). La référence n'y met aucun mur. D'autres vides réunis de même ordre existent : V0048 (1,7 m), V0050 (1,9 et 2,6 m), V0028 et V0069 (0,9 m) ; les 17 autres font 0,4 m ou moins.
+- **Décision de l'utilisateur :** « Laisser les murs pleins ». Les voiles restent continus à travers les portes ; les portes seront percées plus tard, dans un lot d'ouvertures.
+- **Conséquence :** aucun changement de code ni de fiche. Le comparateur continue de compter ces longueurs dans `excedents` (D-073) ; elles sont connues et ne sont pas des défauts du lecteur. À reprendre quand un lot d'ouvertures sera ouvert.
+
+## D-077 — Ordre des travaux après les voiles et les sols (2026-11-24)
+
+- **Décision de l'utilisateur :** « il faudrait après les sols et voiles faire le travail pour les portes, fenêtres, poteaux, poutres, par ordre. Puis les plans en PDF. »
+- **Ordre retenu :** après le lot 7 (voiles et sols), les éléments arrivent dans cet ordre : 1. portes ; 2. fenêtres ; 3. poteaux ; 4. poutres. La lecture des plans en PDF vient ensuite.
+- **Conséquence :** il s'agit d'un ordre de travail, pas d'une autorisation. Chaque étape demandera son propre cadrage et sa propre autorisation (D-019), avec un skill et des outils génériques par élément (D-052). Les portes reprennent les vides laissés en murs pleins (D-076 : V0011, V0055, V0048, V0050, V0028, V0069). La place de la lecture générale des plans DXF (D-052) dans cet ordre reste à fixer.
